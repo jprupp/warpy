@@ -1,11 +1,5 @@
 # The snapshot of haskoin-store, warpy's first user, so that they build
 # against the same packages: GHC 9.12.4.
 resolver: nightly-2026-11-07
-# Two packages in one repository, released together with the same version:
-# warpy (warpy/), the descriptions of endpoints, the OpenAPI generator and
-# the client, for a program that only calls an API; and warpy-server (the
-# root), the server on Warp, which depends on it. The root is the server so
-# that its test suite, which needs both, is the one suite of the project.
 packages:
   - .
-  - warpy

@@ -1,0 +1,206 @@
+module ClientSpec (spec) where
+
+import Control.Exception (bracket)
+import Data.Aeson.Encoding qualified as E
+import Data.ByteString qualified as BS
+import Data.ByteString.Lazy qualified as L
+import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef)
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Network.HTTP.Types (Status, status404, status409)
+import Network.Socket qualified as S
+import Network.WebSockets qualified as WS
+import Test.Hspec
+import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck
+import TestServer
+import Toy
+import Warpy
+
+-- | The toy endpoints with handlers like those of the server, the notes it
+-- has seen kept in memory.
+toyHandlers :: IO [Handled ToyError]
+toyHandlers = do
+  notes <- newIORef []
+  return
+    [ Handled bestItem $ \() -> ok (Item (ItemId 1) "best" [] Nothing),
+      Handled getItem $ \q -> case q.id of
+        ItemId 7 -> ok (Item q.id "lamp" (if q.brief then [] else ["light"]) (Just 1200))
+        _ -> return (Left NotFound),
+      Handled (listItems limits) $ \q ->
+        ok [Item (ItemId (q.offset + i)) "item" q.tags Nothing | i <- [0 .. min 3 q.limit - 1]],
+      Handled postNote $ \note -> do
+        new <- atomicModifyIORef' notes $ \ns -> (note : ns, note `notElem` ns)
+        ok (new, hex.render note),
+      Handled health $ \() -> ok (Health False (Just 100) ["the toy is unwell"]),
+      Handled (balances Main) $ \as ->
+        ok (Map.fromList [(a, Balance (fromIntegral (T.length t) * 1000) 1) | a@(Address t) <- as]),
+      Handled height $ \() -> ok 100,
+      Handled rawTx $ \q -> case q.format of
+        AsJson -> ok (Left (TxJson "ab" 250))
+        AsHex -> ok (Right "0100ab"),
+      Handled dbStats $ \() ->
+        ok (DbStats 1764900000 (Cache (Just 1073741824) Nothing) [Family "default" (Just 4096) [Just 1, Nothing]])
+    ]
+  where
+    ok = return . Right
+
+-- | A client of a server on a port of the loopback.
+clientOf :: Int -> IO (Client ToyError)
+clientOf port =
+  newClient toyErrors defaultTransportSettings ("http://127.0.0.1:" <> T.pack (show port) <> "/")
+    >>= either (fail . T.unpack) return
+
+-- | Run the toy endpoints on the test server, and a client of them.
+withToy :: (Client ToyError -> IO a) -> IO a
+withToy act = do
+  handlers <- toyHandlers
+  withTcpServer (endpoints toyErrors handlers) (\port -> clientOf port >>= act)
+
+-- | Run a server that gives every request to a function, and a client.
+withServer :: (Req -> IO Resp) -> (Client ToyError -> IO a) -> IO a
+withServer handler act = withTcpServer handler (\port -> clientOf port >>= act)
+
+-- | The JSON of a list of numbers, cut into pieces of the given sizes, and
+-- the rest in one.
+cutJson :: [Number] -> [Int] -> [BS.ByteString]
+cutJson xs = go (L.toStrict (E.encodingToLazyByteString (E.list numberJson.encode xs)))
+  where
+    go b [] = [b | not (BS.null b)]
+    go b (n : ns)
+      | BS.null b = []
+      | otherwise = let (h, t) = BS.splitAt n b in h : go t ns
+
+-- | Numbers with arbitrary fields, for the list that is cut.
+numbersOf :: Gen [Number]
+numbersOf = listOf (Number <$> arbitrary <*> arbitrary)
+
+isUndecodable, isUnexpected, isUnreachable :: Either (Failure e) a -> Bool
+isUndecodable = \case Left (Undecodable _ _) -> True; _ -> False
+isUnexpected = \case Left (Unexpected _ _) -> True; _ -> False
+isUnreachable = \case Left (Unreachable _) -> True; _ -> False
+
+-- | The status of a refusal, if it is one.
+refusedWith :: Either (Failure e) a -> Maybe Status
+refusedWith = \case
+  Left (Refused st _) -> Just st
+  _ -> Nothing
+
+spec :: Spec
+spec = do
+  describe "a typed call" $ do
+    it "sends a capture and a flag, and reads the answer" $ withToy $ \c -> do
+      call c getItem (GetItem (ItemId 7) False) `shouldReturn` Right (Item (ItemId 7) "lamp" ["light"] (Just 1200))
+      call c getItem (GetItem (ItemId 7) True) `shouldReturn` Right (Item (ItemId 7) "lamp" [] (Just 1200))
+    it "gives the API's error as a value" $ withToy $ \c ->
+      call c getItem (GetItem (ItemId 8) False) `shouldReturn` Left (Refused status404 NotFound)
+    it "sends query parameters and a list" $ withToy $ \c -> do
+      Right xs <- call c (listItems limits) (ListItems ["a", "b"] Descending 2 5)
+      map (.id) xs `shouldBe` [ItemId 5, ItemId 6]
+      map (.tags) xs `shouldBe` [["a", "b"], ["a", "b"]]
+    it "posts hexadecimal text, and tells 202 from 200" $ withToy $ \c -> do
+      call c postNote (BS.pack [1, 2, 255]) `shouldReturn` Right (True, "0102ff")
+      call c postNote (BS.pack [1, 2, 255]) `shouldReturn` Right (False, "0102ff")
+    it "reads a health report answered 503" $ withToy $ \c ->
+      call c health () `shouldReturn` Right (Health False (Just 100) ["the toy is unwell"])
+    it "sends addresses split on pipes, and reads a map keyed by them" $ withToy $ \c ->
+      call c (balances Main) [Address "mab", Address "mc"]
+        `shouldReturn` Right (Map.fromList [(Address "mab", Balance 3000 1), (Address "mc", Balance 2000 1)])
+    it "reads text" $ withToy $ \c -> call c height () `shouldReturn` Right 100
+    it "reads JSON or hexadecimal, as a parameter chooses" $ withToy $ \c -> do
+      call c rawTx (RawTx (BS.pack [0xab]) AsJson) `shouldReturn` Right (Left (TxJson "ab" 250))
+      call c rawTx (RawTx (BS.pack [0xab]) AsHex) `shouldReturn` Right (Right "0100ab")
+    it "reads null for what is not known" $ withToy $ \c ->
+      fmap (.cache) <$> call c dbStats () `shouldReturn` Right (Cache (Just 1073741824) Nothing)
+  describe "a failure" $ do
+    it "is undecodable when a success does not decode" $
+      withServer (\_ -> return (respond 200 "application/json" "{\"id\":")) $ \c ->
+        call c bestItem () >>= (`shouldSatisfy` isUndecodable)
+    it "is unexpected when the status is neither the endpoint's nor the API's" $
+      withServer (\_ -> return (respond 418 "text/plain" "teapot")) $ \c -> do
+        r <- call c bestItem ()
+        r `shouldSatisfy` isUnexpected
+        refusedWith r `shouldBe` Nothing
+    it "is a refusal when the status is the API's, with its error" $ do
+      let conflict =
+            "{\"error\":\"multiple-tx-index\",\
+            \\"message\":\"Multiple txs match that index\",\"txids\":[\"a\"]}"
+      withServer (\_ -> return (respond 409 "application/json" conflict)) $ \c ->
+        call c bestItem () `shouldReturn` Left (Refused status409 (Conflict ["a"]))
+    it "is unreachable when nothing listens" $ do
+      port <- freePort
+      c <- clientOf port
+      call c bestItem () >>= (`shouldSatisfy` isUnreachable)
+  describe "a list read one item at a time" $ do
+    prop "gives every item, wherever the pieces are cut" $
+      forAll numbersOf $ \xs -> forAll (listOf (chooseInt (1, 40))) $ \cuts -> ioProperty $ do
+        let answer _ = return (Resp 200 "OK" [("Content-Type", "application/json")] (cutJson xs cuts))
+        withServer answer $ \c -> do
+          seen <- newIORef []
+          r <- callEach c numbers (fromIntegral (length xs)) (\x -> modifyIORef' seen (x :) >> return True)
+          got <- reverse <$> readIORef seen
+          return (r == Right () && got == xs)
+    it "stops when the function says so" $ do
+      let xs = [Number k (k * k) | k <- [0 .. 99]]
+          answer _ = return (Resp 200 "OK" [("Content-Type", "application/json")] (cutJson xs (repeat 7)))
+      withServer answer $ \c -> do
+        seen <- newIORef (0 :: Int)
+        r <- callEach c numbers 100 (\_ -> atomicModifyIORef' seen (\n -> (n + 1, n + 1 < 10)))
+        r `shouldBe` Right ()
+        readIORef seen `shouldReturn` 10
+    it "is undecodable when the list is cut short" $ do
+      let answer _ = return (Resp 200 "OK" [("Content-Type", "application/json")] ["[{\"n\":1,\"square\":1},{\"n\""])
+      withServer answer $ \c -> callEach c numbers 2 (\_ -> return True) >>= (`shouldSatisfy` isUndecodable)
+  describe "a WebSocket" $ do
+    it "talks in typed messages each way, on the endpoint's path" $ do
+      let server p conn = do
+            let ch = channelOf eventJson subscribeJson conn
+            ch.receive >>= \case
+              Message (Subscribe ts) -> do
+                mapM_ (\(i, t) -> ch.send (Event (TE.decodeUtf8 p <> ":" <> t) i)) (zip [1 ..] ts)
+                ch.close 1000 "done"
+              _ -> ch.close 1008 "not a subscription"
+      withSocketServer server $ \port -> do
+        c <- clientOf port
+        r <- connect c events () $ \ch -> do
+          ch.send (Subscribe ["a", "b"])
+          sequence [ch.receive, ch.receive, ch.receive]
+        r `shouldBe` Right [Message (Event "/events:a" 1), Message (Event "/events:b" 2), Closed 1000 "done"]
+    it "gives a message that does not decode as garbled" $ do
+      let server _ conn = WS.sendTextData conn ("{\"topic\":" :: Text) >> WS.sendClose conn ("" :: Text)
+      withSocketServer server $ \port -> do
+        c <- clientOf port
+        r <- connect c events () (\ch -> ch.receive)
+        r `shouldSatisfy` \case
+          Right (Garbled _) -> True
+          _ -> False
+  describe "the transport" $ do
+    it "carries calls over a Unix socket" $ do
+      handlers <- toyHandlers
+      withUnixServer (endpoints toyErrors handlers) $ \file -> do
+        Right t <- unixTransport defaultTransportSettings file "http://localhost/"
+        call (Client t toyErrors) height () `shouldReturn` Right 100
+    it "sends a bearer token, and never shows it" $ do
+      seen <- newIORef Nothing
+      let answer req = do
+            modifyIORef' seen (const (lookup "Authorization" req.headers))
+            return (respond 200 "text/plain; charset=utf-8" "100")
+          settings = defaultTransportSettings {credential = Just (Bearer "s3cret")}
+      withTcpServer answer $ \port -> do
+        Right t <- newTransport settings ("http://127.0.0.1:" <> T.pack (show port) <> "/")
+        call (Client t toyErrors) height () `shouldReturn` Right 100
+        readIORef seen `shouldReturn` Just "Bearer s3cret"
+        show settings `shouldNotSatisfy` T.isInfixOf "s3cret" . T.pack
+    it "sends requests under the path of the base URL" $ do
+      seen <- newIORef ""
+      let answer req = modifyIORef' seen (const req.target) >> return (respond 200 "text/plain; charset=utf-8" "1")
+      withTcpServer answer $ \port -> do
+        Right c <- newClient toyErrors defaultTransportSettings ("http://127.0.0.1:" <> T.pack (show port) <> "/api/")
+        call c height () `shouldReturn` Right 1
+        readIORef seen `shouldReturn` "/api/compat/q/getblockcount"
+  where
+    freePort = bracket (S.socket S.AF_INET S.Stream S.defaultProtocol) S.close $ \sock -> do
+      S.bind sock (S.SockAddrInet 0 (S.tupleToHostAddress (127, 0, 0, 1)))
+      fromIntegral <$> S.socketPort sock

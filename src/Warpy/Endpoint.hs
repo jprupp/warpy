@@ -8,28 +8,26 @@
 --
 -- An endpoint of an API as a plain value: its method, the description of
 -- its request, the description of its response, and what the documentation
--- says of it. The server makes a route of it ("Warpy.Server" of
+-- says of it. The server makes a route of it (@Warpy.Server@ of
 -- warpy-server), the client a call ("Warpy.Client"), and the generator an
 -- operation of an OpenAPI file ("Warpy.OpenApi").
 --
--- @
--- getBlock :: Network -> Endpoint GetBlock BlockData
--- getBlock net =
---   get "Block by hash" request (json (blockJson net))
---     & tagged ["Blocks"]
---   where
---     request =
---       GetBlock
---         \<$ segment "block"
---         \<*> capture "hash" blockHash (.hash)
---         \<*> flag "notx" "Leave the transaction hashes out" (.notx)
---
--- rawBlock :: Endpoint BlockHash RawBlock     -- one input: the selector is id
--- rawBlock = get "A block, serialized" (segment "block" *> capture "hash" blockHash id <* segment "raw") rawJson
---
--- health :: Endpoint () Health                -- no input at all
--- health = get "Health" (segment "health") (json healthJson)
--- @
+-- > getBlock :: Network -> Endpoint GetBlock BlockData
+-- > getBlock net =
+-- >   get "Block by hash" request (json (blockJson net))
+-- >     & tagged ["Blocks"]
+-- >   where
+-- >     request =
+-- >       GetBlock
+-- >         <$ segment "block"
+-- >         <*> capture "hash" blockHash (.hash)
+-- >         <*> flag "notx" "Leave the transaction hashes out" (.notx)
+-- >
+-- > rawBlock :: Endpoint BlockHash RawBlock     -- one input: the selector is id
+-- > rawBlock = get "A block, serialized" (segment "block" *> capture "hash" blockHash id <* segment "raw") rawJson
+-- >
+-- > health :: Endpoint () Health                -- no input at all
+-- > health = get "Health" (segment "health") (json healthJson)
 --
 -- An endpoint has two type parameters, its input and its output, and no
 -- more: nothing about the server that answers it, so that a program that

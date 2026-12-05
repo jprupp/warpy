@@ -26,7 +26,7 @@
 --
 -- = Names
 --
--- A schema with a 'named' name goes to @components/schemas@ of the OpenAPI
+-- A schema with a 'named' name goes to @components\/schemas@ of the OpenAPI
 -- file, and is referred to by @$ref@ wherever it is used. The name is the
 -- identity: two different schemas with one name are a mistake that
 -- 'components' reports.
@@ -90,7 +90,7 @@ import Warpy.Tree (Tree (..), fromValue)
 -- | A schema: what a value looks like, with what the documentation says
 -- of it.
 data Schema = Schema
-  { -- | the name under which it goes to @components/schemas@, if any
+  { -- | the name under which it goes to @components\/schemas@, if any
     name :: !(Maybe Text),
     -- | what it is, for a reader
     description :: !(Maybe Text),
@@ -242,7 +242,7 @@ constant = plain . SConst
 anything :: Schema
 anything = plain SAny
 
--- | Give a schema a name, under which it goes to @components/schemas@.
+-- | Give a schema a name, under which it goes to @components\/schemas@.
 named :: Text -> Schema -> Schema
 named n s = s {name = Just n}
 
@@ -416,7 +416,7 @@ shapePairs = \case
     int m = TNumber (fromFloatDigits (fromIntegral m :: Double))
 
 -- | Every named schema that these schemas hold, at any depth, each once, as
--- @components/schemas@ has them; or the names that are given to two
+-- @components\/schemas@ has them; or the names that are given to two
 -- different schemas.
 components :: [Schema] -> Either [Text] [(Text, Tree)]
 components top =

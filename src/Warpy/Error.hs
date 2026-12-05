@@ -66,11 +66,12 @@ data Errors e = Errors
     param :: ParamError -> e,
     -- | the error of a request that no route has
     notFound :: e,
-    -- | the error of a request whose path a route has with another method,
-    -- given the methods it has. 'Nothing': answer it as 'notFound', as
-    -- haskoin-store does; with an error, the server adds the header
-    -- @Allow@, as HTTP asks with its status 405.
-    methodNotAllowed :: Maybe ([Method] -> e),
+    -- | the error of a request whose path a route has with other methods,
+    -- given those methods: encode it with the status 405, to which the
+    -- server adds the header @Allow@ (RFC 9110, section 15.5.6). The
+    -- server of warpy-server can be told to answer 'notFound' instead, for
+    -- an API that must keep a 404.
+    methodNotAllowed :: [Method] -> e,
     -- | the error to answer for anything else that a handler threw, after
     -- the application logged it
     internal :: SomeException -> IO e,

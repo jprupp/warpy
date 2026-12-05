@@ -28,13 +28,15 @@
 -- parameters are a form in the body. A WebSocket endpoint, which OpenAPI
 -- cannot describe, is an extension of its path, @x-warpy-websocket@, with
 -- its parameters and the schemas of its messages each way. Every named
--- schema goes once to @components/schemas@.
+-- schema goes once to @components\/schemas@.
 --
 -- 'openApi' refuses an API whose file would be wrong, rather than write it:
 -- two operations with one id, two different schemas with one name.
 module Warpy.OpenApi
   ( -- * Describing an API
     Info (..),
+    Contact (..),
+    License (..),
     info,
     Described (..),
     Operation (..),
@@ -68,21 +70,47 @@ import Warpy.Schema (Schema (..), Shape (..), components, field, object, schemaT
 import Warpy.Socket (SocketEndpoint (..))
 import Warpy.Tree
 
--- | What the file says of the API as a whole.
+-- | What the file says of the API as a whole: everything of a hand-written
+-- file that is not about one endpoint, so that a generated file can take
+-- its place.
 data Info = Info
   { title :: !Text,
     version :: !Text,
-    -- | in CommonMark
+    -- | in CommonMark: the text a reader sees first
     description :: !(Maybe Text),
-    -- | the addresses of its servers; @.\/@, the server that served the
-    -- file, by default
-    servers :: ![Text]
+    -- | who answers for the API
+    contact :: !(Maybe Contact),
+    -- | the licence of the API
+    license :: !(Maybe License),
+    -- | the addresses of its servers. None: the file says none, which
+    -- OpenAPI reads as @\/@; the site of warpy-server then serves it with
+    -- the root of the API relative to where the file is, which reaches the
+    -- API behind a proxy too
+    servers :: ![Text],
+    -- | the tags of the endpoints, each with what it means in CommonMark,
+    -- in the order the page shows them. A tag that an endpoint names and
+    -- this list leaves out has no description, and a viewer shows it after
+    -- these.
+    tags :: ![(Text, Text)]
+  }
+
+-- | Who answers for an API: each part if known.
+data Contact = Contact
+  { name :: !(Maybe Text),
+    url :: !(Maybe Text),
+    email :: !(Maybe Text)
+  }
+
+-- | The licence of an API: its name, and where to read it.
+data License = License
+  { name :: !Text,
+    url :: !(Maybe Text)
   }
 
 -- | The information of an API of a title and a version, served by the
--- server that serves its file.
+-- server that serves its file, with nothing else said.
 info :: Text -> Text -> Info
-info t v = Info t v Nothing ["./"]
+info t v = Info t v Nothing Nothing Nothing [] []
 
 -- | An endpoint as the documentation reads it, its types forgotten.
 data Described
@@ -170,11 +198,13 @@ openApi inf errs ds = case (problems, components allSchemas) of
   ([], Right comps) ->
     Right . TObject $
       [ ("openapi", TString openApiVersion),
-        ("info", infoTree),
-        ("servers", TArray [TObject [("url", TString u)] | u <- inf.servers]),
-        ("paths", TObject [(t, pathItem t) | t <- templates]),
-        ("components", TObject [("schemas", TObject comps)])
+        ("info", infoTree)
       ]
+        <> [("servers", TArray [TObject [("url", TString u)] | u <- inf.servers]) | not (null inf.servers)]
+        <> [("tags", TArray (map tagTree inf.tags)) | not (null inf.tags)]
+        <> [ ("paths", TObject [(t, pathItem t) | t <- templates]),
+             ("components", TObject [("schemas", TObject comps)])
+           ]
   (ps, Left clashes) -> Left (ps <> ["two schemas are named " <> n | n <- clashes])
   (ps, Right _) -> Left ps
   where
@@ -182,6 +212,14 @@ openApi inf errs ds = case (problems, components allSchemas) of
       TObject $
         [("title", TString inf.title), ("version", TString inf.version)]
           <> [("description", TString d) | Just d <- [inf.description]]
+          <> [("contact", contactTree c) | Just c <- [inf.contact]]
+          <> [("license", licenseTree l) | Just l <- [inf.license]]
+    contactTree :: Contact -> Tree
+    contactTree c =
+      TObject [(k, TString v) | (k, Just v) <- [("name", c.name), ("url", c.url), ("email", c.email)]]
+    licenseTree :: License -> Tree
+    licenseTree l = TObject ([("name", TString l.name)] <> [("url", TString u) | Just u <- [l.url]])
+    tagTree (n, d) = TObject [("name", TString n), ("description", TString d)]
     templates = nub (map templateOf ds)
     templateOf = \case
       DescribedHttp o -> o.template

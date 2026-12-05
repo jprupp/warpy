@@ -1,16 +1,16 @@
-name: warpy-server
+name: warpy
 version: 0.1.0
-synopsis: The server of warpy's JSON web APIs on Warp, with their documentation site
+synopsis: JSON web APIs as values, with their typed client and their OpenAPI file
 description: |
-  Serves the endpoints described with the package warpy on Warp: a router
-  over a trie of path segments, typed handlers in IO, responses encoded from
-  aeson's Encoding and long lists streamed in constant memory, WebSocket
-  endpoints on the same router, a hook through which an application admits,
-  times and logs requests by route, and by default the OpenAPI file of the
-  API and a page that shows it with Swagger UI, vendored so that it works
-  offline. Swagger UI is Apache-2.0: its licence and notice are in
-  data/swagger-ui. Please see the README on GitHub at
-  <https://github.com/jprupp/warpy#readme>.
+  An endpoint is a plain Haskell value: its method, path, parameters, body,
+  responses and errors, described once. This package holds the descriptions,
+  the codecs of parameters and of JSON, the schemas and their validator, the
+  generator of OpenAPI 3.1 files, and a typed client over http-client that
+  reads the same values, JSON-RPC included: what a program that only calls
+  an API needs. The server is in the package warpy-server
+  (<https://github.com/jprupp/warpy-server>), which serves the same values
+  on Warp. No type-level lists, no monad transformers. Please see the README on
+  GitHub at <https://github.com/jprupp/warpy#readme>.
 category: Web
 author: JP Rupp
 maintainer: jprupp@protonmail.ch
@@ -25,9 +25,6 @@ extra-source-files:
   - README.md
   - CHANGELOG.md
   - DESIGN.md
-  # Swagger UI, embedded in the library: Apache-2.0, with its licence and
-  # notice, which must go wherever the files go
-  - data/swagger-ui/*
   - scripts/*
   # the official schemas of OpenAPI 3.1, which the tests check the file against
   - test/data/*.json
@@ -41,46 +38,44 @@ default-extensions:
   - NoFieldSelectors
   - OverloadedRecordDot
   - OverloadedStrings
-dependencies:
-  - base >= 4.20 && < 5
-  - aeson >= 2.2
-  - bytestring >= 0.11
-  - text >= 2.0
-  # released together: the server reads the descriptions of this version
-  - warpy == 0.1.0
 library:
   source-dirs: src
   dependencies:
-    - async >= 2.2
+    - base >= 4.20 && < 5
+    - aeson >= 2.2
+    - base64-bytestring >= 1.2
+    - bytestring >= 0.11
     - case-insensitive >= 1.2
     - containers >= 0.6
-    - file-embed >= 0.0.15
+    - http-client >= 0.7.17
+    - http-client-tls >= 0.3.6
     - http-types >= 0.12.4
     - network >= 3.1
-    - wai >= 3.2.4
-    - warp >= 3.4
-    - wai-websockets >= 3.0.1
+    - scientific >= 0.3.7
+    - text >= 2.0
+    - vector >= 0.13
     - websockets >= 0.13
 tests:
   spec:
     main: Spec.hs
     source-dirs: test
-    # -T for the statistics that the test of streaming in constant memory reads
-    ghc-options: -threaded -rtsopts "-with-rtsopts=-N4 -T"
+    ghc-options: -threaded -rtsopts "-with-rtsopts=-N4"
     build-tools:
       - hspec-discover
     dependencies:
-      - warpy-server
+      - warpy
+      - aeson
       - async
+      - base
+      - bytestring
+      - case-insensitive
       - containers
       - directory
       - hspec >= 2.11
-      - http-client
       - http-types
       - network
       - process
       - QuickCheck >= 2.14
-      - wai
-      - warp >= 3.4
+      - text
       - websockets
       - yaml >= 0.11

@@ -11,9 +11,10 @@ description:    An endpoint is a plain Haskell value: its method, path, paramete
                 responses and errors, described once. This package holds the descriptions,
                 the codecs of parameters and of JSON, the schemas and their validator, the
                 generator of OpenAPI 3.1 files, and a typed client over http-client that
-                reads the same values: what a program that only calls an API needs. The
-                server is in the package warpy-server, which serves the same values on
-                Warp. No type-level lists, no monad transformers. Please see the README on
+                reads the same values, JSON-RPC included: what a program that only calls
+                an API needs. The server is in the package warpy-server
+                (<https://github.com/jprupp/warpy-server>), which serves the same values
+                on Warp. No type-level lists, no monad transformers. Please see the README on
                 GitHub at <https://github.com/jprupp/warpy#readme>.
 category:       Web
 homepage:       https://github.com/jprupp/warpy#readme
@@ -29,6 +30,12 @@ tested-with:
 extra-source-files:
     README.md
     CHANGELOG.md
+    DESIGN.md
+    scripts/validate-openapi.py
+    test/data/oas-3.1-dialect-base.json
+    test/data/oas-3.1-meta-base.json
+    test/data/oas-3.1-schema-base.json
+    test/data/oas-3.1-schema.json
 
 source-repository head
   type: git
@@ -74,4 +81,45 @@ library
     , text >=2.0
     , vector >=0.13
     , websockets >=0.13
+  default-language: GHC2024
+
+test-suite spec
+  type: exitcode-stdio-1.0
+  main-is: Spec.hs
+  other-modules:
+      ClientSpec
+      CodecSpec
+      EndpointSpec
+      OpenApiSpec
+      RpcSpec
+      TestServer
+      Toy
+      Paths_warpy
+  hs-source-dirs:
+      test
+  default-extensions:
+      DuplicateRecordFields
+      NoFieldSelectors
+      OverloadedRecordDot
+      OverloadedStrings
+  ghc-options: -Wall -Wcompat -Wredundant-constraints -threaded -rtsopts "-with-rtsopts=-N4"
+  build-tool-depends:
+      hspec-discover:hspec-discover
+  build-depends:
+      QuickCheck >=2.14
+    , aeson
+    , async
+    , base
+    , bytestring
+    , case-insensitive
+    , containers
+    , directory
+    , hspec >=2.11
+    , http-types
+    , network
+    , process
+    , text
+    , warpy
+    , websockets
+    , yaml >=0.11
   default-language: GHC2024

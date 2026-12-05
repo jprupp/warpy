@@ -65,18 +65,14 @@ module Toy
     dbStats,
     events,
 
-    -- * The server
-    State (..),
-    newState,
-    routes,
+    -- * The documentation
     describedApi,
     toyInfo,
     limits,
   )
 where
 
-import Control.Exception (Exception, SomeException, fromException, throwIO)
-import Control.Monad (forM_)
+import Control.Exception (Exception, SomeException, fromException)
 import Data.Aeson (Encoding, Value, (.:), (.:?))
 import Data.Aeson qualified as A
 import Data.Aeson.Encoding qualified as E
@@ -84,7 +80,6 @@ import Data.Aeson.Key qualified as K
 import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types (Parser, parseMaybe)
 import Data.ByteString (ByteString)
-import Data.IORef (IORef, atomicModifyIORef', newIORef)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -104,7 +99,6 @@ import Network.HTTP.Types
 import Numeric.Natural (Natural)
 import Test.QuickCheck
 import Warpy
-import Warpy.Server
 
 -- | The number of an item.
 newtype ItemId = ItemId Word32
@@ -314,11 +308,12 @@ toyErrors =
         BodyTooLarge _ -> TooLarge
         e -> UserError (describeParamError e),
       notFound = NotFound,
-      methodNotAllowed = Nothing,
+      methodNotAllowed = WrongMethod,
       internal = \(_ :: SomeException) -> return ServerError,
       documented =
         [ (status400, "The request is invalid", schema),
           (status404, "Not found", schema),
+          (status405, "The path does not take this method", schema),
           (status409, "More than one thing matches", schema),
           (status413, "The request is too large", schema),
           (status500, "Server error", schema)
@@ -639,58 +634,6 @@ eventJson =
 events :: SocketEndpoint () Subscribe Event
 events = websocket "Events of topics" (segment "events") subscribeJson eventJson
 
--- | What the toy server keeps.
-data State = State
-  { notes :: !(IORef (Map ByteString ())),
-    healthy :: !(IORef Bool)
-  }
-
--- | A new state: no notes, healthy.
-newState :: IO State
-newState = State <$> newIORef Map.empty <*> newIORef True
-
--- | The routes of the toy server, on a network.
-routes :: Net -> State -> [Route () ()]
-routes net st =
-  [ serve getItem $ \() q -> case q.id of
-      ItemId 7 -> return (Item q.id "lamp" (if q.brief then [] else ["light"]) (Just 1200))
-      _ -> throwIO NotFound,
-    serve bestItem $ \() () -> return (Item (ItemId 1) "best" [] Nothing),
-    serve (listItems limits) $ \() q -> do
-      if q.offset > limits.maxOffset
-        then throwIO (UserError ("offset exceeded: " <> tshow q.offset <> " > " <> tshow limits.maxOffset))
-        else return [Item (ItemId (q.offset + i)) "item" q.tags Nothing | i <- [0 .. min 3 q.limit - 1]],
-    serve postNote $ \() note -> do
-      new <- atomicModifyIORef' st.notes $ \m -> (Map.insert note () m, Map.notMember note m)
-      return (new, encodeHex note),
-    servePieces numbers $ \() count -> do
-      let final = fromIntegral count :: Int
-          batch = 1000
-          pages = [[k .. min final (k + batch) - 1] | k <- [0, batch .. final - 1]]
-      return (arrayPieces 4 numberJson [return [Number k (k * k) | k <- page] | page <- pages]),
-    serve health $ \() () -> do
-      ok <- atomicModifyIORef' st.healthy (\h -> (h, h))
-      return (Health ok (Just 100) ["the toy is unwell" | not ok]),
-    serve (balances net) $ \() as ->
-      return (Map.fromList [(a, Balance (fromIntegral (T.length t) * 1000) 1) | a@(Address t) <- as]),
-    serve height $ \() () -> return 100,
-    serve rawTx $ \() q -> case q.format of
-      AsJson -> return (Left (TxJson (encodeHex q.txid) 250))
-      AsHex -> return (Right ("0100" <> encodeHex q.txid)),
-    serve dbStats $ \() () ->
-      return (DbStats 1764900000 (Cache (Just 1073741824) Nothing) [Family "default" (Just 4096) [Just 1, Nothing]]),
-    serveSocket events $ \() () ch ->
-      ch.receive >>= \case
-        Message (Subscribe ts) -> do
-          forM_ (zip [1 ..] ts) $ \(i, t) -> ch.send (Event t i)
-          ch.close 1000 "done"
-        Garbled _ -> ch.close 1008 "not a subscription"
-        Closed _ _ -> return ()
-  ]
-  where
-    tshow :: (Show a) => a -> Text
-    tshow = T.pack . show
-
 -- | The API as the documentation reads it.
 describedApi :: Net -> [Described]
 describedApi net =
@@ -709,4 +652,10 @@ describedApi net =
 
 -- | What the OpenAPI file says of the toy API.
 toyInfo :: Info
-toyInfo = Info "Toy API" "1.0" (Just "A toy API in the shapes of haskoin-store's.") ["./"]
+toyInfo =
+  (info "Toy API" "1.0")
+    { description = Just "A toy API in the shapes of haskoin-store's.",
+      contact = Just (Contact (Just "Toy maker") (Just "https://example.com") Nothing),
+      license = Just (License "MIT" Nothing),
+      tags = [("Items", "The things the toy sells."), ("Network", "The state of the toy.")]
+    }

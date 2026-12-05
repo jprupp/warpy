@@ -34,6 +34,12 @@ at [] v = Just v
 at (k : ks) (A.Object o) = KM.lookup (K.fromText k) o >>= at ks
 at _ _ = Nothing
 
+-- | The items of an array.
+arrayAt :: A.Value -> Maybe [A.Value]
+arrayAt = \case
+  A.Array xs -> Just (foldr (:) [] xs)
+  _ -> Nothing
+
 spec :: Spec
 spec = describe "the OpenAPI file" $ do
   it "is written for the whole toy API" $
@@ -60,11 +66,18 @@ spec = describe "the OpenAPI file" $ do
       `shouldSatisfy` \(a, b) -> isJust a && isJust b
   it "describes the WebSocket in an extension of its path" $ withFile $ \v -> do
     at ["paths", "/events", "x-warpy-websocket", "serverMessages"] v `shouldSatisfy` isJust
+  it "says what the API is, who answers for it, and the tags in their order" $ withFile $ \v -> do
+    at ["info", "contact", "name"] v `shouldBe` Just "Toy maker"
+    at ["info", "license"] v `shouldBe` Just (A.object [("name", "MIT")])
+    (map (at ["name"]) <$> (arrayAt =<< at ["tags"] v)) `shouldBe` Just [Just "Items", Just "Network"]
   it "puts each named schema once in the components" $ withFile $ \v -> do
     map (\n -> isJust (at ["components", "schemas", n] v)) ["Item", "Error", "Health", "DbStats", "Balance"]
       `shouldBe` replicate 5 True
   it "has every type documented" $
     undocumentedTypes (describedApi Main) `shouldBe` []
+  it "is JSON that reads back as the tree, its keys in the order written" $ withTree $ \tree -> do
+    A.decode (openApiJson tree) `shouldBe` Just (toValue tree)
+    openApiJson tree `shouldSatisfy` L.isPrefixOf "{\"openapi\":\"3.1.1\",\"info\":{\"title\":"
   it "reads the same as YAML" $ withTree $ \tree -> do
     either (Left . show) Right (Y.decodeEither' (L.toStrict (openApiYaml tree))) `shouldBe` Right (toValue tree)
   it "refuses two operations with one name" $ do

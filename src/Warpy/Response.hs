@@ -36,7 +36,7 @@
 --
 -- A response made by 'jsonList' is a JSON array, which the client can read
 -- one item at a time ('Warpy.Client.callEach'), and which a server may send
--- while it is read ("Warpy.Server" and its pieces). 'Listing' keeps the
+-- while it is read (@Warpy.Server@ of warpy-server, and its pieces). 'Listing' keeps the
 -- codec of the items for that, in the type of the list.
 module Warpy.Response
   ( -- * Responses
@@ -127,7 +127,7 @@ single ct s xs write readBody =
       listing = NotAList
     }
 
--- | JSON, as @application/json@.
+-- | JSON, as @application\/json@.
 json :: Json o -> Response o
 json j = single "application/json" j.schema examples (encodeJson j) (decodeJson j)
   where
@@ -139,7 +139,7 @@ json j = single "application/json" j.schema examples (encodeJson j) (decodeJson 
 jsonList :: Json a -> Response [a]
 jsonList j = (json (list j)) {listing = AList j}
 
--- | Text written with a codec, as @text/plain; charset=utf-8@: the answers
+-- | Text written with a codec, as @text\/plain; charset=utf-8@: the answers
 -- of Blockchain.info's @\/q\/@ endpoints.
 text :: Codec o -> Response o
 text c =
@@ -178,8 +178,8 @@ withHeaders docs pick r =
     }
 
 -- | The content type that a response writes and documents, in place of its
--- codec's: haskoin-store answers some JSON as @application/json@ and some
--- as @application/json; charset=utf-8@, and a client may see the
+-- codec's: haskoin-store answers some JSON as @application\/json@ and some
+-- as @application\/json; charset=utf-8@, and a client may see the
 -- difference.
 withContentType :: ByteString -> Response o -> Response o
 withContentType ct r =
@@ -209,7 +209,7 @@ choice ra rb =
     }
 
 -- | The media type of a content type, without its parameters, in lower
--- case: @application/json@ for @Application/JSON; charset=utf-8@.
+-- case: @application\/json@ for @Application\/JSON; charset=utf-8@.
 mediaType :: ByteString -> ByteString
 mediaType = C.map toLower . C.takeWhile (\c -> c /= ';' && not (isSpace c)) . C.dropWhile isSpace
 

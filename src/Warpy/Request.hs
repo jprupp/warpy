@@ -197,7 +197,7 @@ paramDoc n c req =
 segment :: Text -> Request i ()
 segment t = Request [PSegment t] (const (Right ()))
 
--- | Fixed segments, written as a path: @path "block/best"@. Empty segments
+-- | Fixed segments, written as a path: @path "block\/best"@. Empty segments
 -- are dropped.
 path :: Text -> Request i ()
 path t = traverse_' segment (filter (not . T.null) (T.splitOn "/" t))
@@ -315,7 +315,7 @@ jsonBody :: Int -> Json a -> BodyCodec a
 jsonBody most j = BodyCodec "application/json" j.schema most (decodeJson j) (encodeJson j)
 
 -- | A body of text read with a codec, of at most so many bytes: the
--- hexadecimal of a transaction, sent as @text/plain@.
+-- hexadecimal of a transaction, sent as @text\/plain@.
 textBody :: ByteString -> Int -> Codec a -> BodyCodec a
 textBody ct most c =
   BodyCodec

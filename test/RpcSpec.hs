@@ -4,13 +4,13 @@ import Data.Aeson (Value (..), (.=))
 import Data.Aeson qualified as A
 import Data.Aeson.Encoding qualified as E
 import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString.Lazy qualified as L
 import Data.Text (Text)
 import Data.Text qualified as T
-import Network.HTTP.Types (status200, status401, status403, status404, status500)
-import Network.Wai qualified as Wai
-import Network.Wai.Handler.Warp qualified as Warp
+import Network.HTTP.Types (status401, status403)
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
+import TestServer
 import Warpy
 import Warpy.Rpc
 
@@ -37,43 +37,42 @@ loading = method "loading" "Never ready" (pure ()) (jsonOf "Any" anything A.toEn
 -- | A toy server of JSON-RPC, in the manners of the nodes: an error object
 -- under 500 or 404, 401 with an empty body without the password, and 403
 -- with an empty body for a batch that holds a method it does not allow.
-toyNode :: Wai.Application
-toyNode req respond
-  | lookup "Authorization" (Wai.requestHeaders req) /= Just "Basic dXNlcjpwYXNz" =
-      respond (Wai.responseLBS status401 [] "")
-  | otherwise = do
-      request <- Wai.strictRequestBody req
-      respond $ case A.decode request of
+toyNode :: Req -> IO Resp
+toyNode req
+  | lookup "Authorization" req.headers /= Just "Basic dXNlcjpwYXNz" = return (respond 401 "" "")
+  | otherwise =
+      return $ case A.decodeStrict req.body of
         Just (Array calls)
-          | any ((== Just "forbidden") . methodOf) calls -> Wai.responseLBS status403 [] ""
-          | otherwise -> answerWith status200 (A.toJSON (reverse [snd (answer c) | c <- foldr (:) [] calls]))
+          | any ((== Just "forbidden") . methodOf) calls -> respond 403 "" ""
+          | otherwise -> answerWith 200 (A.toJSON (reverse [snd (answer c) | c <- foldr (:) [] calls]))
         Just c -> let (st, a) = answer c in answerWith st a
-        Nothing -> answerWith status500 (A.object ["result" .= Null, "error" .= errorObject (-32700) "Parse error"])
+        Nothing -> answerWith 500 (A.object ["result" .= Null, "error" .= errorObject (-32700) "Parse error"])
   where
-    answerWith st v = Wai.responseLBS st [("Content-Type", "application/json")] (A.encode v)
+    answerWith st v = respond st "application/json" (L.toStrict (A.encode v))
     methodOf = \case
       Object o -> KM.lookup "method" o
       _ -> Nothing
+    answer :: Value -> (Int, Value)
     answer c@(Object o) = case (methodOf c, KM.lookup "params" o) of
       (Just "add", Just (Array ps)) -> case foldr (:) [] ps of
         [Number a] -> ok (Number a)
         [Number a, Number b] -> ok (Number (a + b))
-        _ -> failed status500 (-1) "bad params"
+        _ -> failed 500 (-1) "bad params"
       (Just "echo", Just (Array ps)) | [t] <- foldr (:) [] ps -> ok t
-      (Just "loading", _) -> failed status500 (-28) "Loading block index..."
-      _ -> failed status404 (-32601) "Method not found"
+      (Just "loading", _) -> failed 500 (-28) "Loading block index..."
+      _ -> failed 404 (-32601) "Method not found"
       where
         idOf = maybe Null id (KM.lookup "id" o)
-        ok r = (status200, A.object ["result" .= r, "error" .= Null, "id" .= idOf])
+        ok r = (200, A.object ["result" .= r, "error" .= Null, "id" .= idOf])
         failed st code m = (st, A.object ["result" .= Null, "error" .= errorObject code m, "id" .= idOf])
-    answer _ = (status500, Null)
+    answer _ = (500, Null)
     errorObject :: Int -> Text -> Value
     errorObject code m = A.object ["code" .= code, "message" .= m]
 
 -- | A client of the toy node with credentials, or with none.
 withNode :: Maybe Credential -> (RpcClient -> IO a) -> IO a
 withNode cred act =
-  Warp.testWithApplication (return toyNode) $ \port -> do
+  withTcpServer toyNode $ \port -> do
     let settings = defaultTransportSettings {connectionPerCall = True, credential = cred}
     t <- newTransport settings ("http://127.0.0.1:" <> T.pack (show port) <> "/")
     either (fail . T.unpack) (\tr -> act (RpcClient tr JsonRpc10)) t

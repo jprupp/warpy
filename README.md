@@ -1,10 +1,8 @@
 # warpy
 
-JSON web APIs on [Warp](https://hackage.haskell.org/package/warp) whose
-endpoints are plain Haskell values. One description of an endpoint is read
-three ways: the server makes a route of it, the client a typed call, and the
-documentation an operation of an OpenAPI 3.1 file, shown by a Swagger UI page
-that the server serves by default, offline.
+JSON web APIs whose endpoints are plain Haskell values. One description of an
+endpoint is read three ways: a server makes a route of it, the client a typed
+call, and the documentation an operation of an OpenAPI 3.1 file.
 
 ```haskell
 getBlock :: Endpoint GetBlock Block
@@ -17,11 +15,11 @@ getBlock =
         <*> capture "hash" hashCodec (.hash)
         <*> flag "notx" "Leave the transactions out" (.notx)
 
--- the server
-routes st = [serve getBlock (\() q -> blockHandler st q)]
-
 -- the client
 block <- call client getBlock (GetBlock hash False)
+
+-- the server, in warpy-server
+routes st = [serve getBlock (blockHandler st)]
 ```
 
 No type-level lists, no type classes to write, no monad transformers: an
@@ -29,27 +27,27 @@ endpoint is a record, a request is an applicative, handlers are `IO`
 functions, and failures of a call are values. `DESIGN.md` says why, and what
 was rejected.
 
-## Packages
+## Two packages
 
-The repository holds two packages, released together under one version:
+- **`warpy`**, this repository: the descriptions (`Warpy.Endpoint`,
+  `Warpy.Request`, `Warpy.Response`, `Warpy.Socket`), the codecs of
+  parameters (`Warpy.Codec`) and of JSON (`Warpy.Json`), schemas and their
+  validator (`Warpy.Schema`), the OpenAPI generator (`Warpy.OpenApi`, JSON
+  and YAML), and the client on http-client (`Warpy.Client`), with JSON-RPC
+  (`Warpy.Rpc`). This is what a program that only calls an API needs, and it
+  does not compile Warp. `import Warpy` brings all of it but `Warpy.Rpc`.
+- **[`warpy-server`](https://github.com/jprupp/warpy-server)**: the server
+  on Warp that serves the same values, its router, responses streamed in
+  pieces, WebSocket endpoints, the documentation site with a vendored
+  Swagger UI, and cross-origin middlewares. Its README has a complete
+  example of a server and its client.
 
-- **`warpy`**: the descriptions (`Warpy.Endpoint`, `Warpy.Request`,
-  `Warpy.Response`), the codecs of parameters (`Warpy.Codec`) and of JSON
-  (`Warpy.Json`), schemas and their validator (`Warpy.Schema`), the OpenAPI
-  generator (`Warpy.OpenApi`), and the client on http-client
-  (`Warpy.Client`), with JSON-RPC (`Warpy.Rpc`). This is what a program
-  that only calls an API needs, and it does not compile Warp.
-- **`warpy-server`**: the server (`Warpy.Server`), its router, responses
-  streamed in pieces (`Warpy.Server.Pieces`), WebSocket endpoints, the
-  documentation site with a vendored Swagger UI (`Warpy.Docs`), and
-  cross-origin middlewares (`Warpy.Cors`).
+The two are released together, under one version.
 
-`import Warpy` brings the whole of the first package.
+## An example
 
-## A complete example
-
-A server with two endpoints and its documentation at `/docs/`, and a client
-that calls it:
+An API of one endpoint, its errors, the request the client sends, the
+OpenAPI file, and a call:
 
 ```haskell
 {-# LANGUAGE DuplicateRecordFields #-}
@@ -57,17 +55,14 @@ that calls it:
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 
-import Control.Concurrent (forkIO, newEmptyMVar, putMVar, takeMVar)
-import Control.Exception (Exception, fromException, throwIO)
 import Data.Aeson ((.:))
 import Data.Aeson qualified as A
 import Data.Aeson.Encoding qualified as E
+import Data.ByteString.Lazy qualified as L
 import Data.Text (Text)
 import Data.Word (Word32)
-import Network.HTTP.Types (status400, status404, status500)
-import Network.Wai.Handler.Warp qualified as Warp
+import Network.HTTP.Types (status400, status404, status405, status500)
 import Warpy
-import Warpy.Server
 
 -- | A greeting, in JSON.
 data Greeting = Greeting {name :: Text, times :: Word32}
@@ -95,61 +90,51 @@ greet = errorsAt [status400, status404] (get "Greet someone" request (json greet
         <*> capture "name" textCodec (.name)
         <*> defaulted "times" 1 (bounded "Word32") (.times)
 
--- | @GET /health@: an endpoint without input.
-health :: Endpoint () Text
-health = get "Health" (segment "health") (text textCodec)
-
 -- | The errors of the API: one type, one JSON form.
-data ApiError = NotFound | BadParam Text | Internal
+data ApiError = NotFound | BadParam Text | NotAllowed | Internal
   deriving (Eq, Show)
-
-instance Exception ApiError
 
 apiErrors :: Errors ApiError
 apiErrors =
   Errors
     { encode = \e -> case e of
-        NotFound -> (status404, [], message "not found")
-        BadParam m -> (status400, [], message m)
-        Internal -> (status500, [], message "server error"),
-      decode = \_ v -> case A.fromJSON v of
-        A.Success m | m == ("not found" :: Text) -> Just NotFound
-        A.Success m | m == ("server error" :: Text) -> Just Internal
-        A.Success m -> Just (BadParam m)
-        A.Error _ -> Nothing,
-      caught = fromException,
+        NotFound -> (status404, [], E.text "not found")
+        BadParam m -> (status400, [], E.text m)
+        NotAllowed -> (status405, [], E.text "method not allowed")
+        Internal -> (status500, [], E.text "server error"),
+      decode = \st v -> case (st, A.fromJSON v) of
+        (_, A.Error _) -> Nothing
+        (s, A.Success m)
+          | s == status404 -> Just NotFound
+          | s == status405 -> Just NotAllowed
+          | s == status500 -> Just Internal
+          | otherwise -> Just (BadParam m),
+      caught = const Nothing,
       param = BadParam . describeParamError,
       notFound = NotFound,
-      methodNotAllowed = Nothing,
+      methodNotAllowed = const NotAllowed,
       internal = \_ -> return Internal,
       documented = [(status400, "Bad request", string), (status404, "Not found", string)]
     }
-  where
-    message = E.text
 
 main :: IO ()
 main = do
-  let routes =
-        [ serve greet (\() g -> if g.name == "nobody" then throwIO NotFound else return (Greeting g.name g.times)),
-          serve health (\() () -> return "ok")
-        ]
-  case application (defaultSettings (info "Greetings" "1.0") apiErrors) routes of
+  print (renderRequest greet.request (Greet "world" 3))
+  -- => Rendered {segments = ["greet","world"], query = [("times","3")], headers = [], bodyOut = Nothing}
+  case openApi (info "Greetings" "1.0") apiErrors.documented [document greet] of
     Left problems -> mapM_ print problems
-    Right app -> do
-      ready <- newEmptyMVar
-      let settings = Warp.setPort 8080 (Warp.setBeforeMainLoop (putMVar ready ()) Warp.defaultSettings)
-      _ <- forkIO (Warp.runSettings settings app)
-      takeMVar ready
-      Right client <- newClient apiErrors defaultTransportSettings "http://127.0.0.1:8080/"
-      call client greet (Greet "world" 3) >>= print
-      -- => Right (Greeting {name = "world", times = 3})
-      call client greet (Greet "nobody" 1) >>= print
-      -- => Left (Refused (Status {statusCode = 404, statusMessage = "Not Found"}) NotFound)
+    Right file -> L.writeFile "openapi.json" (openApiJson file)
+  Right client <- newClient apiErrors defaultTransportSettings "http://127.0.0.1:8080/"
+  call client greet (Greet "world" 3) >>= print
+  -- => Right (Greeting {name = "world", times = 3}), with the server of
+  -- warpy-server's README running; Left (Unreachable "...") without it
 ```
 
-Warp needs the threaded runtime: compile with `-threaded`. While it runs,
-`http://127.0.0.1:8080/docs/` shows the API, and
-`/docs/openapi.json` and `/docs/openapi.yaml` are its OpenAPI file.
+A call never throws for what the network or the server did: it answers
+`Left` with a `Failure`, which tells an error of the API (`Refused`, with
+the status and the decoded error) from a status the endpoint does not know
+(`Unexpected`), a success whose body does not decode (`Undecodable`), and no
+answer at all (`Unreachable`).
 
 ## What it does
 
@@ -160,21 +145,16 @@ Warp needs the threaded runtime: compile with `-threaded`. While it runs,
   type is refused, never wrapped.
 - **Responses** encoded from aeson's `Encoding`, never through a `Value`;
   statuses and headers chosen by the value (a health report answered 503 with
-  its body); text; bytes; two forms that a parameter chooses; long lists sent
-  in pieces as they are read, in constant memory, read one item at a time by
-  the client (`callEach`).
-- **Errors** of one type for the API, with its exact JSON, thrown by handlers
-  and given to the client as values.
-- **A router** over a trie: a fixed segment before a capture, a capture that
-  does not parse is no match, a trailing slash ignored, `HEAD` as `GET`, a
-  wrong method answered 404 or 405 with `Allow`, as the API chooses.
-- **Application hooks**: metadata of the application on each route, and a
-  function around every request that runs after routing and before parsing
-  (admission, timing, logging), in plain `IO`.
-- **WebSocket endpoints** with typed messages each way, on the same router.
-- **The OpenAPI file**, checked against the official schemas of OpenAPI 3.1 in
-  the tests, and the property `conforms` that holds a hand-written schema to
-  its encoder.
+  its body); text; bytes; two forms that a parameter chooses; long lists read
+  one item at a time by the client (`callEach`), in constant memory.
+- **Errors** of one type for the API, with its exact JSON, given to the
+  client as values.
+- **A law** for every request: what the server parses is what the client
+  rendered (`requestRoundTrips`), to run as a property test.
+- **WebSocket endpoints** with typed messages each way.
+- **The OpenAPI file**, as JSON and as YAML, checked against the official
+  schemas of OpenAPI 3.1 in the tests, and the property `conforms` that holds
+  a hand-written schema to its encoder.
 - **The client** over TCP, TLS or a Unix socket, with a bound on each call and
   credentials that never show in a log or a failure.
 - **JSON-RPC methods as values** (`Warpy.Rpc`), with typed parameters and
@@ -202,11 +182,11 @@ stack build
 stack test
 ```
 
-The tests need nothing outside the package, but check the OpenAPI file against
-the official schemas only where Python 3 has the package `jsonschema`; they
-report that check as pending otherwise.
+The tests need no server package: the client talks over real sockets to a
+few lines of HTTP in `test/TestServer.hs`, on the package network. They
+check the OpenAPI file against the official schemas only where Python 3 has
+the package `jsonschema`, and report that check as pending otherwise.
 
 ## Licence
 
-MIT, in `LICENSE`. The Swagger UI in `data/swagger-ui` is Apache-2.0, with its
-licence and notice beside it.
+MIT, in `LICENSE`.
