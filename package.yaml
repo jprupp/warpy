@@ -48,6 +48,7 @@ library:
     - case-insensitive >= 1.2
     - containers >= 0.6
     - crypton-connection >= 0.4
+    - crypton-x509-store >= 1.6
     - http-client >= 0.7.17
     - http-types >= 0.12.4
     - network >= 3.1

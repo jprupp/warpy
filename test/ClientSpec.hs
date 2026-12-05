@@ -13,6 +13,7 @@ import Data.Text.Encoding qualified as TE
 import Network.HTTP.Types (Status, status404, status409, status503)
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
+import System.Directory (getTemporaryDirectory, removeFile)
 import System.Timeout (timeout)
 import Network.WebSockets qualified as WS
 import Test.Hspec
@@ -278,6 +279,14 @@ spec = do
         call (Client t toyErrors) height () `shouldReturn` Right 100
         readIORef seen `shouldReturn` Just "Bearer s3cret"
         show settings `shouldNotSatisfy` T.isInfixOf "s3cret" . T.pack
+    it "refuses authorities that cannot be read, or a file that holds none" $ do
+      tmp <- getTemporaryDirectory
+      let empty = tmp <> "/warpy-test-no-authority.pem"
+      writeFile empty "not a certificate\n"
+      missing <- newTransport defaultTransportSettings {authorities = Just "/nonexistent/ca.pem"} "https://x/"
+      none <- newTransport defaultTransportSettings {authorities = Just empty} "https://x/"
+      removeFile empty
+      map (either (const True) (const False)) [missing, none] `shouldBe` [True, True]
     it "sends requests under the path of the base URL" $ do
       seen <- newIORef ""
       let answer req = modifyIORef' seen (const req.target) >> return (respond 200 "text/plain; charset=utf-8" "1")

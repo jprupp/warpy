@@ -109,6 +109,7 @@ import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.X509.CertificateStore (CertificateStore, readCertificateStore)
 import Network.HTTP.Client qualified as H
 import Network.HTTP.Client.Internal qualified as HI
 import Network.Connection qualified as NC
@@ -124,6 +125,7 @@ import Network.HTTP.Types
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
 import Network.TLS (defaultSupported)
+import Network.TLS qualified as TLS
 import Network.WebSockets qualified as WS
 import Network.WebSockets.Stream qualified as WSS
 import Warpy.Endpoint (Endpoint (..))
@@ -182,13 +184,20 @@ data TransportSettings = TransportSettings
     -- when it stops, as Bitcoin Cash Node does for 30 seconds
     connectionPerCall :: !Bool,
     -- | the credentials of every request, if any
-    credential :: !(Maybe Credential)
+    credential :: !(Maybe Credential),
+    -- | the certificate authorities that a server's certificate must chain
+    -- to, as a file of PEM, in place of the system's; 'Nothing' for the
+    -- system's. For a server whose certificate a private authority signed.
+    -- Whatever the authorities, the certificate is checked, its name
+    -- included: warpy has no setting that turns the check off
+    authorities :: !(Maybe FilePath)
   }
   deriving stock (Show)
 
--- | No bound on a call, connections kept between calls, no credentials.
+-- | No bound on a call, connections kept between calls, no credentials,
+-- the system's certificate authorities.
 defaultTransportSettings :: TransportSettings
-defaultTransportSettings = TransportSettings Nothing False Nothing
+defaultTransportSettings = TransportSettings Nothing False Nothing Nothing
 
 -- | Where and how requests go.
 data Transport = Transport
@@ -200,34 +209,39 @@ data Transport = Transport
     unixPath :: !(Maybe FilePath),
     -- | the certificates of the system, for a base URL of @https@, and for
     -- WebSocket over TLS
-    tlsContext :: !(Maybe NC.ConnectionContext)
+    tlsContext :: !(Maybe NC.ConnectionContext),
+    -- | the authorities of 'authorities', read when the transport was made
+    authorityStore :: !(Maybe CertificateStore)
   }
 
 -- | The same transport, connections included, with another bound on the
 -- time that a call waits for its answer: for one call that the protocol
 -- bounds otherwise. 'Nothing' waits as long as the server takes.
 withTimeout :: Maybe Int -> Transport -> Transport
-withTimeout bound t = Transport t.manager t.base t.settings {timeout = bound} t.unixPath t.tlsContext
+withTimeout bound t = Transport t.manager t.base t.settings {timeout = bound} t.unixPath t.tlsContext t.authorityStore
 
 -- | A transport to a base URL, @http:\/\/@ or @https:\/\/@, or why the URL is
--- none. Connections are TCP with keepalive ('connectTcp'), in TLS for
--- @https@.
+-- none or the file of 'authorities' holds none. Connections are TCP with
+-- keepalive ('connectTcp'), in TLS for @https@.
 newTransport :: TransportSettings -> Text -> IO (Either Text Transport)
 newTransport s url = case H.parseRequest (T.unpack url) of
   Left e -> return (Left ("not a URL: " <> url <> ": " <> T.pack (show' e)))
-  Right req -> do
-    -- TLS only for https: it loads the certificates of the system,
-    -- megabytes that a client of a node on the same machine does not need
-    ctx <- if H.secure req then Just <$> NC.initConnectionContext else return Nothing
-    m <-
-      H.newManager
-        (managerSettings s)
-          { H.managerRawConnection = return (\_ host port -> connectTcp host port >>= socketConnection),
-            H.managerTlsConnection = return $ \_ host port -> case ctx of
-              Just c -> tlsConnection c host port >>= fromTls
-              Nothing -> throwIO (CannotConnect "TLS for a base URL of http")
-          }
-    return (Right (Transport m req s Nothing ctx))
+  Right req ->
+    readAuthorities s >>= \case
+      Left why -> return (Left why)
+      Right store -> do
+        -- TLS only for https: it loads the certificates of the system,
+        -- megabytes that a client of a node on the same machine does not need
+        ctx <- if H.secure req then Just <$> NC.initConnectionContext else return Nothing
+        m <-
+          H.newManager
+            (managerSettings s)
+              { H.managerRawConnection = return (\_ host port -> connectTcp host port >>= socketConnection),
+                H.managerTlsConnection = return $ \_ host port -> case ctx of
+                  Just c -> tlsConnection c store host port >>= fromTls
+                  Nothing -> throwIO (CannotConnect "TLS for a base URL of http")
+              }
+        return (Right (Transport m req s Nothing ctx store))
   where
     show' :: SomeException -> String
     show' = takeWhile (/= '\n') . show
@@ -240,7 +254,18 @@ unixTransport s file url = case H.parseRequest (T.unpack url) of
   Right req -> do
     let raw _ _ _ = openUnix file >>= socketConnection
     m <- H.newManager (managerSettings s) {H.managerRawConnection = return raw}
-    return (Right (Transport m req s (Just file) Nothing))
+    return (Right (Transport m req s (Just file) Nothing Nothing))
+
+-- | The authorities of settings, if they name a file, or why it holds none.
+readAuthorities :: TransportSettings -> IO (Either Text (Maybe CertificateStore))
+readAuthorities s = case s.authorities of
+  Nothing -> return (Right Nothing)
+  Just file -> do
+    r <- try (readCertificateStore file)
+    return $ case r of
+      Left (e :: IOException) -> Left ("cannot read " <> T.pack file <> ": " <> T.pack (show e))
+      Right Nothing -> Left (T.pack file <> " holds no certificate")
+      Right (Just store) -> Right (Just store)
 
 -- | What the managers of every transport have: a request is never sent
 -- twice ('H.managerRetryableException'), and the bound on a call is set on
@@ -303,11 +328,12 @@ openUnix file = opening $
     S.connect sock (S.SockAddrUnix file)
     return sock
 
--- | A TLS connection to a host and port over 'connectTcp', checked against
--- the certificates of the system. Fails with t'CannotConnect', the
--- handshake included: nothing of a request is sent before it ends.
-tlsConnection :: NC.ConnectionContext -> String -> Int -> IO NC.Connection
-tlsConnection ctx host port = do
+-- | A TLS connection to a host and port over 'connectTcp', its certificate
+-- checked, name included, against the authorities given or those of the
+-- system. Fails with t'CannotConnect', the handshake included: nothing of a
+-- request is sent before it ends.
+tlsConnection :: NC.ConnectionContext -> Maybe CertificateStore -> String -> Int -> IO NC.Connection
+tlsConnection ctx store host port = do
   sock <- connectTcp host port
   opening (NC.connectFromSocket ctx sock params) `onException` S.close sock
   where
@@ -315,9 +341,18 @@ tlsConnection ctx host port = do
       NC.ConnectionParams
         { NC.connectionHostname = host,
           NC.connectionPort = fromIntegral port,
-          NC.connectionUseSecure = Just (NC.TLSSettingsSimple False False False defaultSupported),
+          NC.connectionUseSecure = Just settings,
           NC.connectionUseSocks = Nothing
         }
+    settings = case store of
+      Nothing -> NC.TLSSettingsSimple False False False defaultSupported
+      Just authorities ->
+        let client = TLS.defaultParamsClient host (C.pack (show port))
+         in NC.TLSSettings
+              client
+                { TLS.clientSupported = defaultSupported,
+                  TLS.clientShared = (TLS.clientShared client) {TLS.sharedCAStore = authorities}
+                }
 
 -- | A socket as a connection of http-client.
 socketConnection :: S.Socket -> IO HI.Connection
@@ -608,7 +643,7 @@ connect c e i act = case renderRequest e.request i of
     -- the connection, as a stream of the websockets package
     open = case (t.unixPath, t.tlsContext) of
       (Just file, _) -> openUnix file >>= socketStream
-      (Nothing, Just ctx) | H.secure t.base -> tlsConnection ctx host port >>= tlsStream
+      (Nothing, Just ctx) | H.secure t.base -> tlsConnection ctx t.authorityStore host port >>= tlsStream
       _ -> connectTcp host port >>= socketStream
     handshake stream path hs = do
       r <- try (WS.runClientWithStream stream host path WS.defaultConnectionOptions hs app) `finally` WSS.close stream

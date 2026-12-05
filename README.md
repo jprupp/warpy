@@ -204,7 +204,8 @@ postNote =
   (`Warpy.Pattern`, checked by the validator), objects extended with fields
   (`withFields`), and the JSON codecs `nullableJson` and `booleanJson`.
 - **The client** over TCP with keepalive, TLS or a Unix socket, WebSocket
-  over TLS included, with a bound on a call that the caller gives (none
+  over TLS included, trusting the system's certificate authorities or a
+  private one, with a bound on a call that the caller gives (none
   unless given), and credentials that never show in a log or a failure and
   may be read again before each request (a node's cookie file).
 - **JSON-RPC methods as values** (`Warpy.Rpc`), with typed parameters and

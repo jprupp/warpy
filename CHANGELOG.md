@@ -72,5 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for a file of `user:password` such as a node's cookie file.
 - WebSocket over TLS (`wss`) in `connect`, for a base URL of `https`.
 - crypton-connection and tls in place of http-client-tls.
+- `authorities` of `TransportSettings`: the certificate authorities of a
+  server, as a file of PEM, in place of the system's, for a private
+  authority. There is no setting that turns the check of a certificate off.
 - Tests that need no server package: the client and the JSON-RPC client
   talk over real sockets to a small HTTP server of the tests.

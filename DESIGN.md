@@ -650,6 +650,15 @@ and the transport's other settings would be repeated. **Rejected: reading
 again only after a 401**: it saves a read of a small file and costs a
 request refused at every start of the node.
 
+**Certificate authorities.** A server whose certificate a private
+authority signed is reached with `authorities`, a file of PEM read when the
+transport is made, which replaces the system's authorities for that
+transport: adding to them would widen the trust of every server it calls
+to the private authority. The certificate is checked whatever the
+authorities, its name included. **Rejected: a setting that turns the check
+off**: it ends in production as often as it is offered; a test makes its
+own authority (warpy-server's tests do).
+
 `callEach` reads a list one item at a time and stops when the callback
 says so; `connect` opens a WebSocket, `wss` over the same TLS as `https`
 when the base URL is `https`, and `ws` over TCP or the Unix socket
