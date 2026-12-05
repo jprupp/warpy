@@ -29,6 +29,8 @@ extra-source-files:
   # notice, which must go wherever the files go
   - data/swagger-ui/*
   - scripts/*
+  # the official schemas of OpenAPI 3.1, which the tests check the file against
+  - test/data/*.json
 ghc-options:
   - -Wall
   - -Wcompat
