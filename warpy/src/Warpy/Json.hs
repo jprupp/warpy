@@ -1,0 +1,124 @@
+-- |
+-- Module      : Warpy.Json
+-- Copyright   : (c) 2026 JP Rupp
+-- License     : MIT
+-- Maintainer  : jprupp@protonmail.ch
+-- Stability   : experimental
+-- Portability : POSIX
+--
+-- How a value is written as JSON, read back, and documented: a t'Json'.
+--
+-- = The encoder stays the application's
+--
+-- A t'Json' holds the encoder that the application already has, an aeson
+-- 'Encoding' written directly to bytes, and never makes a 'Value' on the
+-- way: a server of long answers spends most of its time encoding, and a
+-- 'Value' in between costs it twice. The decoder is a 'Value' parser, as
+-- aeson's are: the client has the time. The schema is written beside them
+-- by hand, and 'conforms' is the property that holds it to the encoder:
+-- what the encoder writes validates against the schema, and decodes back
+-- to the value. DESIGN.md, section 7, says why this was chosen over one
+-- codec from which encoder, decoder and schema all come.
+--
+-- = Context
+--
+-- An encoder that depends on something known when the program starts, such
+-- as the network that decides how an address is written, is a function
+-- that makes a t'Json': @blockJson :: Network -> Json BlockData@. Nothing
+-- in warpy needs to know.
+module Warpy.Json
+  ( -- * JSON codecs
+    Json (..),
+    aeson,
+    jsonOf,
+    list,
+    jsonExamples,
+
+    -- * Using one
+    encodeJson,
+    decodeJson,
+    decodeJsonValue,
+
+    -- * Checking one
+    conforms,
+  )
+where
+
+import Data.Aeson (Encoding, FromJSON, ToJSON, Value)
+import Data.Aeson qualified as A
+import Data.Aeson.Encoding qualified as E
+import Data.Aeson.Types (Parser, parseEither)
+import Data.ByteString.Lazy qualified as L
+import Data.Text (Text)
+import Data.Text qualified as T
+import Warpy.Schema (Problem (..), Schema, array, named, validate)
+
+-- | A JSON codec: write, read, document.
+data Json a = Json
+  { -- | the name of the type, for the documentation
+    name :: !Text,
+    -- | what the JSON looks like; named, it goes to the components of the
+    -- OpenAPI file
+    schema :: !Schema,
+    -- | write a value, straight to bytes
+    encode :: a -> Encoding,
+    -- | read a value
+    decode :: Value -> Parser a,
+    -- | examples, which the documentation shows as the encoder writes them
+    examples :: ![a]
+  }
+
+-- | The codec of a type's aeson instances, with its schema, which is given
+-- the name.
+aeson :: (ToJSON a, FromJSON a) => Text -> Schema -> Json a
+aeson n s = Json n (named n s) A.toEncoding A.parseJSON []
+
+-- | A codec of an encoder and a decoder, with its schema, which is given the
+-- name.
+jsonOf :: Text -> Schema -> (a -> Encoding) -> (Value -> Parser a) -> Json a
+jsonOf n s enc dec = Json n (named n s) enc dec []
+
+-- | A JSON array of values of a codec.
+list :: Json a -> Json [a]
+list j =
+  Json
+    { name = "List of " <> j.name,
+      schema = array j.schema,
+      encode = E.list j.encode,
+      decode = A.withArray "list" (mapM j.decode . foldr (:) []),
+      examples = [take 2 j.examples | not (null j.examples)]
+    }
+
+-- | Give a codec examples. They are shown in the documentation as its
+-- encoder writes them, so that an example cannot disagree with the server.
+jsonExamples :: [a] -> Json a -> Json a
+jsonExamples xs j = j {examples = xs}
+
+-- | The JSON text of a value.
+encodeJson :: Json a -> a -> L.ByteString
+encodeJson j = E.encodingToLazyByteString . j.encode
+
+-- | A value from JSON text, or why it is not one.
+decodeJson :: Json a -> L.ByteString -> Either Text a
+decodeJson j bytes = case A.eitherDecode bytes of
+  Left why -> Left (T.pack why)
+  Right v -> decodeJsonValue j v
+
+-- | A value from a JSON value, or why it is not one.
+decodeJsonValue :: Json a -> Value -> Either Text a
+decodeJsonValue j v = either (Left . T.pack) Right (parseEither j.decode v)
+
+-- | The problems of a codec with a value: what its encoder writes must
+-- parse as JSON, validate against its schema, and decode back to the same
+-- value. No problem is the property that a test checks over random values.
+conforms :: (Eq a) => Json a -> a -> [Text]
+conforms j x = case A.eitherDecode (encodeJson j x) of
+  Left why -> ["the encoder writes text that is not JSON: " <> T.pack why]
+  Right v ->
+    [ T.intercalate "." p.path <> ": " <> p.message | p <- validate j.schema v
+    ]
+      <> case decodeJsonValue j v of
+        Left why -> ["what the encoder writes does not decode: " <> why]
+        Right y
+          | y == x -> []
+          | otherwise -> ["what the encoder writes decodes to another value"]

@@ -1,0 +1,123 @@
+-- |
+-- Module      : Warpy.Error
+-- Copyright   : (c) 2026 JP Rupp
+-- License     : MIT
+-- Maintainer  : jprupp@protonmail.ch
+-- Stability   : experimental
+-- Portability : POSIX
+--
+-- The errors of an API: one type, chosen by the application, with one
+-- codec, t'Errors', that the server, the client and the documentation
+-- share.
+--
+-- = One error type for an API
+--
+-- An API speaks one format of errors, which its clients read with one
+-- decoder: haskoin-store answers every error as
+-- @{"error": "...", "message": "..."}@ with a status that the error decides.
+-- So the error type belongs to the API, not to each endpoint: an
+-- @Endpoint e i o@ would make every route, call and list of endpoints carry
+-- it, for one type in each program.
+--
+-- = Handlers throw
+--
+-- A handler stops early by throwing a value that 'caught' recognises, and
+-- the server answers it with 'encode'. A handler in plain 'IO' that returned
+-- @Either e o@ instead would make every helper that it calls thread the
+-- error by hand, since warpy uses no monad transformer; throwing is how the
+-- store's handlers work today. Anything else that a handler throws is given
+-- to 'internal', which logs it and gives the error to answer.
+--
+-- = The client gets values
+--
+-- What can go wrong with a call is a t'Failure', a value: an error that the
+-- server answered, an answer that is none of the API's, a body that does
+-- not decode, or no answer at all. No exception leaves a call.
+module Warpy.Error
+  ( -- * The errors of an API
+    Errors (..),
+    ParamError (..),
+    Place (..),
+    describeParamError,
+
+    -- * What a call can fail with
+    Failure (..),
+  )
+where
+
+import Control.Exception (SomeException)
+import Data.Aeson (Encoding, Value)
+import Data.ByteString.Lazy qualified as L
+import Data.Text (Text)
+import Data.Text qualified as T
+import Network.HTTP.Types (Method, ResponseHeaders, Status)
+import Warpy.Schema (Schema)
+
+-- | The codec of the errors of an API.
+data Errors e = Errors
+  { -- | the status, headers and body of an error
+    encode :: e -> (Status, ResponseHeaders, Encoding),
+    -- | an error from its status and body, on the client; 'Nothing' for an
+    -- answer that is not an error of this API
+    decode :: Status -> Value -> Maybe e,
+    -- | the error that a handler threw, if it is one
+    caught :: SomeException -> Maybe e,
+    -- | the error of a request that does not parse
+    param :: ParamError -> e,
+    -- | the error of a request that no route has
+    notFound :: e,
+    -- | the error of a request whose path a route has with another method,
+    -- given the methods it has. 'Nothing': answer it as 'notFound', as
+    -- haskoin-store does; with an error, the server adds the header
+    -- @Allow@, as HTTP asks with its status 405.
+    methodNotAllowed :: Maybe ([Method] -> e),
+    -- | the error to answer for anything else that a handler threw, after
+    -- the application logged it
+    internal :: SomeException -> IO e,
+    -- | the errors for the documentation: each status, what it means, and
+    -- the schema of its body
+    documented :: [(Status, Text, Schema)]
+  }
+
+-- | Where a parameter is in a request.
+data Place = InPath | InQuery | InHeader | InBody
+  deriving stock (Eq, Show)
+
+-- | What is wrong with a request, with what an error message needs: the
+-- names and the values of the parameters.
+data ParamError
+  = -- | a parameter that must be there is not
+    Missing !Place !Text
+  | -- | the value of a parameter does not parse: where, its name, its value
+    -- and why
+    Invalid !Place !Text !Text !Text
+  | -- | parameters that the endpoint does not take, in the order they came
+    Unknown ![Text]
+  | -- | a body longer than the endpoint takes, which is given
+    BodyTooLarge !Int
+  | -- | a body that does not parse, and why
+    BadBody !Text
+  deriving stock (Eq, Show)
+
+-- | A message for a parameter error, for an application without its own.
+describeParamError :: ParamError -> Text
+describeParamError = \case
+  Missing _ n -> "Missing parameter " <> n
+  Invalid _ n v _ -> "Invalid value for parameter " <> n <> ": " <> v
+  Unknown ns -> "Unknown parameter: " <> T.intercalate ", " ns
+  BodyTooLarge n -> "Request body too large: more than " <> T.pack (show n) <> " bytes"
+  BadBody why -> "Failed to parse request body: " <> why
+
+-- | Why a call gave no value.
+data Failure e
+  = -- | the server answered an error of the API
+    Refused !Status !e
+  | -- | the server answered with a status that is neither a success of the
+    -- endpoint nor an error of the API: the status and the start of the
+    -- body
+    Unexpected !Status !L.ByteString
+  | -- | the server answered a success whose body does not decode, and why
+    Undecodable !Status !Text
+  | -- | no answer: the connection, TLS, a timeout, or a URL that is none
+    Unreachable !Text
+  deriving stock (Eq, Show)

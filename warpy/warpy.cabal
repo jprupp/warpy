@@ -1,0 +1,76 @@
+cabal-version: 1.12
+
+-- This file has been generated from package.yaml by hpack version 0.39.6.
+--
+-- see: https://github.com/sol/hpack
+
+name:           warpy
+version:        0.1.0
+synopsis:       JSON web APIs as values, with their typed client and their OpenAPI file
+description:    An endpoint is a plain Haskell value: its method, path, parameters, body,
+                responses and errors, described once. This package holds the descriptions,
+                the codecs of parameters and of JSON, the schemas and their validator, the
+                generator of OpenAPI 3.1 files, and a typed client over http-client that
+                reads the same values: what a program that only calls an API needs. The
+                server is in the package warpy-server, which serves the same values on
+                Warp. No type-level lists, no monad transformers. Please see the README on
+                GitHub at <https://github.com/jprupp/warpy#readme>.
+category:       Web
+homepage:       https://github.com/jprupp/warpy#readme
+bug-reports:    https://github.com/jprupp/warpy/issues
+author:         JP Rupp
+maintainer:     jprupp@protonmail.ch
+copyright:      (c) 2026 JP Rupp
+license:        MIT
+license-file:   LICENSE
+build-type:     Simple
+tested-with:
+    GHC == 9.12.4
+extra-source-files:
+    README.md
+    CHANGELOG.md
+
+source-repository head
+  type: git
+  location: https://github.com/jprupp/warpy.git
+
+library
+  exposed-modules:
+      Warpy
+      Warpy.Client
+      Warpy.Codec
+      Warpy.Endpoint
+      Warpy.Error
+      Warpy.Json
+      Warpy.OpenApi
+      Warpy.Request
+      Warpy.Response
+      Warpy.Schema
+      Warpy.Socket
+      Warpy.Tree
+  other-modules:
+      Paths_warpy
+  hs-source-dirs:
+      src
+  default-extensions:
+      DuplicateRecordFields
+      NoFieldSelectors
+      OverloadedRecordDot
+      OverloadedStrings
+  ghc-options: -Wall -Wcompat -Wredundant-constraints
+  build-depends:
+      aeson >=2.2
+    , base >=4.20 && <5
+    , base64-bytestring >=1.2
+    , bytestring >=0.11
+    , case-insensitive >=1.2
+    , containers >=0.6
+    , http-client >=0.7.17
+    , http-client-tls >=0.3.6
+    , http-types >=0.12.4
+    , network >=3.1
+    , scientific >=0.3.7
+    , text >=2.0
+    , vector >=0.13
+    , websockets >=0.13
+  default-language: GHC2024
