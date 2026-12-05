@@ -84,6 +84,16 @@ spec = describe "the OpenAPI file" $ do
       Right _ -> False
     -- the same schema twice is one schema
     openApi toyInfo toyErrors [document one, document again] `shouldSatisfy` either (const False) (const True)
+  it "documents an alias at its own path, under its own names" $ do
+    let rename s = if s == "balance" then "wallet" else s
+        alias = aliasAt "getWallet" rename (balances Main)
+    case openApi toyInfo toyErrors [document (balances Main), document alias] of
+      Left ps -> expectationFailure (T.unpack (T.unlines ps))
+      Right tree -> do
+        let v = toValue tree
+        at ["paths", "/compat/wallet", "get", "operationId"] v `shouldBe` Just "getWallet"
+        at ["paths", "/compat/wallet", "post", "operationId"] v `shouldBe` Just "getWallet_post"
+        at ["paths", "/compat/balance", "get", "operationId"] v `shouldSatisfy` isJust
   it "shows the defaults of parameters, typed as their schemas" $ withFile $ \v -> do
     let params = at ["paths", "/items", "get", "parameters"] v
         limitDefault = case params of

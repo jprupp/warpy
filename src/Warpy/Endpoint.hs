@@ -50,8 +50,10 @@ module Warpy.Endpoint
 
     -- * Documentation and options
     describedAs,
+    summarised,
     tagged,
     operation,
+    aliasAt,
     errorsAt,
     deprecate,
 
@@ -84,6 +86,7 @@ import Warpy.Request
     Request,
     parseRequest,
     pathPieces,
+    renamedSegments,
     renderRequest,
   )
 import Warpy.Response (Response)
@@ -168,6 +171,10 @@ delete = endpoint methodDelete
 describedAs :: Text -> Endpoint i o -> Endpoint i o
 describedAs d e = e {description = Just d}
 
+-- | Give an endpoint another summary, the line of the documentation.
+summarised :: Text -> Endpoint i o -> Endpoint i o
+summarised s e = e {summary = s}
+
 -- | Put an endpoint under tags, which the documentation groups by.
 tagged :: [Text] -> Endpoint i o -> Endpoint i o
 tagged ts e = e {tags = e.tags <> ts}
@@ -175,6 +182,34 @@ tagged ts e = e {tags = e.tags <> ts}
 -- | Name the operation of an endpoint in the OpenAPI file.
 operation :: Text -> Endpoint i o -> Endpoint i o
 operation n e = e {operationId = Just n}
+
+-- | The same endpoint at another path, under its own operation name: each
+-- fixed segment of its path as the function gives it, its captures,
+-- parameters, response and handler's types as they were. haskoin-store
+-- answers @\/blockchain\/rawaddr\/{address}@ also at
+-- @\/blockchain\/address\/{address}@:
+--
+-- @
+-- getAddress = aliasAt \"getBinfoAddress\" (\\s -> if s == \"rawaddr\" then \"address\" else s) getRawAddr
+-- @
+--
+-- A function and not a record update: the fields of t'Endpoint' and of its
+-- request are shared with other records of an application that has
+-- @DuplicateRecordFields@, where an update of them is ambiguous; and an
+-- alias that kept the operation name of the original would make an
+-- OpenAPI file with one name twice, which 'Warpy.OpenApi.openApi' refuses.
+-- For the same reason the @POST@ of an endpoint also posted under a name of
+-- its own ('alsoPostAs') is named after the alias, with @_post@ added, and
+-- keeps its words.
+aliasAt :: Text -> (Text -> Text) -> Endpoint i o -> Endpoint i o
+aliasAt n f e =
+  e
+    { request = renamedSegments f e.request,
+      operationId = Just n,
+      alsoPosted = case e.alsoPosted of
+        Just (PostedAs _ s d) -> Just (PostedAs (n <> "_post") s d)
+        other -> other
+    }
 
 -- | The statuses of the API's errors that an endpoint may answer.
 errorsAt :: [Status] -> Endpoint i o -> Endpoint i o

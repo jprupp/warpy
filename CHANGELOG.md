@@ -77,3 +77,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   authority. There is no setting that turns the check of a certificate off.
 - Tests that need no server package: the client and the JSON-RPC client
   talk over real sockets to a small HTTP server of the tests.
+- `aliasAt`: an endpoint at another path, its fixed segments renamed by a
+  function, under its own operation name (and its `POST`'s, for an endpoint
+  also posted under a name of its own), without a record update;
+  `summarised` gives it its own summary, and `renamedSegments` renames the
+  segments of a request.
+- `ParamError`'s `Unknown` carries the parameters that the route takes
+  beside those it refused, for an application that names both.

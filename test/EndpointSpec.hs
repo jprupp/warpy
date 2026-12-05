@@ -80,6 +80,19 @@ spec = do
         `shouldSatisfy` either (\case Worded _ _ -> False; _ -> True) (const False)
     it "is the message of describeParamError" $
       describeParamError (Worded "invalid address" (Missing InQuery "active")) `shouldBe` "invalid address"
+  describe "an alias of an endpoint" $ do
+    let alias = summarised "An item, at /thing" (aliasAt "getThing" (\s -> if s == "item" then "thing" else s) getItem)
+    it "is at its own path, with the captures of the original" $
+      ((.segments) <$> renderRequest alias.request (GetItem (ItemId 7) False)) `shouldBe` Right ["thing", "7"]
+    it "parses what the original parses" $
+      parseRequest alias.request (Incoming [("id", "7")] [("brief", "true")] [] Nothing)
+        `shouldBe` Right (GetItem (ItemId 7) True)
+    it "has its own operation name and summary" $
+      (alias.operationId, alias.summary) `shouldBe` (Just "getThing", "An item, at /thing")
+    prop "keeps the law" $ \n b -> law alias (GetItem (ItemId n) b)
+  describe "an unknown parameter" $
+    it "is described by its name alone, with the route's names beside it for the application" $
+      describeParamError (Unknown ["limt"] ["limit", "offset"]) `shouldBe` "Unknown parameter: limt"
   describe "a response of JSON lines" $ do
     it "is read whole by a call, white lines skipped and the last newline optional" $
       ticks.response.receive status200 (Just "application/x-ndjson")

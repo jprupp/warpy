@@ -146,8 +146,10 @@ data ParamError
   | -- | the value of a parameter does not parse: where, its name, its value
     -- and why
     Invalid !Place !Text !Text !Text
-  | -- | parameters that the endpoint does not take, in the order they came
-    Unknown ![Text]
+  | -- | parameters that the endpoint does not take, in the order they came,
+    -- and those that it takes, as its description names them: an
+    -- application may name both in its message
+    Unknown ![Text] ![Text]
   | -- | a body longer than the endpoint takes, which is given
     BodyTooLarge !Int
   | -- | a body that does not parse, and why
@@ -163,7 +165,7 @@ describeParamError :: ParamError -> Text
 describeParamError = \case
   Missing _ n -> "Missing parameter " <> n
   Invalid _ n v _ -> "Invalid value for parameter " <> n <> ": " <> v
-  Unknown ns -> "Unknown parameter: " <> T.intercalate ", " ns
+  Unknown ns _ -> "Unknown parameter: " <> T.intercalate ", " ns
   BodyTooLarge n -> "Request body too large: more than " <> T.pack (show n) <> " bytes"
   BadBody why -> "Failed to parse request body: " <> why
   Worded w _ -> w

@@ -82,6 +82,7 @@ module Warpy.Request
     doc,
     refusedWith,
     within,
+    renamedSegments,
 
     -- * Reading a description
     Rendered (..),
@@ -210,10 +211,14 @@ path t = traverse_' segment (filter (not . T.null) (T.splitOn "/" t))
   where
     traverse_' f = foldr (\x acc -> f x *> acc) (pure ())
 
--- | A segment of the path that holds a value. A segment that does not parse
--- is no match for the route: the router tries the next one that may take
--- the path, and answers the API's "not found" if none does, as
--- haskoin-store answers @\/block\/zzz@.
+-- | A segment of the path that holds a value. By default a segment that
+-- does not parse is no match for the route: the router tries the next one
+-- that may take the path, and answers the API's "not found" if none does,
+-- as haskoin-store answers @\/block\/zzz@. A server may instead take the
+-- route whose path has the shape of the request, and refuse the segment as
+-- a parameter of that route ('Invalid' 'InPath'), which the API's
+-- 'Warpy.Error.param' answers as it likes (warpy-server's setting
+-- @badCapture@).
 capture :: Text -> Codec a -> (i -> a) -> Request i a
 capture n c sel =
   Request
@@ -368,8 +373,9 @@ doc d r = r {pieces = map describe r.pieces}
 -- what to do with the words (the status, the error). Words given to a part
 -- that has some already do not replace them: the nearest words win.
 --
--- A capture that does not parse is no match for its route, and is answered
--- "not found" ('capture'), never with these words.
+-- A capture that does not parse is, by default, no match for its route,
+-- and is answered "not found" ('capture'); where a server refuses it as a
+-- parameter of its route instead, these words are its words too.
 refusedWith :: Text -> Request i a -> Request i a
 refusedWith w r = r {run = either (Left . worded) Right . r.run}
   where
@@ -388,6 +394,16 @@ within f r = r {pieces = map (contra f) r.pieces}
       PQuery p w -> PQuery p (w . g)
       PHeader p h w -> PHeader p h (w . g)
       PBody b w -> PBody b (w . g)
+
+-- | The same description with its fixed segments renamed, captures and
+-- parameters as they were: for an endpoint that a server answers at two
+-- paths ('Warpy.Endpoint.aliasAt').
+renamedSegments :: (Text -> Text) -> Request i a -> Request i a
+renamedSegments f r = r {pieces = map rename r.pieces}
+  where
+    rename = \case
+      PSegment t -> PSegment (f t)
+      other -> other
 
 -- | What the client sends for an input.
 data Rendered = Rendered
