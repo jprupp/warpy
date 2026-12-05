@@ -1,0 +1,10 @@
+# What sets warpy apart for haskell-dev, the development loop of
+# https://github.com/jprupp/tools: `haskell-dev build`, `test` and `docs`.
+#
+# The repository holds two packages: warpy-server at the root, whose test
+# suite `spec` tests both, and warpy in warpy/. haskell-dev works on the one
+# at the root, and Stack builds the other as its dependency.
+
+# The tests take about a second, the list of 100,000 items included: the
+# processes would cost more to start than they save.
+test-jobs = 2
