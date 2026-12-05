@@ -225,14 +225,50 @@ starts (`application` returns the problems, section 5).
 
 The store also reads the parameters of a form in the body of a `POST`
 (`application/x-www-form-urlencoded`) as query parameters, so that long
-lists of addresses fit. warpy does the same for an endpoint that has no
-body of its own: query parameters are looked up in the query string, then
-in the form. A route that also answers `POST` with its parameters in a form
-is declared with `alsoPost`, and the client sends such a call as a form.
+lists of addresses fit. warpy does the same: query parameters are looked up
+in the query string, then in the form. A route that also answers `POST`
+with its parameters in a form is declared with `alsoPost`.
+
+**When a body is a form** is the content type's to say, as HTTP has it
+(RFC 9110, section 8.3): a body is a form when its content type is
+`application/x-www-form-urlencoded`, parameters such as `charset` aside,
+and only then; a form-shaped body sent as `text/plain` is text, and its
+fields are not parameters. A form is a form in any route: posted to a
+route that takes a body of its own (the store's `POST /transactions`), its
+fields are parameters, refused as unknown, and the route's body is
+missing, never the form's bytes read as a transaction. **A `GET` with a
+body** is answered as if it had none: the body is not read. RFC 9110 gives
+the content of a `GET`, a `HEAD` and a `DELETE` no meaning (sections 9.3.1,
+9.3.2, 9.3.5: it "cannot alter the meaning or target of the request"), and
+the server that honours that ignores it. **Rejected: refusing a `GET` with a
+body** (400), which the RFC allows: a client whose library sends a body by
+mistake would be refused for what cannot change its answer. **Rejected: a
+form in the `POST` of an endpoint also posted, whatever its content type**:
+warpy-server's first rule, which read text as a form.
+
+The store's router read a form wherever the content type said so, `GET`s
+included, and compared the content type whole: a `GET` with a form body was
+answered with its fields, and a form whose content type had a `charset` was
+not read. The rule is therefore warpy-server's setting `readsForm`, a
+function of the method and the content type: `formsAsHttpSays` by default,
+`formsInAnyMethod` for the forms of every method, and the store's own as a
+one-line function, `\_ ct -> ct == Just "application/x-www-form-urlencoded"`,
+which keeps its answers to the byte.
 The documentation shows that `POST` as an operation of its own, named after
 the `GET`'s with `_post` added and with its words; `alsoPostAs` gives it its
 own name, summary and description, as the store's file names
 `postBinfoBalance`.
+
+**An endpoint at two paths.** The store answers Blockchain.info's
+`/blockchain/rawaddr/{address}` at `/blockchain/address/{address}` too.
+`aliasAt name rename e` is `e` with its fixed segments renamed by a
+function, under its own operation name (and its `POST`'s, if it has a name
+of its own), and `summarised` gives it its summary. **Rejected: record
+updates of the endpoint and of its request**, which the store wrote first:
+with `DuplicateRecordFields` the fields of `Endpoint` (`summary`,
+`request`) are shared with other records of the application, and an update
+of them is ambiguous; and an alias that kept the original's operation name
+would make a file with one name twice, which `openApi` refuses.
 
 ## 2. Responses
 
@@ -267,17 +303,41 @@ store's `Haskoin.Store.Web.Pieces` does. A handler of an endpoint whose
 output is `o` may answer with the value, or with `Pieces o`:
 
 ```haskell
-arrayPieces :: Int -> Json a -> [IO [a]] -> Pieces [a]  -- read n ahead; each action reads some items
-rawPieces   :: Int -> [IO LazyByteString] -> Pieces o   -- bytes that encode an o
-servePieces :: Endpoint i o -> (r -> i -> IO (Pieces o)) -> Route r ()
+arrayPieces      :: Int -> Json a -> [IO [a]] -> Pieces [a]          -- read n ahead; each action reads some items
+arrayPiecesUntil :: Int -> Json a -> [IO (Maybe [a])] -> Pieces [a]  -- Nothing ends the array
+rawPieces        :: Int -> [IO LazyByteString] -> Pieces o           -- bytes that encode an o
+servePieces      :: Endpoint i o -> (r -> i -> IO (Pieces o)) -> Route r ()
+serveReply       :: Endpoint i o -> (r -> i -> IO Reply) -> Route r ()  -- status and headers its own
 ```
 
-The server runs the first piece before it sends the status line, so an
-error there is still answered as an error (the store's rule); then it reads
-and encodes the next pieces up to n at once (given with the pieces: the
-store uses one a core, at most eight), each in the thread that read it, and
-writes them in order, with the commas between the items of an array settled
-as they are written. Nothing is held between pieces but the pieces being
+The server runs the first piece, in the request's thread, before it sends
+the status line, so an error there is still answered as an error (the
+store's rule); then it reads and encodes the next pieces up to n at once
+(given with the pieces: the store uses one a core, at most eight), each in
+the thread that read it, and writes them in order, with the commas between
+the items of an array settled as they are written. The read ahead starts
+once the first piece is read: an answer of one piece, the most common,
+starts no thread, and the first piece, which the status waits for anyway,
+loses nothing (the first form ran it in a thread like the others).
+
+**The end of the pieces.** A paged read learns that it is done when a page
+comes back short, and a stream of events when its source closes: neither
+knows its length when the handler returns. An action of the `...Until`
+forms gives `Nothing` to end the body there; the actions after it are not
+run, those run ahead are cancelled, and what closes the body (the `]`) is
+written, so it is whole. **Rejected: an exception to end the list**, which
+the store's `/events` throws today to cut a client that fell behind: a cut
+connection is a failure, which the client must see as one, and an end is
+not. **Rejected: one form whose actions all give a `Maybe`**: the common
+case, a list whose pages are known, would wrap every action.
+
+**Headers that the request decides.** `servePieces` sends the content type
+of the endpoint's response, which is one for most. Where the request
+chooses (the store's block of Blockchain.info, hexadecimal text or JSON)
+and for a stream whose headers go at once, `serveReply`'s handler gives a
+`Reply`: a whole answer, or pieces with their status and headers. Its input
+is still typed and parsed by the description; what it sends is not held to
+the response by the compiler, which is why it is the exception. Nothing is held between pieces but the pieces being
 made: the test of the slice reads 100,000 items while it measures the live
 memory of both ends, and found, before it passed, that the server kept the
 head of the list of actions, and with it every piece already sent. `rawPieces` is how the store's raw
@@ -407,10 +467,10 @@ come out so:
 |---|---|
 | 400 `Missing parameter n` | `Missing _ n` |
 | 400 `Invalid value for parameter n: t` | `Invalid _ n t _` |
-| 400 `Unknown parameter: a, b` | `Unknown`, checked before any parameter, as the store's router does |
+| 400 `Unknown parameter: a, b` | `Unknown names taken` (`taken`: the route's), before any parameter |
 | 400 `Failed to parse request body` | `BadBody _` |
 | 413 `request-too-large` | `BodyTooLarge _` |
-| 404 for a path segment that does not parse | the route does not match, and `notFound` answers |
+| 404 for a path segment that does not parse | no match, `notFound`; or `Invalid InPath`, section 4 |
 | 400 `invalid address` (Blockchain.info) | `refusedWith` on the parameter, `Worded w _` |
 | 400 `Could not read parameter n`, `The parameter after is not a hash` (`/events`) | `refusedWith` on each parameter |
 | `Parameter derive needs xpub`, `offset exceeded`, an unknown currency | the handler throws them, as today |
@@ -426,6 +486,16 @@ server's state (the ticker's currencies), so they stay in the handlers.
 The comparison of old and new answers (section 13) is what finds such
 a case; the fix is the endpoint's, by moving the parameter's check into the
 handler with the same words.
+
+**What the store's router did that nothing reproduces.** It refused the
+unknown parameters of the first route of its list whose method and path
+matched, captures unparsed, even when a later route took the request: so
+`/block/heights?heights=1&foo=1` was refused naming `heights, foo`, though
+the endpoint that answers it takes `heights`, because `/block/:block` came
+first in its list. warpy-server names the parameters that the route that
+takes the request does not take: `foo`. Doing otherwise would mean routing
+by the order of a list, which section 4 rejects, to keep a message that is
+wrong; the main session is told.
 
 **Rejected: words in the codec.** A codec is the type's (an address), and
 the store reads the same address codec with three sentences on three
@@ -469,6 +539,30 @@ that end there, by method.
   capture is tried. This keeps the store's behaviour, where a capture that
   does not parse passes the request to the next route (`next`): `/block/zzz`
   is a 404, not a 400.
+- **A capture that does not parse** is no match by default: the path names
+  no resource, and the answer is the API's `notFound`. An application may
+  say instead that it is a parameter of the route whose path has the shape
+  of the request (`badCapture = RefusedByRoute`): when no route takes the
+  path with its captures parsed, the first route of its shape (fixed
+  segments before captures, as above) takes it, refuses its unknown
+  parameters first like any route, and then the segment, as `Invalid
+  InPath name text reason`, which the API's `param` answers: a 400 that
+  names the parameter, or a 404. The store's router did the first half:
+  `/block/zzz?foo=1` was refused for `foo`, and `/block/zzz` was a 404; the
+  store gets both with this setting and a `param` that answers `Invalid
+  InPath` with its not-found error. A wrong method on such a path is still
+  a 404: only the routes of the request's method are looked at.
+- **What no route takes** is answered with `notFound` or, when the path has
+  other methods, the 405 below; or, if the application gives a `fallback`,
+  with the error that it gives, on every path and method. The store answers
+  503 on everything while it prepares its database, but `/health`: its
+  preparing server is then an `application` of one route and a fallback.
+  The fallback is not in the OpenAPI file, which documents operations, and
+  it answers what is not one; an error that it gives which is part of the
+  contract (the store's 503) is in the errors of each endpoint, where a
+  client reads it. **Rejected: a route that takes every path**: it would
+  need a path and a method in the file, and would shadow the 404 and 405
+  of every other route.
 - **Trailing slash.** Empty segments are ignored, as in the store
   (`filter (not . T.null) (pathInfo request)`): `/block/best/` and
   `//block/best` answer as `/block/best`.
@@ -488,9 +582,10 @@ that end there, by method.
   is in the error codec, and why that field is not optional: every API can
   answer it.
 - **Unknown parameters.** Refused after the match, with all their names in
-  one error (`refuseUnknown`, on by default). The store's rule also accepts
-  a parameter that another route of the same path and method takes; with
-  two such routes refused at start, the matched route is the only one.
+  one error (`refuseUnknown`, on by default), which carries the names that
+  the route takes too, for a message that lists them. The store's rule also
+  accepts a parameter that another route of the same path and method takes;
+  with two such routes refused at start, the matched route is the only one.
 - **Two routes with the same method and the same pattern** of fixed
   segments and codecs are a mistake that `application` reports at start.
 
@@ -506,20 +601,25 @@ serve           :: Endpoint i o -> (i -> IO o) -> Route r ()
 serveWith       :: Endpoint i o -> (r -> i -> IO o) -> Route r ()
 servePieces     :: Endpoint i o -> (i -> IO (Pieces o)) -> Route r ()
 servePiecesWith :: Endpoint i o -> (r -> i -> IO (Pieces o)) -> Route r ()
-serveSocket     :: SocketEndpoint i up down -> (i -> Channel down up -> IO ()) -> Route r ()
-serveSocketWith :: SocketEndpoint i up down -> (r -> i -> Channel down up -> IO ()) -> Route r ()
+serveReply      :: Endpoint i o -> (i -> IO Reply) -> Route r ()
+serveSocket     :: SocketEndpoint i up down -> (i -> IO (Channel down up -> IO ())) -> Route r ()
+serveSocketWith :: SocketEndpoint i up down -> (r -> i -> IO (Channel down up -> IO ())) -> Route r ()
 withMeta        :: m -> Route r a -> Route r m
 
-type Around r m =
-  m -> RouteInfo -> Wai.Request -> (Wai.Response -> IO ResponseReceived)
-    -> (r -> IO ResponseReceived) -> IO ResponseReceived
+type Respond = Wai.Response -> IO ResponseReceived
+type Around r m = m -> RouteInfo -> Wai.Request -> Respond -> (r -> Respond -> IO ResponseReceived)
+  -> IO ResponseReceived
+observing :: (Sent -> IO ()) -> Respond -> Respond   -- Sent: status, bytes, whole
 
 data Settings e r m = Settings
   { errors :: Errors e,
     around :: Around r m,
     readBodyFirst :: Bool,       -- the store: True
     refuseUnknown :: Bool,       -- the store: True
+    readsForm :: Method -> Maybe ByteString -> Bool,  -- formsAsHttpSays by default
     maxFormBytes :: Int,
+    badCapture :: BadCapture,    -- NoMatch by default; RefusedByRoute
+    fallback :: Maybe (Wai.Request -> IO e),  -- what no route takes; Nothing by default
     apiInfo :: Info,
     docs :: Maybe DocsPaths,     -- Just (docsUnder ["docs"]) by default
     wrongMethod :: WrongMethod,  -- NotAllowed405 by default; NotFound404
@@ -546,7 +646,16 @@ are:
   up. The store puts admission there (`Haskoin.Store.Web.Admission`), the
   view of the database that one request reads from (made per request today
   by `routerScoped`), timing, logging and the retries of a fleet member. `r`
-  is that per-request state. A handler that needs it is served with
+  is that per-request state. The rest of the work takes, besides `r`, the
+  function that the server answers with: `around` passes its own `respond`,
+  or `observing record respond`, which tells `record` the status, the bytes
+  of the body and whether all of it went out, once it is sent (counted as it
+  is written, for pieces). The store's metrics and log of a request need
+  both. It costs a copy of the answer, made into bytes to be counted, which
+  is why it is the application's choice for the routes it measures.
+  **Rejected: a hook of its own in the settings** (`answered :: Sent ->
+  IO ()`): it would be told apart from the `around` that started the timer,
+  and would need the request's context threaded to it. A handler that needs it is served with
   `serveWith`; the others with `serve`, whose handler is just `i -> IO o`,
   so that an application without a context writes no `\() ->` (the first
   draft had one function, and every handler of the toy API began with
@@ -933,7 +1042,11 @@ opens), and the JSON codecs of the messages each way. On the `websockets`
 library through `wai-websockets`, which the store uses today. It shares the
 router: a request that asks to upgrade goes to the WebSocket route of its
 path, others to the HTTP routes, so `/events` keeps both its stream of lines
-over plain HTTP and its WebSocket at one path. The handler gets a
+over plain HTTP and its WebSocket at one path. The handler runs in two steps: first, before the upgrade, it gets the
+parsed input and may refuse it by throwing an error of the API, answered
+with its status and body like any other answer (the store refuses an
+`/events` socket whose `xpub` is unknown before it opens, as its router
+did); then what that step returned gets a
 `Channel down up` (the client a `Channel up down`) with `receive`, whose
 `Received` is a message, a message that does not decode (the handler
 decides: the store closes with 1008), or the close of the other end;
@@ -944,7 +1057,10 @@ OpenAPI has no WebSocket. The path item gets an extension,
 the messages each way (in the components, so they are shown with the
 others), and the page shows its description. **Rejected: AsyncAPI**: a
 second file in a second format for one endpoint; it can be generated from
-the same values later if the owner wants it.
+the same values later if the owner wants it. **Rejected: the handler given
+the channel at once**, the first form: the server accepted every upgrade
+whose parameters parsed, and the handler could say no only with a close
+code, after the connection was open.
 
 ## 10. Authentication
 
@@ -1212,6 +1328,28 @@ and nowhere else accepted:
 The documentation is not among them: `/` and `/swagger.yaml` keep their
 paths and types; their content is generated, which the comparison of the
 documentation leaves out on purpose.
+
+**What the store sets to keep the rest.** The first comparison of the
+store's router against its routes on warpy, over 2,600 requests on each
+chain, found differences that needed the library; each is now a setting
+or a function, and the store chooses its old answer:
+
+- forms: `readsForm = \_ ct -> ct == Just "application/x-www-form-urlencoded"`,
+  its router's rule (section 1);
+- a capture that does not parse, with unknown parameters: `badCapture =
+  RefusedByRoute`, and a `param` that answers `Invalid InPath` with the
+  not-found error (section 4);
+- the server that prepares the database: one route, `/health`, and a
+  `fallback` of `BehindFleet` (section 4);
+- the block of Blockchain.info and the stream of `/events`: `serveReply`
+  (section 2); the WebSocket refused before it opens: `serveSocket`'s first
+  step (section 9);
+- the metrics and log of a request, with its status and size: `observing`
+  in `around` (section 5);
+- the aliases of `rawaddr`: `aliasAt` (section 1).
+
+Left: the unknown parameters of a route that the router's list put before
+the one that answers (section 3).
 
 ## 14. /dbstats
 
