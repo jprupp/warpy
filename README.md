@@ -37,8 +37,8 @@ The repository holds two packages, released together under one version:
   `Warpy.Response`), the codecs of parameters (`Warpy.Codec`) and of JSON
   (`Warpy.Json`), schemas and their validator (`Warpy.Schema`), the OpenAPI
   generator (`Warpy.OpenApi`), and the client on http-client
-  (`Warpy.Client`). This is what a program that only calls an API needs, and
-  it does not compile Warp.
+  (`Warpy.Client`), with JSON-RPC (`Warpy.Rpc`). This is what a program
+  that only calls an API needs, and it does not compile Warp.
 - **`warpy-server`**: the server (`Warpy.Server`), its router, responses
   streamed in pieces (`Warpy.Server.Pieces`), WebSocket endpoints, the
   documentation site with a vendored Swagger UI (`Warpy.Docs`), and
@@ -177,6 +177,10 @@ Warp needs the threaded runtime: compile with `-threaded`. While it runs,
   its encoder.
 - **The client** over TCP, TLS or a Unix socket, with a bound on each call and
   credentials that never show in a log or a failure.
+- **JSON-RPC methods as values** (`Warpy.Rpc`), with typed parameters and
+  results, batches whose calls each have their own answer, and failures that
+  tell a server's error from a refusal, an answer cut short and no answer,
+  over the same transports.
 
 ## Status
 
@@ -185,7 +189,8 @@ Young: version 0.1.0, not on Hackage yet. It is being built for
 stay the same on the wire when it moves onto warpy: that API is the list of
 requirements, and `DESIGN.md` follows it. Expect the API to change until
 haskoin-store runs on it. Not done yet: authentication (designed in
-`DESIGN.md`), a JSON-RPC client (designed), WebSocket over TLS in the client.
+`DESIGN.md`), OpenRPC and a JSON-RPC server (designed), WebSocket over TLS in
+the client.
 
 ## Building
 

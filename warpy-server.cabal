@@ -90,6 +90,7 @@ test-suite spec
       EndpointSpec
       OpenApiSpec
       RouterSpec
+      RpcSpec
       ServerSpec
       Toy
       Paths_warpy_server

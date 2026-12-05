@@ -749,6 +749,7 @@ publishes the file of the API it calls) and the client, is in `warpy`.
 | warpy | `Warpy.OpenApi` | the generator, JSON and YAML |
 | warpy | `Warpy.Tree` | ordered JSON for the file, and its YAML writer |
 | warpy | `Warpy.Client` | transports, `call`, `callEach`, `connect` |
+| warpy | `Warpy.Rpc` | JSON-RPC methods, `rpc`, batches |
 | warpy-server | `Warpy.Server` | routes, settings, `application` |
 | warpy-server | `Warpy.Server.Router` | the trie |
 | warpy-server | `Warpy.Server.Pieces` | answers in pieces, read ahead |
@@ -936,7 +937,8 @@ reading the `LOG` of RocksDB on the server.
 haskoin-core calls the JSON-RPC of Bitcoin Core and of Bitcoin Cash Node
 (`Haskoin.Bitcoind.Rpc`), today over its own HTTP on a raw socket. The
 owner asked that these calls be warpy values too, read by the same client.
-Designed here; to be built after the HTTP slice, which is done.
+The client below is built (`Warpy.Rpc`, tested against a toy server in the
+manners of the nodes); OpenRPC and the server are not.
 
 ```haskell
 data Method p r = Method
@@ -944,15 +946,15 @@ data Method p r = Method
     summary :: Text,
     params :: Params p p,          -- an applicative, as Request: one input type
     result :: Json r,              -- the codec of the result, with its schema
-    errors :: [(Int, Text)]        -- the codes it may answer, documented
+    errorCodes :: [(Int, Text)]    -- the codes it may answer, documented
   }
-param    :: Text -> Json a -> (p -> a) -> Params p a
-optional :: Text -> Json a -> (p -> Maybe a) -> Params p (Maybe a)  -- trailing only, when positional
-method   :: Text -> Text -> Params p p -> Json r -> Method p r
+param         :: Text -> Json a -> (p -> a) -> Params p a
+optionalParam :: Text -> Json a -> (p -> Maybe a) -> Params p (Maybe a)  -- left out when trailing
+method        :: Text -> Text -> Params p p -> Json r -> Method p r
 
 data RpcClient = RpcClient { transport :: Transport, envelope :: Envelope }
 data Envelope = JsonRpc10 | JsonRpc11 | JsonRpc20
-call     :: RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
+rpc      :: RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
 one      :: Method p r -> p -> Batch (Either RpcError r)    -- Batch is an Applicative
 runBatch :: RpcClient -> Batch a -> IO (Either RpcFailure a)
 data RpcFailure

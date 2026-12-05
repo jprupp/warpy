@@ -63,6 +63,10 @@ module Warpy.Client
 
     -- * WebSocket channels
     channelOf,
+
+    -- * Other protocols over HTTP
+    Exchanged (..),
+    exchange,
   )
 where
 
@@ -407,3 +411,31 @@ channelOf out in' conn =
           Left (WS.UnicodeException why) -> return (Closed 1007 (T.pack why)),
       close = \code reason -> WS.sendCloseCode conn code reason
     }
+
+-- | What came of a request of 'exchange'.
+data Exchanged
+  = -- | an answer, whole: its status, content type and body
+    Answered !Status !(Maybe ByteString) !L.ByteString
+  | -- | an answer that ended before the length it announced: the server may
+    -- have done what was asked
+    CutShort
+  | -- | no answer, and why: the connection, TLS, a timeout
+    NoAnswer !Text
+  deriving stock (Eq, Show)
+
+-- | Send bytes to the base URL of a transport with a method, a content
+-- type and the transport's credentials, and read the whole answer: for a
+-- protocol of the application over HTTP, such as JSON-RPC
+-- ("Warpy.Rpc"). Exceptions of http-client are values, without the
+-- request, whose headers hold the credentials.
+exchange :: Transport -> ByteString -> ByteString -> L.ByteString -> IO Exchanged
+exchange t m ct bytes =
+  answer' `catch` \(ex :: H.HttpException) -> return $ case ex of
+    H.HttpExceptionRequest _ (H.ResponseBodyTooShort _ _) -> CutShort
+    H.HttpExceptionRequest _ content -> NoAnswer (T.pack (show content))
+    H.InvalidUrlException url why -> NoAnswer ("not a URL: " <> T.pack url <> ": " <> T.pack why)
+  where
+    rendered = Rendered [] [] [] (Just (ct, bytes))
+    answer' = do
+      res <- H.httpLbs (httpRequest t m rendered) t.manager
+      return (Answered (H.responseStatus res) (lookup hContentType (H.responseHeaders res)) (H.responseBody res))

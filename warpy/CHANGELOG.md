@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `warpy`: a client on http-client (`call`, `callEach` for lists read one item
   at a time, `connect` for WebSocket endpoints), over TCP, TLS or a Unix
   socket, whose failures are values (`Failure e`).
+- `warpy`: JSON-RPC methods as values (`Warpy.Rpc`): typed parameters by
+  position, results with their codecs, batches, the envelopes of JSON-RPC
+  1.0, 1.1 and 2.0, and failures as values, over the client's transports.
 - `warpy-server`: the server on Warp: a router over a trie of path segments,
   handlers in `IO`, application metadata on routes and a wrapper around every
   request (`around`), responses streamed in pieces read and encoded ahead,

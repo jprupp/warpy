@@ -45,6 +45,7 @@ library
       Warpy.OpenApi
       Warpy.Request
       Warpy.Response
+      Warpy.Rpc
       Warpy.Schema
       Warpy.Socket
       Warpy.Tree
