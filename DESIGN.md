@@ -16,10 +16,15 @@ is named below where the design meets it. warpy itself knows nothing of
 Bitcoin.
 
 This file decides; each decision says why, and what it rejected. The
-"Open questions" at the end are the ones that need the owner. The vertical
-slice of the repository (a toy API in the store's shapes, `test/Toy.hs`)
-implements sections 1 to 9 and 11; sections 10 and 15 are designed and not
-built yet.
+"Open questions" at the end are the ones that need the owner. It describes
+both packages, each in a repository of its own: `warpy` (this one: the
+descriptions, the OpenAPI generator, the client) and
+[`warpy-server`](https://github.com/jprupp/warpy-server) (the server on
+Warp and the documentation site). A toy API in the store's shapes,
+`test/Toy.hs`, is in both: here the client's tests call it on a few lines
+of HTTP of the tests, there the server serves it over a real socket. They
+implement sections 1 to 9, 11 and 15; section 10 is designed and not built
+yet.
 
 Contents:
 
@@ -322,7 +327,7 @@ data Errors e = Errors
     caught :: SomeException -> Maybe e,         -- what a handler threw
     param :: ParamError -> e,                   -- a request that does not parse
     notFound :: e,                              -- no route
-    methodNotAllowed :: Maybe ([Method] -> e),  -- Nothing: a wrong method is notFound
+    methodNotAllowed :: [Method] -> e,          -- a path without this method: 405
     internal :: SomeException -> IO e,          -- anything else: log it, answer 500
     documented :: [(Status, Text, Schema)]      -- the documentation
   }
@@ -379,11 +384,20 @@ that end there, by method.
   (`filter (not . T.null) (pathInfo request)`): `/block/best/` and
   `//block/best` answer as `/block/best`.
 - **Wrong method.** A path that matches with another method is answered 405
-  with `Allow` when the API's errors have `methodNotAllowed`, which is what
-  HTTP asks for. The store answers 404 today (`notFound _ NoRoute`): its
-  errors leave `methodNotAllowed` out, and its answers do not change. The
-  setting is in the error codec because the body of a 405 is an error of
-  the API like any other.
+  with the API's `methodNotAllowed` and the header `Allow`, which lists the
+  methods of the path: `HEAD` wherever `GET` is, `POST` where an endpoint
+  is also posted, and the methods of the setting `alsoAllowed`, which names
+  what a middleware answers on every path (`OPTIONS` beside
+  `Warpy.Cors.preflight`). It is the sounder answer, and the owner chose it
+  as the default (2026-12-05): RFC 9110, section 15.5.6, says that 405
+  means the target resource exists and does not support the method, and
+  that the server must send `Allow`; a 404 says that the resource does not
+  exist, which is false. The setting `wrongMethod = NotFound404` keeps the
+  404 for an API that must (the store answers 404 today, `notFound _
+  NoRoute`, and takes the 405 as an approved change, section 13). The body
+  of a 405 is an error of the API like any other, which is why its error
+  is in the error codec, and why that field is not optional: every API can
+  answer it.
 - **Unknown parameters.** Refused after the match, with all their names in
   one error (`refuseUnknown`, on by default). The store's rule also accepts
   a parameter that another route of the same path and method takes; with
@@ -399,10 +413,13 @@ nobody reads as a whole.
 
 ```haskell
 data Route r m                                  -- r: per-request context, m: the app's own data
-serve       :: Endpoint i o -> (r -> i -> IO o) -> Route r ()
-servePieces :: Endpoint i o -> (r -> i -> IO (Pieces o)) -> Route r ()
-serveSocket :: SocketEndpoint i up down -> (r -> i -> Channel down up -> IO ()) -> Route r ()
-withMeta    :: m -> Route r a -> Route r m
+serve           :: Endpoint i o -> (i -> IO o) -> Route r ()
+serveWith       :: Endpoint i o -> (r -> i -> IO o) -> Route r ()
+servePieces     :: Endpoint i o -> (i -> IO (Pieces o)) -> Route r ()
+servePiecesWith :: Endpoint i o -> (r -> i -> IO (Pieces o)) -> Route r ()
+serveSocket     :: SocketEndpoint i up down -> (i -> Channel down up -> IO ()) -> Route r ()
+serveSocketWith :: SocketEndpoint i up down -> (r -> i -> Channel down up -> IO ()) -> Route r ()
+withMeta        :: m -> Route r a -> Route r m
 
 type Around r m =
   m -> RouteInfo -> Wai.Request -> (Wai.Response -> IO ResponseReceived)
@@ -415,7 +432,9 @@ data Settings e r m = Settings
     refuseUnknown :: Bool,       -- the store: True
     maxFormBytes :: Int,
     apiInfo :: Info,
-    docsPath :: Maybe [Text]     -- Just ["docs"] by default
+    docs :: Maybe DocsPaths,     -- Just (docsUnder ["docs"]) by default
+    wrongMethod :: WrongMethod,  -- NotAllowed405 by default; NotFound404
+    alsoAllowed :: [Method]      -- what a middleware answers on every path
   }
 
 application :: Settings e r m -> [Route r m] -> Either [Text] Application
@@ -438,7 +457,11 @@ are:
   up. The store puts admission there (`Haskoin.Store.Web.Admission`), the
   view of the database that one request reads from (made per request today
   by `routerScoped`), timing, logging and the retries of a fleet member. `r`
-  is that per-request state; an application without one uses `()`.
+  is that per-request state. A handler that needs it is served with
+  `serveWith`; the others with `serve`, whose handler is just `i -> IO o`,
+  so that an application without a context writes no `\() ->` (the first
+  draft had one function, and every handler of the toy API began with
+  that ceremony).
 
 **The order of the work, as the store's.** The owner decided that the store
 must stay identical on the wire, and the store admits before it parses: a
@@ -526,7 +549,12 @@ The file is produced as JSON and as YAML from one ordered tree, so that the
 keys come out in the order written (aeson's `Value` sorts them). The YAML is
 written by warpy's own small emitter (block style, every string quoted as
 JSON quotes it, which YAML reads): the `yaml` package would bring libyaml,
-in C, for a few dozen lines.
+in C, for a few dozen lines. **YAML is for this file only.** The bodies of
+requests and responses are JSON, and warpy has no YAML body (the owner,
+2026-12-05: "We keep to JSON."). He first chose JSON for the OpenAPI file
+too, then kept the YAML form when he learned that it existed already: the
+store has served its file at `/swagger.yaml` for years, and links to it
+keep working (section 13).
 
 ### Where schemas of body types come from
 
@@ -587,14 +615,48 @@ official JSON Schema of OpenAPI 3.1 with Python's `jsonschema`, in CI.
 
 ## 8. The documentation site
 
-By default the server answers, beside the API:
+By default the server answers, beside the API, under `/docs/`:
 
-- `GET /` (configurable): a page that shows the API with Swagger UI;
-- `GET /openapi.json` and `GET /openapi.yaml` (configurable: the store keeps
-  its `/swagger.yaml`): the file, generated once when the application
-  starts;
-- the assets of the page, under a path that holds the version of Swagger UI,
-  answered with a cache header that never expires.
+- the page that shows the API with Swagger UI, at `/docs/`;
+- the file, generated once when the application starts, as JSON at
+  `/docs/openapi.json` and as YAML at `/docs/openapi.yaml`;
+- the assets of the page, under `/docs/swagger-ui-5.36.0/`, a path that
+  holds the version of Swagger UI, answered with a cache header that never
+  expires.
+
+Each of these paths is the application's to choose, so that the site can
+take the place of a hand-written one at the paths that readers and links
+already know:
+
+```haskell
+data DocsPaths = DocsPaths
+  { page :: [Text],          -- [] for the root; answered with a slash at its end
+    json :: [Text],
+    yaml :: Maybe [Text],    -- Nothing: no YAML
+    assets :: [Text]         -- the folder of the folder swagger-ui-VERSION
+  }
+docsUnder :: [Text] -> DocsPaths   -- all under one path; ["docs"] by default
+
+-- haskoin-store: its page at /, its YAML where it has always been
+DocsPaths {page = [], json = ["openapi.json"], yaml = Just ["swagger.yaml"], assets = []}
+```
+
+The page reads the JSON by a relative address computed from the two paths,
+and loads its assets the same way, so that it works behind a proxy that
+mounts the API under a prefix. For the same reason, a file whose `Info`
+names no servers is served with one: the root of the API relative to the
+folder of that file (`./` at the root, `../` under `/docs/`), which a reader
+resolves against the address it read the file from. The store's
+hand-written file does this by hand with `servers: [{url: './'}]`.
+
+Everything of the API as a whole that a hand-written file says has its
+home in `Info`: the title, the version, the description (CommonMark, as
+long as it needs), the contact, the licence, the servers, and the tags
+with their descriptions in the order the page shows them. What belongs to
+one endpoint is in its value: the summary, the description, the tags, the
+operation id, the description of each parameter (`doc`), the examples of
+each codec, the statuses of its errors; section 13 lists what of the
+store's file has no home yet.
 
 **Which viewer: Swagger UI, vendored.** The owner asked for a Swagger-style
 page by default. Swagger UI is the reference viewer, reads 3.0, 3.1 and 3.2,
@@ -723,11 +785,14 @@ with the same slot), sessions and cookies.
 
 ## 11. Packaging
 
-Two packages in one repository, released together with the same version
-(the owner's decision): **`warpy`**, everything that a program that
-describes or calls an API needs, and **`warpy-server`**, which serves it on
-Warp and depends on `warpy` at the same version. haskoin-core depends on
-`warpy` only; haskoin-store on both.
+Two packages, each at the root of a repository of its own (the owner's
+decision, 2026-12-05), released together with the same version:
+**`warpy`** (github jprupp/warpy), everything that a program that describes
+or calls an API needs, and **`warpy-server`** (github jprupp/warpy-server),
+which serves it on Warp and depends on `warpy` at the same version.
+haskoin-core depends on `warpy` only; haskoin-store on both. Until both are
+on Hackage, warpy-server's `stack.yaml` pins warpy by a commit of its
+repository; the release replaces the pin with the version.
 
 **The rule for what goes where:** a program that only calls an API must not
 compile Warp, http2, WAI, the server side of websockets, or carry the 2 MB
@@ -773,14 +838,17 @@ http2, wai-extra and wai-app-static, which wai-websockets brings. Not wreq,
 not lens, not the `yaml` package (tests only), not warp-tls (TLS is the
 application's, as it is in the store).
 
-**The tools.** `haskell-dev` of jprupp/tools expects one package at the root
-of the repository: here it is `warpy-server`, whose test suite tests both
-packages (the tests of `warpy` cannot depend on the server without a
-cycle), and Stack builds `warpy` as its dependency. Its documentation check
-reads the root package only; the documentation of `warpy` is built with
-`stack --work-dir .stack-work-docs haddock warpy --no-haddock-deps`. A
-setting of `haskell-dev` that names several packages would remove that
-step: a change to jprupp/tools, proposed, not made.
+**The tools.** `haskell-dev` of jprupp/tools works on one package at the
+root of a repository, which each repository now has: no change to the tool.
+Each package has its own test suite. warpy's tests need no server: the
+client and the JSON-RPC client talk over real sockets to an HTTP server of
+some hundred lines in `test/TestServer.hs`, on the package `network`, which
+the client brings already, and which answers the toy endpoints with
+warpy's own `parseRequest` and the `send` of their responses. What only a
+real server shows is tested in warpy-server: the router, the limits of
+bodies and forms, the refusal of unknown parameters, `around`, the
+documentation site, and the list of 100,000 items in constant memory,
+which needs a server that streams.
 
 **Snapshot:** `nightly-2026-11-07`, haskoin-store's, with GHC 9.12.4; every
 dependency is in it. haskoin-store pins `time-manager-0.4.2` for Warp's
@@ -823,23 +891,58 @@ and `WebClient`'s `apiCall` go, after a release in which `apiCall` is
 `call` underneath. haskoin-store keeps the handlers, admission
 (`around`, with `Cost` as its metadata), fleets, health checks, and the
 middleware (gzip, logging, date). Its `Web/Router.hs`, `Web/Pieces.hs` and
-`Web/Docs.hs` go, replaced by warpy; `swagger.yaml` goes when the generated
-file holds its prose.
+`Web/Docs.hs` go, replaced by warpy-server; `swagger.yaml` goes, replaced by
+the generated file (the owner, 2026-12-05: "we move to the warpy version").
 
 **Order.**
 
-1. warpy 0.1 here, used by commit as a Stack extra-dep until it is on
-   Hackage.
+1. warpy and warpy-server 0.1, used by commit as Stack extra-deps until
+   they are on Hackage.
 2. haskoin-core: codecs of the parameters (`WebCommon`'s `Param` instances
    become `Codec`s), JSON codecs of the data types (schemas copied from
    `swagger.yaml`, one property test each), then the native endpoints, then
    Blockchain.info, then `/events`. The old client stays until the new one
    passes the same tests.
 3. haskoin-store: routes moved group by group onto warpy behind one
-   `application`; Pieces onto `Pieces`; admission onto `around`; the page
-   and the file onto `Warpy.Docs`, with `/swagger.yaml` kept as a path.
-4. The prose of `swagger.yaml` moved into the endpoint values, section by
-   section, until the generated file replaces it.
+   `application`; Pieces onto `Pieces`; admission onto `around`.
+4. The prose of `swagger.yaml` moved into `Info` and the endpoint values,
+   section by section; then the site of warpy-server takes the place of
+   `Web/Docs.hs`, with the page at `/`, the generated JSON at
+   `/openapi.json` (a new path) and the generated YAML at `/swagger.yaml`,
+   where the store serves its file today, so that existing links keep
+   working: that path keeps its type, and only its content changes, from
+   hand-written to generated.
+
+**What of `swagger.yaml` has no home yet.** Its top level all has one:
+the title, version, description, contact, licence, the relative server,
+and the six tags with their descriptions in their order (`Info`). So have
+the summary, description, tags and operation id of each of its 76
+operations, the description and examples of each parameter's codec,
+the descriptions of fields (the description of a field's schema), and
+`nullable` (written as `anyOf` with `null` in 3.1). Missing:
+
+- **An error's description and example for one endpoint.** The file
+  describes a 404 per endpoint ("Invalid address.", 57 of them) and gives
+  example bodies; warpy has one description per status for the whole API
+  (`documented`) and per endpoint only the list of statuses
+  (`errorStatuses`). Home to add: `errorsAt` taking a description, and an
+  example, per status.
+- **Shared responses with headers** (`components/responses`:
+  `walletNotReady`, a 503 with `Retry-After` and an example body, and
+  `walletFailed`): an error of the API has no headers in the documentation.
+  Home to add: headers in `documented`, as `withHeaders` gives a response.
+- **Examples of one endpoint's answer.** An `Outcome` holds examples, but
+  they come from the type's `Json`, the same for every endpoint that
+  answers that type; the file gives an example per endpoint (some 90).
+  Home to add: a combinator that sets the examples of an endpoint's
+  outcome, and the same for a parameter (some 50 parameter examples differ
+  from their codec's).
+- **`format: int64`** on 38 integers: `SInteger` has bounds and no format.
+  Bounds say more and validate; the format is what code generators read.
+  Home to add: an optional format on integers, as strings have.
+- **Shared parameters** (`components/parameters`) are written inline by
+  warpy: the same content, not the same layout. And the comments of the
+  YAML go, which no reader of the page ever saw.
 
 **The JSON-RPC clients** of `Haskoin.Bitcoind.Rpc` move onto warpy's
 method values (section 15) in the same release of haskoin-core: typed
@@ -868,6 +971,22 @@ node's error object.
   Compared: the status, the headers but `Date`, and the body byte for byte.
   A difference is a failure unless it is listed, with its reason, in the
   test.
+
+**The changes of the wire that the owner approved**, listed in that test
+and nowhere else accepted:
+
+1. **A wrong method answers 405 with `Allow`** (the owner, 2026-12-05,
+   "move to 405 if it is sounder"; section 4), where the store answers
+   404: `DELETE /block/best` was a 404 with the store's not-found body, and
+   is a 405 with `Allow: GET, HEAD, OPTIONS` (OPTIONS since the store
+   answers it on every path, `alsoAllowed = [methodOptions]`) and the
+   store's error JSON for it. warpy-server's test "answers a wrong method
+   405 with the methods of the path in Allow" pins the default, and "keeps
+   a 404 for a wrong method when the settings say so" the other.
+
+The documentation is not among them: `/` and `/swagger.yaml` keep their
+paths and types; their content is generated, which the comparison of the
+documentation leaves out on purpose.
 
 ## 14. /dbstats
 
@@ -1036,13 +1155,15 @@ Podman would keep true, as the specs of `Rpc` keep the 17 of today.
 
 ## 16. Open questions
 
-1. **405 or 404** for a wrong method: the store keeps 404 by leaving
-   `methodNotAllowed` out. Should it move to 405 with `Allow` at some
-   release?
-2. **The page and file paths**: the store keeps `/` and `/swagger.yaml`;
-   should it also answer `/openapi.json`, a new path?
-3. **A `packages` setting of `haskell-dev`** (jprupp/tools), so that its
-   documentation check reads both packages (section 11).
-4. **Upper bounds** of dependencies: the packages have lower bounds only,
+Answered by the owner on 2026-12-05: the server is in a repository of its
+own (section 11); the store moves to the generated documentation (sections
+8 and 13); a wrong method answers 405 by default (section 4). He then chose
+JSON only for bodies, and kept the YAML of the OpenAPI file (section 7).
+Open:
+
+1. **Upper bounds** of dependencies: the packages have lower bounds only,
    as haskoin-core; `stack sdist` warns about it. Keep the house style, or
    add upper bounds before the first upload?
+2. **The homes still missing** for the store's file (section 13): add them
+   to warpy before the migration of the documentation, or let the generated
+   file say less than the hand-written one for a while?
