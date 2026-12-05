@@ -16,7 +16,10 @@ is named below where the design meets it. warpy itself knows nothing of
 Bitcoin.
 
 This file decides; each decision says why, and what it rejected. The
-"Open questions" at the end are the ones that need the owner.
+"Open questions" at the end are the ones that need the owner. The vertical
+slice of the repository (a toy API in the store's shapes, `test/Toy.hs`)
+implements sections 1 to 9 and 11; sections 10 and 15 are designed and not
+built yet.
 
 Contents:
 
@@ -34,7 +37,8 @@ Contents:
 12. [Prior art](#12-prior-art)
 13. [The migration of Haskoin](#13-the-migration-of-haskoin)
 14. [/dbstats](#14-dbstats)
-15. [Open questions](#15-open-questions)
+15. [JSON-RPC clients](#15-json-rpc-clients)
+16. [Open questions](#16-open-questions)
 
 ## 1. The endpoint value
 
@@ -43,13 +47,25 @@ data Endpoint i o            -- i: what the client sends, o: what it gets back
 
 getBlock :: Network -> Endpoint GetBlock BlockData
 getBlock net =
-  get "Block by hash" (request (blockJson net)) & tagged ["Blocks"]
+  tagged ["Blocks"] (get "Block by hash" request (json (blockJson net)))
   where
     request =
       GetBlock
         <$ segment "block"
         <*> capture "hash" blockHash (.hash)
         <*> flag "notx" "Leave the transaction hashes out" (.notx)
+
+-- one input: the selector is id, and the input type is the value itself
+rawBlock :: Endpoint BlockHash RawBlock
+rawBlock = get "A block, serialized" (segment "block" *> capture "hash" blockHash id <* segment "raw") rawJson
+
+-- no input: a request of fixed segments has the type Request () ()
+health :: Endpoint () HealthCheck
+health = get "Health of the store" (segment "health") healthResponse
+
+-- several fixed segments at once
+bestBlock :: Endpoint NoTx BlockData
+bestBlock = get "The best block" (path "block/best" *> flag "notx" "..." id) blockResponse
 ```
 
 `Endpoint i o` has two type parameters and no more: the input `i`, one
@@ -75,9 +91,10 @@ that finds that value in the input `i`:
 | `defaulted "offset" 0 codec sel` | missing means the default, which the documentation shows |
 | `flag "notx" doc sel` | `true` or `false`, missing means `false` |
 | `repeated "a" codec sel` | `?a=1&a=2`, a list |
-| `required "active" (separated "\|" codec) sel` | one parameter holding a list |
+| `required "active" (separatedOrEmpty "\|," codec) sel` | one parameter holding a list |
 | `header "X-Thing" codec sel` | a request header |
-| `body (hexText txCodec) sel` | the body, read with a body codec |
+| `body (textBody "text/plain" most (spaced hex)) sel` | the body, read with a body codec, at most `most` bytes |
+| `doc "what it is for" piece` | the description of a parameter in the documentation |
 
 Parsing runs the applicative forwards: each piece reads its value from the
 request, and the constructor (`GetBlock <$ ... <*> ...`) builds the input.
@@ -192,9 +209,10 @@ data Response o
 json      :: Json o -> Response o                 -- 200, application/json
 jsonList  :: Json a -> Response [a]               -- 200, an array, may be streamed
 text      :: Codec o -> Response o                -- 200, text/plain; charset=utf-8
-bytes     :: ContentType -> Response ByteString   -- 200, raw bytes
+bytes     :: ByteString -> Schema -> Response LazyByteString   -- 200, raw bytes
 statuses  :: [(Status, Text)] -> (o -> Status) -> Response o -> Response o
-headers   :: [(HeaderName, Text)] -> (o -> ResponseHeaders) -> Response o -> Response o
+withHeaders :: [(Text, Text)] -> (o -> ResponseHeaders) -> Response o -> Response o
+withContentType :: ByteString -> Response o -> Response o   -- application/json; charset=utf-8
 choice    :: Response a -> Response b -> Response (Either a b)
 ```
 
@@ -216,16 +234,20 @@ store's `Haskoin.Store.Web.Pieces` does. A handler of an endpoint whose
 output is `o` may answer with the value, or with `Pieces o`:
 
 ```haskell
-arrayPieces :: Json a -> [IO [a]] -> Pieces [a]  -- each action reads some items
-rawPieces   :: [IO Builder] -> Pieces o          -- bytes that encode an o
+arrayPieces :: Int -> Json a -> [IO [a]] -> Pieces [a]  -- read n ahead; each action reads some items
+rawPieces   :: Int -> [IO LazyByteString] -> Pieces o   -- bytes that encode an o
+servePieces :: Endpoint i o -> (r -> i -> IO (Pieces o)) -> Route r ()
 ```
 
 The server runs the first piece before it sends the status line, so an
 error there is still answered as an error (the store's rule); then it reads
-and encodes the next pieces up to n at once (a setting: the store uses one
-a core, at most eight), and writes them in order, with the commas between
-the items of an array settled as they are written. Nothing is held between
-pieces but the pieces being made. `rawPieces` is how the store's raw
+and encodes the next pieces up to n at once (given with the pieces: the
+store uses one a core, at most eight), each in the thread that read it, and
+writes them in order, with the commas between the items of an array settled
+as they are written. Nothing is held between pieces but the pieces being
+made: the test of the slice reads 100,000 items while it measures the live
+memory of both ends, and found, before it passed, that the server kept the
+head of the list of actions, and with it every piece already sent. `rawPieces` is how the store's raw
 blocks are sent: the hexadecimal of a block of hundreds of megabytes, in
 pieces of 256 KiB, between `{"result":"` and `"}`. The phantom type says
 what the bytes encode: the client and the documentation see an ordinary
@@ -236,13 +258,15 @@ as the value would.
 long answer is spent encoding JSON: the store measured 77 ms against 176 ms
 for 5,000 transactions when eight pieces are encoded at once. A list of
 actions can be run ahead in parallel; a conduit cannot without becoming
-this. `conduitPieces` will turn a conduit into pieces for a handler that
-has one, sequentially. **Why not lazy I/O**: an error would come out of
+this. A `conduitPieces` could turn a conduit into pieces for a handler that
+has one, sequentially; the slice has no need of it. **Why not lazy I/O**: an error would come out of
 pure code, which the store rejected already.
 
 The client reads a `jsonList` response whole with `call`, or one item at a
-time with `callEach`, which parses the array incrementally (attoparsec over
-the chunks of the body) in constant memory.
+time with `callEach`, which splits the array at the commas of its top level
+as the chunks of the body come (a scanner of strings and nesting, some
+forty lines, no parser library), and decodes each item alone, in constant
+memory.
 
 ### Status codes and headers
 
@@ -298,8 +322,9 @@ data Errors e = Errors
     caught :: SomeException -> Maybe e,         -- what a handler threw
     param :: ParamError -> e,                   -- a request that does not parse
     notFound :: e,                              -- no route
+    methodNotAllowed :: Maybe ([Method] -> e),  -- Nothing: a wrong method is notFound
     internal :: SomeException -> IO e,          -- anything else: log it, answer 500
-    schemas :: [(Status, Text, Schema)]         -- the documentation
+    documented :: [(Status, Text, Schema)]      -- the documentation
   }
 ```
 
@@ -354,11 +379,15 @@ that end there, by method.
   (`filter (not . T.null) (pathInfo request)`): `/block/best/` and
   `//block/best` answer as `/block/best`.
 - **Wrong method.** A path that matches with another method is answered 405
-  with `Allow`, which is what HTTP asks for. The store answers 404 today
-  (`notFound _ NoRoute`); a setting, `wrongMethod = AnswerNotFound`, keeps
-  that, and the store sets it so that its answers do not change.
-- **Unknown parameters.** Refused after the match, with the names, unless
-  another route on the same path and method accepts them (the store's rule).
+  with `Allow` when the API's errors have `methodNotAllowed`, which is what
+  HTTP asks for. The store answers 404 today (`notFound _ NoRoute`): its
+  errors leave `methodNotAllowed` out, and its answers do not change. The
+  setting is in the error codec because the body of a 405 is an error of
+  the API like any other.
+- **Unknown parameters.** Refused after the match, with all their names in
+  one error (`refuseUnknown`, on by default). The store's rule also accepts
+  a parameter that another route of the same path and method takes; with
+  two such routes refused at start, the matched route is the only one.
 - **Two routes with the same method and the same pattern** of fixed
   segments and codecs are a mistake that `application` reports at start.
 
@@ -370,19 +399,26 @@ nobody reads as a whole.
 
 ```haskell
 data Route r m                                  -- r: per-request context, m: the app's own data
-serve   :: Endpoint i o -> (r -> i -> IO o) -> Route r ()
+serve       :: Endpoint i o -> (r -> i -> IO o) -> Route r ()
 servePieces :: Endpoint i o -> (r -> i -> IO (Pieces o)) -> Route r ()
-serveSocket :: SocketEndpoint i up down -> (r -> i -> Connection up down -> IO ()) -> Route r ()
-withMeta :: m -> Route r a -> Route r m
+serveSocket :: SocketEndpoint i up down -> (r -> i -> Channel down up -> IO ()) -> Route r ()
+withMeta    :: m -> Route r a -> Route r m
+
+type Around r m =
+  m -> RouteInfo -> Wai.Request -> (Wai.Response -> IO ResponseReceived)
+    -> (r -> IO ResponseReceived) -> IO ResponseReceived
 
 data Settings e r m = Settings
   { errors :: Errors e,
-    around :: m -> RouteInfo -> (r -> IO ResponseReceived) -> IO ResponseReceived,
-    wrongMethod :: WrongMethod,
-    encoders :: Int
+    around :: Around r m,
+    readBodyFirst :: Bool,       -- the store: True
+    refuseUnknown :: Bool,       -- the store: True
+    maxFormBytes :: Int,
+    apiInfo :: Info,
+    docsPath :: Maybe [Text]     -- Just ["docs"] by default
   }
 
-application :: Settings e r m -> [Route r m] -> Either [Problem] Application
+application :: Settings e r m -> [Route r m] -> Either [Text] Application
 ```
 
 A handler is a function in `IO`. Two type parameters let an application
@@ -392,22 +428,34 @@ are:
 - **`m`, metadata.** Each route carries a value of the application's type:
   the store's `Cost` (`Light`, `Short`, `Long`) that decides admission, a
   metrics name, anything. warpy never looks at it.
-- **`around`, the wrapper.** Every request that matched a route and parsed
-  goes through `around`, with the route's metadata and its `RouteInfo`
-  (method, path template, summary). It gives the handler its context `r`
-  and runs it, response included: the response is sent inside `around`, so
-  that a streamed answer is still inside whatever `around` set up. The store
-  puts admission there (the line of `Haskoin.Store.Web.Admission`), the view
-  of the database that one request reads from (made per request today by
-  `routerScoped`, which builds the routes again for each request), timing,
-  logging and the retries of a fleet member. `r` is that per-request state;
-  an application without one uses `()`.
+- **`around`, the wrapper.** Every request that matched a route goes through
+  `around`, with the route's metadata, its `RouteInfo` (method, path
+  template, summary, and a name made of its fixed segments for metrics),
+  the raw WAI request and the function that answers it. It either answers
+  itself (a full server answers 429) or runs the rest with the handler's
+  context `r`: parsing, the handler, and the response, which is sent inside
+  `around`, so that a streamed answer is still inside whatever `around` set
+  up. The store puts admission there (`Haskoin.Store.Web.Admission`), the
+  view of the database that one request reads from (made per request today
+  by `routerScoped`), timing, logging and the retries of a fleet member. `r`
+  is that per-request state; an application without one uses `()`.
 
-Parsing comes before `around`: a request that does not parse costs no turn
-of admission. The store parses inside its handlers, after admission, so
-under overload a bad request is answered 429 today and 400 with warpy (see
-open questions).
+**The order of the work, as the store's.** The owner decided that the store
+must stay identical on the wire, and the store admits before it parses: a
+full store answers 429 to a request whose parameters are wrong. So the
+order is: the documentation site; the router (404, or 405); the body, read
+whole within the route's limit when `readBodyFirst` is set, as the store's
+router does with `strictRequestBody` (a body too long is refused before
+admission, as the store's `cappedBody` middleware does); the refusal of
+unknown parameters, form parameters included, also before admission as in
+the store; then `around`; then the parsing of the request (400) and the
+handler. With `readBodyFirst` off, the body is read after `around`, which
+can then refuse a request before reading what it sends. The slice tests
+both corners: a busy `around` answers 429 to `?limit=notanumber`, and an
+unknown parameter is still 400.
 
+**Rejected: parsing before `around`** (cheaper refusals of bad requests):
+the first draft did it; it changes the store's answers under load.
 **Rejected: a handler monad** (`Handler`, `ReaderT Env IO`): no
 transformers, and the store's own module header says why it left
 frameworks. **Rejected: middleware only** (WAI `Middleware` around the whole
@@ -417,25 +465,42 @@ cannot admit by route, which is what the store needs.
 ## 6. The client
 
 ```haskell
-data Client e
-client     :: Errors e -> Text -> IO Client e    -- base URL: https://api.haskoin.com/btc/
-unixClient :: Errors e -> FilePath -> Text -> IO Client e
-call       :: Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
-callEach   :: Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
-connect    :: Client e -> SocketEndpoint i up down -> i -> (Connection down up -> IO a)
-           -> IO (Either (Failure e) a)
+data Transport                         -- where and how requests go; shared with JSON-RPC
+data TransportSettings = TransportSettings
+  { timeout :: Maybe Int,              -- microseconds; Nothing waits as long as the server
+    connectionPerCall :: Bool,         -- Connection: close, a connection of its own
+    credential :: Maybe Credential     -- Basic user password | Bearer token; shows as <hidden>
+  }
+newTransport  :: TransportSettings -> Text -> IO (Either Text Transport)            -- http or https
+unixTransport :: TransportSettings -> FilePath -> Text -> IO (Either Text Transport)
+
+data Client e = Client { transport :: Transport, apiErrors :: Errors e }
+newClient :: Errors e -> TransportSettings -> Text -> IO (Either Text (Client e))
+call      :: Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
+callEach  :: Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
+connect   :: Client e -> SocketEndpoint i up down -> i -> (Channel up down -> IO a)
+          -> IO (Either (Failure e) a)
 ```
 
-On http-client, with http-client-tls for `https` URLs, and a connection
-over a Unix socket as the present client has (`managerRawConnection`). A
-call renders the request from the endpoint and the input, sends it, and
-reads the answer with the response codec, or with the error codec when the
-status is not one that the response lists. Every failure is a value; no
-exception leaves `call` for anything the network or the server does.
+On http-client, with http-client-tls for `https` URLs only (its manager
+loads the certificates of the system, megabytes that a client of a local
+node does not need), and a connection over a Unix socket as the present
+client has (`managerRawConnection`). A call renders the request from the
+endpoint and the input, sends it, and reads the answer with the response
+codec, or with the error codec when the status is not one that the response
+lists. Every failure is a value; no exception leaves `call` for anything the
+network or the server does, and no failure holds the request, whose headers
+hold the credentials.
+
+The transport is apart from the API so that the JSON-RPC client of section
+15 shares it: the base URL, the Unix socket, TLS, the bound on a call, a
+connection per call, and the credentials.
 
 `callEach` reads a list one item at a time and stops when the callback
 says so; `connect` opens a WebSocket (plain `ws` in the first version; `wss`
-needs a TLS stream for websockets, which comes later). The store's
+needs a TLS stream for websockets, which comes later). The websockets
+package reads the head of an answer that refuses the handshake but not its
+body: such a failure has the status and no error of the API. The store's
 `apiBatch`, which cuts a long list of addresses into several calls, is a
 function of the store's client over `call`, not of warpy.
 
@@ -568,9 +633,10 @@ library through `wai-websockets`, which the store uses today. It shares the
 router: a request that asks to upgrade goes to the WebSocket route of its
 path, others to the HTTP routes, so `/events` keeps both its stream of lines
 over plain HTTP and its WebSocket at one path. The handler gets a
-`Connection up down` with `receive` (a message that does not decode is a
-value, the handler decides: the store closes with 1008), `send`, and
-`close` with a code.
+`Channel down up` (the client a `Channel up down`) with `receive`, whose
+`Received` is a message, a message that does not decode (the handler
+decides: the store closes with 1008), or the close of the other end;
+`send`; and `close` with a code. The slice tests both, over a socket.
 
 OpenAPI has no WebSocket. The path item gets an extension,
 `x-warpy-websocket`, with the summary, the parameters, and the schemas of
@@ -657,44 +723,63 @@ with the same slot), sessions and cookies.
 
 ## 11. Packaging
 
-One package, `warpy`, as the owner asked.
+Two packages in one repository, released together with the same version
+(the owner's decision): **`warpy`**, everything that a program that
+describes or calls an API needs, and **`warpy-server`**, which serves it on
+Warp and depends on `warpy` at the same version. haskoin-core depends on
+`warpy` only; haskoin-store on both.
 
-| Module | What it holds |
-| --- | --- |
-| `Warpy` | everything a user needs, re-exported |
-| `Warpy.Codec` | parameter codecs |
-| `Warpy.Schema` | the schema type, its JSON Schema, its validator |
-| `Warpy.Json` | JSON body codecs |
-| `Warpy.Request` | the request description: path, query, headers, body |
-| `Warpy.Response` | the response description, `Pieces` |
-| `Warpy.Endpoint` | `Endpoint`, `SocketEndpoint`, rendering and parsing |
-| `Warpy.Error` | `Errors`, `ParamError`, `Failure` |
-| `Warpy.Server` | routes, the trie, settings, `application` |
-| `Warpy.Client` | `Client`, `call`, `callEach`, `connect` |
-| `Warpy.OpenApi` | the generator, JSON and YAML |
-| `Warpy.Docs` | the page and its vendored assets |
-| `Warpy.Cors` | the preflight and the header of any origin |
+**The rule for what goes where:** a program that only calls an API must not
+compile Warp, http2, WAI, the server side of websockets, or carry the 2 MB
+of Swagger UI. Everything else, the descriptions, the codecs, the schemas,
+the validator, the OpenAPI generator (pure, and useful to a client that
+publishes the file of the API it calls) and the client, is in `warpy`.
 
-**Dependencies.** aeson, attoparsec, bytestring, case-insensitive,
-containers, file-embed, http-client, http-client-tls, http-types, network,
-scientific, text, vector, wai, warp, wai-websockets, websockets. Not
-wai-extra, not wreq, not lens, not the `yaml` package (tests only), not
-warp-tls (TLS is the application's, as it is in the store).
+| Package | Module | What it holds |
+| --- | --- | --- |
+| warpy | `Warpy` | the whole package, re-exported |
+| warpy | `Warpy.Codec` | parameter codecs |
+| warpy | `Warpy.Schema` | the schema type, its JSON Schema, its validator |
+| warpy | `Warpy.Json` | JSON codecs, `conforms` |
+| warpy | `Warpy.Request` | the request description: path, query, headers, body |
+| warpy | `Warpy.Response` | the response description |
+| warpy | `Warpy.Endpoint` | `Endpoint`, its options, the law `requestRoundTrips` |
+| warpy | `Warpy.Socket` | `SocketEndpoint`, `Channel`, `Received` |
+| warpy | `Warpy.Error` | `Errors`, `ParamError`, `Failure` |
+| warpy | `Warpy.OpenApi` | the generator, JSON and YAML |
+| warpy | `Warpy.Tree` | ordered JSON for the file, and its YAML writer |
+| warpy | `Warpy.Client` | transports, `call`, `callEach`, `connect` |
+| warpy-server | `Warpy.Server` | routes, settings, `application` |
+| warpy-server | `Warpy.Server.Router` | the trie |
+| warpy-server | `Warpy.Server.Pieces` | answers in pieces, read ahead |
+| warpy-server | `Warpy.Docs` | the page and its vendored assets |
+| warpy-server | `Warpy.Cors` | the preflight and the header of any origin |
 
-**The weight for a client-only user** such as haskoin-core: warp brings
-http2, http-semantics, time-manager, recv, simple-sendfile, auto-update,
-bsb-http-chunked, iproute, crypton-x509 and vault; wai-websockets brings
-wai-app-static; websockets brings SHA. haskoin-core already depends,
-through its present client (wreq, http-client-tls), on crypton, tls and
-x509. The rest is some 15 packages, which compile in about two minutes once
-and are cached by Stack and by CI. That is the cost of one package. A
-public sub-library (`warpy:client`) would spare it, but Stack's support of
-public sub-libraries is younger than the rest of it, and Hackage shows them
-less clearly; a flag that removes modules is worse, since a dependent cannot
-ask for a flag. **Proposal: one package now, and if the weight matters
-later, split into `warpy` (endpoints, client, OpenAPI) and `warpy-server`.**
-The module layout above keeps the server in its own modules so that the
-split would move files and change no API.
+**The WebSocket client is in `warpy`.** The websockets package is one
+package for both ends; its client needs only `network`, which http-client
+brings already, and SHA, base64 and a few small packages: about six
+packages for a client, against Warp's thirty. A flag or a third package
+for it would cost more to explain than it saves.
+
+**Dependencies.** `warpy`: aeson, base64-bytestring, bytestring,
+case-insensitive, containers, http-client, http-client-tls, http-types,
+network, scientific, text, vector, websockets: 124 packages in all, the
+boot packages of GHC counted, most of them the TLS stack of
+http-client-tls (tls, crypton and its x509 packages), which haskoin-core
+has already through its present client. `warpy-server` adds async,
+file-embed, wai, wai-websockets, warp: 31 more packages, among them
+http2, wai-extra and wai-app-static, which wai-websockets brings. Not wreq,
+not lens, not the `yaml` package (tests only), not warp-tls (TLS is the
+application's, as it is in the store).
+
+**The tools.** `haskell-dev` of jprupp/tools expects one package at the root
+of the repository: here it is `warpy-server`, whose test suite tests both
+packages (the tests of `warpy` cannot depend on the server without a
+cycle), and Stack builds `warpy` as its dependency. Its documentation check
+reads the root package only; the documentation of `warpy` is built with
+`stack --work-dir .stack-work-docs haddock warpy --no-haddock-deps`. A
+setting of `haskell-dev` that names several packages would remove that
+step: a change to jprupp/tools, proposed, not made.
 
 **Snapshot:** `nightly-2026-11-07`, haskoin-store's, with GHC 9.12.4; every
 dependency is in it. haskoin-store pins `time-manager-0.4.2` for Warp's
@@ -755,6 +840,19 @@ file holds its prose.
 4. The prose of `swagger.yaml` moved into the endpoint values, section by
    section, until the generated file replaces it.
 
+**The JSON-RPC clients** of `Haskoin.Bitcoind.Rpc` move onto warpy's
+method values (section 15) in the same release of haskoin-core: typed
+values for the methods that Haskoin calls (the store's lists in
+`Haskoin.Store.Node.Rpc`, `followMethods` and `bootstrapMethods`, and what
+`Haskoin.Bitcoind.Local` and `Zmq.Discover` call), and the constructor
+exported so that a caller describes any other method with its own decoder
+(the owner's decision). Typed: the 17 methods of `Rpc.Methods` today, some
+twenty with the store's; left out, and reached that way: some 80 of Bitcoin
+Core's 100 methods outside the wallet and the hidden ones (179 in all), and
+some 65 of Bitcoin Cash Node's 85 (151 in all). The public API changes little: `Method`, `Batch` and
+`one` keep their roles; `RpcError` becomes warpy's failure with the
+node's error object.
+
 **How "identical on the wire" is proved.**
 
 - The store's own tests (`WebSpec`, `Web/RouterSpec`, `PagingSpec`,
@@ -768,7 +866,7 @@ file holds its prose.
   `DELETE`, `PUT`), trailing slashes and empty segments, bodies too large.
   Compared: the status, the headers but `Date`, and the body byte for byte.
   A difference is a failure unless it is listed, with its reason, in the
-  test (the open questions below are the candidates).
+  test.
 
 ## 14. /dbstats
 
@@ -780,9 +878,11 @@ sized `--block-cache-mb` and the limit on open files. Text cannot be read by
 a program, and `rocksdb.stats` is written to RocksDB's own `LOG` every ten
 minutes anyway.
 
-**Proposal: keep it, typed, in JSON**, because what it measures, where the
-memory of a store goes and whether RocksDB keeps up, has no other place in
-the API, and `/health` should stay a yes or no:
+**Decided: keep it, typed, in JSON** (the owner, through the main session),
+because what it measures, where the memory of a store goes and whether
+RocksDB keeps up, has no other place in the API, and `/health` should stay a
+yes or no. The type lives in haskoin-core with the other data types; the
+slice has a toy of the same shape, with its nulls:
 
 ```haskell
 data DbStats = DbStats
@@ -827,20 +927,120 @@ stopped. It changes the answer of `/dbstats` from text to JSON, which is a
 change on the wire that the owner asked for. The settled files of the
 store (`docs/settled-api.md`) could get a section later.
 
-**The alternative, removal**, would leave the sizing of the cache and of
-open files, which the README explains with these numbers, to reading the
-`LOG` of RocksDB on the server.
+**The alternative, removal**, rejected, would have left the sizing of the
+cache and of open files, which the README explains with these numbers, to
+reading the `LOG` of RocksDB on the server.
 
-## 15. Open questions
+## 15. JSON-RPC clients
 
-1. **429 before 400.** warpy parses a request before `around`, so a bad
-   request to a full server is answered 400 where the store answers 429.
-   Keep warpy's order (cheaper refusals), or parse inside `around` to be
-   identical in that corner?
-2. **405 or 404** for a wrong method: the store keeps 404 through a
-   setting. Should the store move to 405 with `Allow` at some release?
-3. **`/dbstats`**: the JSON above, or removal?
-4. **One package or two**: the weight of warp and websockets for a
-   client-only user (section 11).
-5. **The page and file paths**: the store keeps `/` and `/swagger.yaml`;
+haskoin-core calls the JSON-RPC of Bitcoin Core and of Bitcoin Cash Node
+(`Haskoin.Bitcoind.Rpc`), today over its own HTTP on a raw socket. The
+owner asked that these calls be warpy values too, read by the same client.
+Designed here; to be built after the HTTP slice, which is done.
+
+```haskell
+data Method p r = Method
+  { name :: Text,
+    summary :: Text,
+    params :: Params p p,          -- an applicative, as Request: one input type
+    result :: Json r,              -- the codec of the result, with its schema
+    errors :: [(Int, Text)]        -- the codes it may answer, documented
+  }
+param    :: Text -> Json a -> (p -> a) -> Params p a
+optional :: Text -> Json a -> (p -> Maybe a) -> Params p (Maybe a)  -- trailing only, when positional
+method   :: Text -> Text -> Params p p -> Json r -> Method p r
+
+data RpcClient = RpcClient { transport :: Transport, envelope :: Envelope }
+data Envelope = JsonRpc10 | JsonRpc11 | JsonRpc20
+call     :: RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
+one      :: Method p r -> p -> Batch (Either RpcError r)    -- Batch is an Applicative
+runBatch :: RpcClient -> Batch a -> IO (Either RpcFailure a)
+data RpcFailure
+  = RpcFailed RpcError             -- the node's error object: code, message, data
+  | RpcRefused Status              -- 401, 403 with an empty body: no JSON-RPC answer
+  | RpcCutShort                    -- the answer ended before its length: the call may have run
+  | RpcMalformed Text              -- an answer that is not JSON-RPC
+  | RpcNoAnswer Text               -- no connection, a timeout
+```
+
+A method is a value like an endpoint: one description that the client
+renders (the request object), decodes (the result with its `Json`) and
+documents. The parameters are an applicative with selectors, as requests
+are, so a method with three parameters has one input type and the law
+"what the client writes, a server reads back" is checked the same way.
+Parameters are positional when the method says so (both nodes take
+positional parameters everywhere, and named ones only in newer versions of
+Core), and then only trailing ones may be left out. A batch is a value of
+an applicative: each call in it has its own typed answer or error, matched
+by its id, as `Batch` and `one` of `Rpc.Protocol` do today.
+
+**What each need of the nodes is, and where it lives:**
+
+- **The envelope: Bitcoin Core speaks 1.0 and, asked with `"jsonrpc":
+  "2.0"`, 2.0; Bitcoin Cash Node 1.0**: client setting (`envelope`).
+- **Positional parameters, optional trailing ones**: method property (its
+  `Params`).
+- **The error object read under HTTP 500 and 404 (and 200 for 2.0)**: the
+  client: a body of JSON-RPC is read whatever the status.
+- **401 and 403 with an empty body**: the client: `RpcRefused`, never an
+  error object made up.
+- **A batch refused whole, 403 with an empty body, when one of its methods
+  is not allowed (`-rpcwhitelist`)**: the client gives `RpcRefused 403` for
+  the batch; trying the calls one by one is the application's choice.
+- **HTTP/1.1, `Connection: close`, the answer read by its `Content-Length`
+  (HTTP/1.0 has no length, and Core closes up to 50 ms late)**: client
+  setting `connectionPerCall`; http-client speaks HTTP/1.1 and reads by
+  length.
+- **One connection for each call (Bitcoin Cash Node waits 30 s at `stop` for
+  idle kept-alive connections)**: the same setting.
+- **An answer cut short (the node died during the call) told apart from no
+  answer**: the client: `RpcCutShort` from http-client's
+  `ResponseBodyTooShort`.
+- **"Warming up" (code -28) told apart from a refusal and from no answer**:
+  the values above keep them apart; naming -28 is the application's
+  (haskoin-core's `warmingUp`).
+- **A bound of 30 s on each call**: client setting `timeout`.
+- **Credentials in no log and no failure**: the client: `Credential` shows
+  as `<hidden>`, failures are built from what went wrong, never from the
+  request.
+
+Nothing of Bitcoin is in warpy: the envelopes are JSON-RPC's, the settings
+are HTTP's, and the methods are haskoin-core's values. The present client
+refuses an answer in chunks, which neither node sends; http-client reads
+it, which changes nothing for the nodes.
+
+**OpenRPC.** warpy will write an OpenRPC 1.4 document of a list of methods,
+as it writes an OpenAPI file of endpoints: each method with its parameters
+as Content Descriptors, `paramStructure` (`by-position`), its result and
+its errors. OpenRPC takes JSON Schema draft-07, and the schemas of warpy
+use only what draft-07 and 2020-12 share (no `prefixItems`, no `$defs`;
+`$ref` into `components/schemas` works in both), so `Schema` is reused
+unchanged. Useful for haskoin-core to publish what it expects of a node,
+and cheap; not in the first version.
+
+**A JSON-RPC server**, later: methods served by handlers `r -> p -> IO r`
+on one route (`POST /`), with the same `around`, the envelope chosen by the
+request, batches answered in order, and the errors of JSON-RPC (-32700,
+-32600, -32601, -32602) as an `Errors` value of the application. The router
+is a map of method names; nothing of the HTTP router is needed but its one
+route.
+
+**The cost of typing all the methods of both nodes**, which the owner
+weighed and declined for now ("used plus escape hatch is fine for now"):
+some 100 methods of Core and 85 of Cash Node outside the wallet, which
+differ between the nodes and between their versions (fields added,
+renamed, removed), and which only differential tests against the nodes in
+Podman would keep true, as the specs of `Rpc` keep the 17 of today.
+
+## 16. Open questions
+
+1. **405 or 404** for a wrong method: the store keeps 404 by leaving
+   `methodNotAllowed` out. Should it move to 405 with `Allow` at some
+   release?
+2. **The page and file paths**: the store keeps `/` and `/swagger.yaml`;
    should it also answer `/openapi.json`, a new path?
+3. **A `packages` setting of `haskell-dev`** (jprupp/tools), so that its
+   documentation check reads both packages (section 11).
+4. **Upper bounds** of dependencies: the packages have lower bounds only,
+   as haskoin-core; `stack sdist` warns about it. Keep the house style, or
+   add upper bounds before the first upload?

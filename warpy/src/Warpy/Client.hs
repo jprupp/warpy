@@ -24,7 +24,7 @@
 -- connection or a Unix socket, a bound on the time of a call, whether each
 -- call has a connection of its own, and the credentials. A t'Client' is a
 -- transport and the codec of the API's errors. The transport is apart so
--- that a client of JSON-RPC (DESIGN.md, section 10) can share it: the same
+-- that a client of JSON-RPC (DESIGN.md, section 15) can share it: the same
 -- base URL, socket, TLS and credentials.
 --
 -- = Failures are values
