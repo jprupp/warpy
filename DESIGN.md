@@ -602,9 +602,57 @@ nothing stops a `Json a` from being built from an autodocodec codec.
 
 ### Examples
 
-A `Json a` carries example values; the generator encodes them with the
-encoder itself, so an example cannot disagree with the server. A parameter
-codec carries example texts the same way.
+An example is a Haskell value, never a text written by hand, and the codec
+that writes the real thing writes it, so that it cannot disagree with the
+wire:
+
+- **Of a type.** A `Json a` carries example values, which every endpoint
+  that answers the type shows; a parameter codec carries examples, rendered
+  by it.
+- **Of one endpoint's answer**: `exampleAnswers :: [o] -> Endpoint i o ->
+  Endpoint i o`. The generator runs the response's own `send` on each, and
+  shows the body under the status and content type it is sent with: the
+  store's bad health report appears under 503, its good one under 200.
+  They take the place of the type's examples at that status.
+- **Of a request body**: `exampleRequests :: [i] -> ...`, the bodies that
+  the client renders for those inputs.
+- **Of a parameter, at its use**: `capture "id" (withCodecExamples [7]
+  itemId) (.id)`, rendered by the codec.
+- **Of an error, in one endpoint's words**: `documentError apiErrors
+  "Invalid address." NotFound`. The value is of the API's error type,
+  encoded by the API's `Errors`, whose encoding also gives the status; the
+  description takes the place of the API-wide one for that endpoint.
+
+**Rejected: examples as JSON or text in the description** (what the
+hand-written file holds): nothing checks them against the encoder, and
+they drift from it as the code changes.
+`examplesConform` validates every JSON example of an API against its
+schema. Since the examples come from the encoders, a failure there is a
+schema that refuses what the server sends: the helper proves the schemas,
+for a test of the application that wants the list empty.
+
+**Headers of errors.** A header that some errors carry (the store's
+`Retry-After` on a 503 when a wallet is not ready) is an `ErrorHeader e` in
+the `headers` of the API's `Errors`: name, description, schema, the
+statuses whose documentation shows it, and `value :: e -> Maybe
+ByteString`. The server sends what `value` gives (`errorAnswer`), and the
+generator documents the rest: the header is written once.
+`undocumentedHeaders` finds an error that carries one at a status that does
+not show it, for a property test over the errors. The client's `decode`
+sees the status and the body, not the headers: an error that carries a
+varying value in a header (seconds to wait) does not get it back on the
+client yet. The store's not-ready answers are a fixed body with the wait
+in the header; reading it on the client would need a `decode` that takes
+the headers, which is a change of `Errors` left for when a client needs it.
+
+**Formats of integers.** An integer schema whose bounds are exactly those
+of a format of the OpenAPI format registry gets that format beside them
+(`integerFormat`): the bounds of an `Int64` are `int64`, of a `Word32`
+`uint32`. The format is derived and never set by hand, so it cannot
+disagree with the bounds, which the validator checks. **Rejected: a format
+set by the codec**: a `Word64` labelled `int64`, as the store's file does
+for its amounts, claims negative numbers and loses the top half; warpy
+writes `uint64` for it.
 
 ### Validation of the file
 
@@ -655,8 +703,9 @@ long as it needs), the contact, the licence, the servers, and the tags
 with their descriptions in the order the page shows them. What belongs to
 one endpoint is in its value: the summary, the description, the tags, the
 operation id, the description of each parameter (`doc`), the examples of
-each codec, the statuses of its errors; section 13 lists what of the
-store's file has no home yet.
+each codec or of the parameter, the statuses of its errors, examples of
+its answers and request bodies, and its own words for an error (section
+7); section 13 says where each part of the store's file goes.
 
 **Which viewer: Swagger UI, vendored.** The owner asked for a Swagger-style
 page by default. Swagger UI is the reference viewer, reads 3.0, 3.1 and 3.2,
@@ -913,36 +962,21 @@ the generated file (the owner, 2026-12-05: "we move to the warpy version").
    working: that path keeps its type, and only its content changes, from
    hand-written to generated.
 
-**What of `swagger.yaml` has no home yet.** Its top level all has one:
-the title, version, description, contact, licence, the relative server,
-and the six tags with their descriptions in their order (`Info`). So have
-the summary, description, tags and operation id of each of its 76
-operations, the description and examples of each parameter's codec,
-the descriptions of fields (the description of a field's schema), and
-`nullable` (written as `anyOf` with `null` in 3.1). Missing:
-
-- **An error's description and example for one endpoint.** The file
-  describes a 404 per endpoint ("Invalid address.", 57 of them) and gives
-  example bodies; warpy has one description per status for the whole API
-  (`documented`) and per endpoint only the list of statuses
-  (`errorStatuses`). Home to add: `errorsAt` taking a description, and an
-  example, per status.
-- **Shared responses with headers** (`components/responses`:
-  `walletNotReady`, a 503 with `Retry-After` and an example body, and
-  `walletFailed`): an error of the API has no headers in the documentation.
-  Home to add: headers in `documented`, as `withHeaders` gives a response.
-- **Examples of one endpoint's answer.** An `Outcome` holds examples, but
-  they come from the type's `Json`, the same for every endpoint that
-  answers that type; the file gives an example per endpoint (some 90).
-  Home to add: a combinator that sets the examples of an endpoint's
-  outcome, and the same for a parameter (some 50 parameter examples differ
-  from their codec's).
-- **`format: int64`** on 38 integers: `SInteger` has bounds and no format.
-  Bounds say more and validate; the format is what code generators read.
-  Home to add: an optional format on integers, as strings have.
-- **Shared parameters** (`components/parameters`) are written inline by
-  warpy: the same content, not the same layout. And the comments of the
-  YAML go, which no reader of the page ever saw.
+**What of `swagger.yaml` has a home.** All of it but its layout. The top
+level is in `Info`: the title, version, description, contact, licence, the
+relative server, and the six tags with their descriptions in their order.
+Each of its 76 operations has its summary, description, tags and operation
+id in the endpoint value; each parameter its description (`doc`) and
+examples (its codec's, or its own at its use, `withCodecExamples`); each
+field the description of its schema; `nullable` is written as `anyOf` with
+`null`. The 57 endpoint-specific 404s are `documentError`s; the some 90
+examples of answers are `exampleAnswers`; the shared not-ready and failed
+answers, 503 with `Retry-After`, are errors of the API with an
+`ErrorHeader`; the 38 `format: int64` become the format of exact bounds,
+`uint64` for the amounts, which are `Word64`. Left, and accepted: shared
+parameters (`components/parameters`) are written inline, the same content
+in another layout, and the comments of the YAML go, which no reader of the
+page ever saw.
 
 **The JSON-RPC clients** of `Haskoin.Bitcoind.Rpc` move onto warpy's
 method values (section 15) in the same release of haskoin-core: typed
@@ -1159,11 +1193,9 @@ Answered by the owner on 2026-12-05: the server is in a repository of its
 own (section 11); the store moves to the generated documentation (sections
 8 and 13); a wrong method answers 405 by default (section 4). He then chose
 JSON only for bodies, and kept the YAML of the OpenAPI file (section 7).
-Open:
+The homes of what the store's file says are added before the migration of
+the documentation, which never says less than before (section 13). Open:
 
 1. **Upper bounds** of dependencies: the packages have lower bounds only,
    as haskoin-core; `stack sdist` warns about it. Keep the house style, or
    add upper bounds before the first upload?
-2. **The homes still missing** for the store's file (section 13): add them
-   to warpy before the migration of the documentation, or let the generated
-   file say less than the hand-written one for a while?

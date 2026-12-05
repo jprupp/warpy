@@ -54,6 +54,12 @@ module Warpy.Endpoint
     operation,
     errorsAt,
     deprecate,
+
+    -- * Examples
+    exampleAnswers,
+    exampleRequests,
+    documentError,
+    ErrorSample (..),
     alsoPost,
 
     -- * Laws
@@ -62,9 +68,12 @@ module Warpy.Endpoint
   )
 where
 
+import Data.Aeson.Encoding qualified as E
+import Data.ByteString.Lazy qualified as L
 import Data.Text (Text)
 import Data.Text qualified as T
 import Network.HTTP.Types (Method, Status, methodDelete, methodGet, methodPost, methodPut)
+import Warpy.Error (Errors (..))
 import Warpy.Request (Incoming (..), PathPiece (..), Rendered (..), Request, parseRequest, pathPieces, renderRequest)
 import Warpy.Response (Response)
 
@@ -88,7 +97,24 @@ data Endpoint i o = Endpoint
     -- | whether the server also answers it under @POST@, with its query
     -- parameters in a form in the body, as haskoin-store answers its
     -- endpoints that take long lists
-    alsoPosted :: !Bool
+    alsoPosted :: !Bool,
+    -- | examples of its answers, for the documentation: written by the
+    -- response itself ('exampleAnswers')
+    answerSamples :: [o],
+    -- | examples of its input, whose bodies the documentation shows
+    -- ('exampleRequests')
+    requestSamples :: [i],
+    -- | the errors that it describes in its own words ('documentError')
+    errorSamples :: ![ErrorSample]
+  }
+
+-- | An error of the API as one endpoint describes it: its status, what it
+-- means there, and its body as the API's errors write it.
+data ErrorSample = ErrorSample
+  { status :: !Status,
+    -- | what it means for this endpoint
+    meaning :: !Text,
+    body :: !L.ByteString
   }
 
 -- | An endpoint of a method.
@@ -104,7 +130,10 @@ endpoint m s req res =
       response = res,
       errorStatuses = [],
       deprecated = False,
-      alsoPosted = False
+      alsoPosted = False,
+      answerSamples = [],
+      requestSamples = [],
+      errorSamples = []
     }
 
 -- | A @GET@ endpoint: its summary, request and response.
@@ -138,6 +167,36 @@ operation n e = e {operationId = Just n}
 -- | The statuses of the API's errors that an endpoint may answer.
 errorsAt :: [Status] -> Endpoint i o -> Endpoint i o
 errorsAt ss e = e {errorStatuses = e.errorStatuses <> ss}
+
+-- | Examples of the answers of an endpoint, as values of its output. The
+-- documentation shows each as the response writes it, with the status and
+-- the content type it is sent with: an example cannot disagree with the
+-- wire, and a health report that is bad is shown under its 503. They take
+-- the place of the examples of the type's codec for that status, which
+-- every endpoint that answers the type shares.
+exampleAnswers :: [o] -> Endpoint i o -> Endpoint i o
+exampleAnswers xs e = e {answerSamples = e.answerSamples <> xs}
+
+-- | Examples of the input of an endpoint. The documentation shows the body
+-- that the client renders for each, for an endpoint that takes a body. The
+-- examples of parameters are those of their codecs, given where the
+-- parameter is used ('Warpy.Codec.withCodecExamples').
+exampleRequests :: [i] -> Endpoint i o -> Endpoint i o
+exampleRequests xs e = e {requestSamples = e.requestSamples <> xs}
+
+-- | An error of the API in the words of one endpoint: what it means there,
+-- and an example of it, a value of the API's error type that the API's
+-- errors encode. Its status, which the encoding gives, is added to the
+-- statuses of the endpoint's errors. haskoin-store says what each of its
+-- 404s means: "Invalid address." for an address that does not parse.
+documentError :: Errors e -> Text -> e -> Endpoint i o -> Endpoint i o
+documentError errs d x e =
+  e
+    { errorStatuses = e.errorStatuses <> [st | st `notElem` e.errorStatuses],
+      errorSamples = e.errorSamples <> [ErrorSample st d (E.encodingToLazyByteString body)]
+    }
+  where
+    (st, _, body) = errs.encode x
 
 -- | Mark an endpoint as deprecated.
 deprecate :: Endpoint i o -> Endpoint i o

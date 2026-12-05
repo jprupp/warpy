@@ -195,7 +195,7 @@ endpoints errs handled req = case [act | Handled e h <- handled, Just act <- [an
             Left problem -> return (failure (errs.param problem))
             Right i -> either failure (sent . e.response.send) <$> h i
     failure e =
-      let (st, hs, enc) = errs.encode e
+      let (st, hs, enc) = errorAnswer errs e
           contentType = ("Content-Type", "application/json")
        in Resp st.statusCode "Error" (contentType : original hs) [strict (E.encodingToLazyByteString enc)]
     sent o = Resp o.status.statusCode "OK" (original o.headers) [strict o.body]

@@ -1,6 +1,7 @@
 module OpenApiSpec (spec) where
 
 import Data.Aeson qualified as A
+import Data.Aeson.Encoding qualified as E
 import Data.Aeson.Key qualified as K
 import Data.Aeson.KeyMap qualified as KM
 import Data.ByteString.Lazy qualified as L
@@ -17,7 +18,7 @@ import Warpy.Tree (Tree, toValue)
 
 -- | The toy API's file, as a JSON value.
 toyFile :: Either [T.Text] A.Value
-toyFile = toValue <$> openApi toyInfo toyErrors.documented (describedApi Main)
+toyFile = toValue <$> openApi toyInfo toyErrors (describedApi Main)
 
 -- | A test of the toy API's file.
 withFile :: (A.Value -> Expectation) -> Expectation
@@ -26,13 +27,17 @@ withFile act = either (expectationFailure . T.unpack . T.unlines) act toyFile
 -- | A test of the toy API's file, as warpy writes it.
 withTree :: (Tree -> Expectation) -> Expectation
 withTree act =
-  either (expectationFailure . T.unpack . T.unlines) act (openApi toyInfo toyErrors.documented (describedApi Main))
+  either (expectationFailure . T.unpack . T.unlines) act (openApi toyInfo toyErrors (describedApi Main))
 
 -- | The value at a path of keys.
 at :: [T.Text] -> A.Value -> Maybe A.Value
 at [] v = Just v
 at (k : ks) (A.Object o) = KM.lookup (K.fromText k) o >>= at ks
 at _ _ = Nothing
+
+-- | Every error of the toy API.
+everyError :: [ToyError]
+everyError = [NotFound, UserError "x", ServerError, TooLarge, Conflict ["a"], WrongMethod ["GET"], Busy]
 
 -- | The items of an array.
 arrayAt :: A.Value -> Maybe [A.Value]
@@ -73,6 +78,56 @@ spec = describe "the OpenAPI file" $ do
   it "puts each named schema once in the components" $ withFile $ \v -> do
     map (\n -> isJust (at ["components", "schemas", n] v)) ["Item", "Error", "Health", "DbStats", "Balance"]
       `shouldBe` replicate 5 True
+  describe "examples" $ do
+    it "shows an endpoint's answer as its response writes it" $ withFile $ \v -> do
+      let item =
+            A.object
+              [("id", A.Number 7), ("name", "lamp"), ("tags", A.toJSON ["light" :: T.Text]), ("price", A.Number 1200)]
+          content = at ["paths", "/item/{id}", "get", "responses", "200", "content", "application/json"] v
+      (at ["examples", "example1", "value"] =<< content) `shouldBe` Just item
+    it "shows each example under the status it is answered with" $ withFile $ \v -> do
+      let okAt st = at ["paths", "/health", "get", "responses", st, "content", "application/json", "examples"] v
+          okOf = (=<<) (at ["example1", "value", "ok"])
+      (okOf (okAt "200"), okOf (okAt "503")) `shouldBe` (Just (A.Bool True), Just (A.Bool False))
+    it "shows the body of an example request as the client renders it" $ withFile $ \v ->
+      at ["paths", "/notes", "post", "requestBody", "content", "text/plain", "examples", "example1", "value"] v
+        `shouldBe` Just "0102ff"
+    it "shows the example given where a parameter is used" $ withFile $ \v -> do
+      let params = arrayAt =<< at ["paths", "/item/{id}", "get", "parameters"] v
+      (map (at ["examples", "example1", "value"]) <$> params) `shouldBe` Just [Just "7", Just "true"]
+    it "says what an error means for one endpoint, with its body" $ withFile $ \v -> do
+      let notFound = at ["paths", "/item/{id}", "get", "responses", "404"] v
+      (at ["description"] =<< notFound) `shouldBe` Just "No item has this number."
+      (at ["content", "application/json", "examples", "example1", "value", "error"] =<< notFound)
+        `shouldBe` Just "not-found-or-invalid-arg"
+    it "documents the header of an error once, where the API's errors describe it" $ withFile $ \v -> do
+      let busy = at ["paths", "/items", "get", "responses", "503"] v
+      (at ["headers", "Retry-After", "schema", "type"] =<< busy) `shouldBe` Just "integer"
+      (at ["content", "application/json", "examples", "example1", "value", "error"] =<< busy)
+        `shouldBe` Just "server-busy"
+      let errorHeaders e = let (_, hs, _) = errorAnswer toyErrors e in hs
+      errorHeaders Busy `shouldBe` [("Retry-After", "1")]
+      errorHeaders NotFound `shouldBe` []
+    it "documents the headers of every error at its status" $
+      concatMap (undocumentedHeaders toyErrors) everyError `shouldBe` []
+    it "all conform to their schemas" $
+      examplesConform toyErrors (describedApi Main) `shouldBe` []
+    it "find a schema that refuses what the encoder writes" $ do
+      let wrong = jsonOf "Wrong" integer (\() -> E.text "not a number") (\_ -> return ())
+          e = exampleAnswers [()] (get "Wrong" (segment "wrong") (json wrong))
+      examplesConform toyErrors [document e] `shouldSatisfy` (not . null)
+  describe "the format of integers" $ do
+    it "is written when the bounds are exactly a format's" $ do
+      integerFormat (Just (-(2 ^ (63 :: Int)))) (Just (2 ^ (63 :: Int) - 1)) `shouldBe` Just "int64"
+      integerFormat (Just 0) (Just 4294967295) `shouldBe` Just "uint32"
+      integerFormat (Just (-128)) (Just 127) `shouldBe` Just "int8"
+    it "is not written when they are not" $ do
+      integerFormat (Just 0) (Just 100) `shouldBe` Nothing
+      integerFormat (Just 0) Nothing `shouldBe` Nothing
+    it "shows on a parameter of a bounded codec" $ withFile $ \v -> do
+      let params = arrayAt =<< at ["paths", "/items", "get", "parameters"] v
+          offset = [p | Just ps <- [params], p <- ps, at ["name"] p == Just "offset"]
+      map (at ["schema", "format"]) offset `shouldBe` [Just "uint32"]
   it "has every type documented" $
     undocumentedTypes (describedApi Main) `shouldBe` []
   it "is JSON that reads back as the tree, its keys in the order written" $ withTree $ \tree -> do
@@ -82,7 +137,7 @@ spec = describe "the OpenAPI file" $ do
     either (Left . show) Right (Y.decodeEither' (L.toStrict (openApiYaml tree))) `shouldBe` Right (toValue tree)
   it "refuses two operations with one name" $ do
     let twice = [document height, document (operation "get_compat_q_getblockcount" health)]
-    openApi toyInfo [] twice `shouldSatisfy` either (const True) (const False)
+    openApi toyInfo toyErrors twice `shouldSatisfy` either (const True) (const False)
   it "validates against the official schemas of OpenAPI 3.1" $ do
     python <- findExecutable "python3"
     case python of

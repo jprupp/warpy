@@ -70,6 +70,7 @@ module Warpy.Schema
 
     -- * Rendering
     schemaTree,
+    integerFormat,
     components,
   )
 where
@@ -385,6 +386,24 @@ bodyTree s =
       <> shapePairs s.shape
       <> [("examples", TArray (map fromValue s.examples)) | not (null s.examples)]
 
+-- | The format of whole numbers between bounds, when the bounds are exactly
+-- those of a format of the OpenAPI format registry
+-- (<https://spec.openapis.org/registry/format/>): @int64@ for the bounds of
+-- a signed 64-bit integer, @uint32@ for those of an unsigned 32-bit one.
+-- The schema writes it beside its bounds, for the code generators that read
+-- formats and not bounds; the validator checks the bounds, and so the
+-- format. Bounds that are not exactly a format's give none: a whole number
+-- of 0 to 100 is not an @int8@, and saying so would claim the negative
+-- numbers. This is why there is no way to set a format on an integer by
+-- hand: it could disagree with the bounds.
+integerFormat :: Maybe Integer -> Maybe Integer -> Maybe Text
+integerFormat lo hi = lookup (lo, hi) formats
+  where
+    formats =
+      [((Just (negate (2 ^ (b - 1))), Just (2 ^ (b - 1) - 1)), "int" <> T.pack (show b)) | b <- bits]
+        <> [((Just 0, Just (2 ^ b - 1)), "uint" <> T.pack (show b)) | b <- bits]
+    bits = [8, 16, 32, 64 :: Integer]
+
 -- | The keywords of a shape.
 shapePairs :: Shape -> [(Text, Tree)]
 shapePairs = \case
@@ -396,6 +415,7 @@ shapePairs = \case
       <> [("format", TString f) | Just f <- [st.format]]
   SInteger lo hi ->
     [("type", TString "integer")]
+      <> [("format", TString f) | Just f <- [integerFormat lo hi]]
       <> [("minimum", TNumber (fromInteger m)) | Just m <- [lo]]
       <> [("maximum", TNumber (fromInteger m)) | Just m <- [hi]]
   SNumber -> [("type", TString "number")]

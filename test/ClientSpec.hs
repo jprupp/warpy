@@ -9,7 +9,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Network.HTTP.Types (Status, status404, status409)
+import Network.HTTP.Types (Status, status404, status409, status503)
 import Network.Socket qualified as S
 import Network.WebSockets qualified as WS
 import Test.Hspec
@@ -133,6 +133,9 @@ spec = do
       port <- freePort
       c <- clientOf port
       call c bestItem () >>= (`shouldSatisfy` isUnreachable)
+    it "reads an error whose header the API documents" $
+      withServer (\_ -> return (respond 503 "application/json" "{\"error\":\"server-busy\"}")) $ \c ->
+        call c bestItem () `shouldReturn` Left (Refused status503 Busy)
   describe "a list read one item at a time" $ do
     prop "gives every item, wherever the pieces are cut" $
       forAll numbersOf $ \xs -> forAll (listOf (chooseInt (1, 40))) $ \cuts -> ioProperty $ do

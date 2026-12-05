@@ -30,6 +30,13 @@
 -- its parameters and the schemas of its messages each way. Every named
 -- schema goes once to @components\/schemas@.
 --
+-- Examples are values, written by the codecs that write the real answers:
+-- the codecs' own, and an endpoint's ('Warpy.Endpoint.exampleAnswers',
+-- 'Warpy.Endpoint.exampleRequests', 'Warpy.Endpoint.documentError'), each
+-- shown under the status and content type it is sent with.
+-- 'examplesConform' checks them against their schemas. The headers of
+-- errors come from the API's t'Warpy.Error.ErrorHeader's.
+--
 -- 'openApi' refuses an API whose file would be wrong, rather than write it:
 -- two operations with one id, two different schemas with one name.
 module Warpy.OpenApi
@@ -48,12 +55,19 @@ module Warpy.OpenApi
     openApiVersion,
     openApi,
     openApiJson,
+    examplesConform,
+    Sample (..),
     openApiYaml,
     undocumentedTypes,
   )
 where
 
+import Data.Aeson (Value)
+import Data.Aeson qualified as A
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as L
+import Data.CaseInsensitive qualified as CI
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
 import Data.Scientific (Scientific)
@@ -61,12 +75,13 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Read qualified as TR
-import Network.HTTP.Types (Method, Status (..), methodPost)
-import Warpy.Endpoint (Endpoint (..))
+import Network.HTTP.Types (Method, Status (..), hContentType, methodPost)
+import Warpy.Endpoint (Endpoint (..), ErrorSample (..))
+import Warpy.Error (ErrorHeader (..), Errors (..))
 import Warpy.Json (Json (..))
 import Warpy.Request
-import Warpy.Response (Outcome (..), Response (..))
-import Warpy.Schema (Schema (..), Shape (..), components, field, object, schemaTree)
+import Warpy.Response (Outcome (..), Outgoing (..), Response (..), mediaType, sameType)
+import Warpy.Schema (Problem (..), Schema (..), Shape (..), components, field, object, schemaTree, validate)
 import Warpy.Socket (SocketEndpoint (..))
 import Warpy.Tree
 
@@ -131,7 +146,22 @@ data Operation = Operation
     headerDocs :: ![(Text, Text)],
     errorStatuses :: ![Status],
     deprecated :: !Bool,
-    alsoPosted :: !Bool
+    alsoPosted :: !Bool,
+    -- | the endpoint's examples of answers, as the response writes them
+    answerSamples :: ![Sample],
+    -- | the bodies of the endpoint's examples of requests: content type and
+    -- bytes
+    requestSamples :: ![(ByteString, L.ByteString)],
+    -- | the errors in the endpoint's own words
+    errorSamples :: ![ErrorSample]
+  }
+
+-- | An example answer as it goes on the wire: its status, its content type
+-- if the response gives one, and its body.
+data Sample = Sample
+  { status :: !Status,
+    contentType :: !(Maybe ByteString),
+    body :: !L.ByteString
   }
 
 -- | What the file says of a WebSocket endpoint.
@@ -161,7 +191,14 @@ document e =
         headerDocs = e.response.headerDocs,
         errorStatuses = e.errorStatuses,
         deprecated = e.deprecated,
-        alsoPosted = e.alsoPosted
+        alsoPosted = e.alsoPosted,
+        answerSamples =
+          [ Sample out.status (lookup hContentType out.headers) out.body
+          | x <- e.answerSamples,
+            let out = e.response.send x
+          ],
+        requestSamples = [b | x <- e.requestSamples, Just b <- [(renderRequest e.request x).bodyOut]],
+        errorSamples = e.errorSamples
       }
 
 -- | A WebSocket endpoint for the documentation.
@@ -193,8 +230,8 @@ openApiVersion = "3.1.1"
 
 -- | The file of an API: its information, the documented errors of the API
 -- (from 'Warpy.Error.documented'), and its endpoints. Or what is wrong.
-openApi :: Info -> [(Status, Text, Schema)] -> [Described] -> Either [Text] Tree
-openApi inf errs ds = case (problems, components allSchemas) of
+openApi :: Info -> Errors e -> [Described] -> Either [Text] Tree
+openApi inf apiErrors ds = case (problems, components allSchemas) of
   ([], Right comps) ->
     Right . TObject $
       [ ("openapi", TString openApiVersion),
@@ -241,14 +278,36 @@ openApi inf errs ds = case (problems, components allSchemas) of
         <> "_"
         <> T.intercalate "_" [T.filter (`notElem` ['{', '}']) s | s <- T.splitOn "/" o.template, not (T.null s)]
     ids = concat [[idOf o] <> [idOf o <> "_post" | o.alsoPosted] | o <- ops]
+    errs = apiErrors.documented
+    errorHeaders = [(h.name, h.description, h.schema, h.statuses) | h <- apiErrors.headers]
     problems =
       ["two operations are named " <> n | n <- twice ids]
+        <> concatMap samplesProblems ops
         <> [ "two operations have the path and method " <> TE.decodeLatin1 m <> " " <> t
            | (m, t) <- twice [(o.method, o.template) | o <- ops]
            ]
+    samplesProblems o =
+      [ "an example answer of " <> where' o <> " has no content type"
+      | smp <- o.answerSamples,
+        Nothing <- [smp.contentType]
+      ]
+        <> [ "an example answer of " <> where' o <> " is " <> T.pack (show (statusCode smp.status)) <> " "
+               <> TE.decodeLatin1 ct <> ", which its response does not list"
+           | smp <- o.answerSamples,
+             Just ct <- [smp.contentType],
+             not (any (\x -> x.status == smp.status && sameType ct x.contentType) o.outcomes)
+           ]
+        <> [ "an example of " <> where' o <> " cannot be shown: " <> why
+           | (ct, bytes) <-
+               [(ct, smp.body) | smp <- o.answerSamples, Just ct <- [smp.contentType]]
+                 <> o.requestSamples
+                 <> [("application/json", smp.body) | smp <- o.errorSamples],
+             Left why <- [sampleTree ct bytes]
+           ]
+    where' o = TE.decodeLatin1 o.method <> " " <> o.template
     twice :: (Ord k) => [k] -> [k]
     twice ks = [k | (k, n) <- Map.toList (Map.fromListWith (+) [(k, 1 :: Int) | k <- ks]), n > 1]
-    operationTree name o = operationWith name o (map paramTree o.params) (map bodyTree o.bodies)
+    operationTree name o = operationWith name o (map paramTree o.params) (map (bodyTree o) o.bodies)
     formOperationTree name o =
       operationWith
         name
@@ -270,7 +329,7 @@ openApi inf errs ds = case (problems, components allSchemas) of
         [ (code st, outcomeTree o [x | x <- o.outcomes, x.status == st])
         | st <- nub (map (.status) o.outcomes)
         ]
-          <> [ (code st, errorTree st)
+          <> [ (code st, errorTree o st)
              | st <- nub o.errorStatuses,
                st `notElem` map (.status) o.outcomes
              ]
@@ -282,26 +341,58 @@ openApi inf errs ds = case (problems, components allSchemas) of
                )
              | not (null o.headerDocs)
              ]
-          <> [("content", TObject [(TE.decodeLatin1 x.contentType, mediaTree x) | x <- xs])]
-    mediaTree x =
+          <> [("content", TObject [(TE.decodeLatin1 x.contentType, mediaTree o x) | x <- xs])]
+    mediaTree o x =
       TObject $
         [("schema", schemaTree x.schema)]
-          <> examplesTree (map fromValue x.exampleValues)
-    errorTree st = case [(d, s) | (st', d, s) <- errs, st' == st] of
-      [] -> TObject [("description", TString "An error")]
-      found ->
-        TObject
-          [ ("description", TString (T.intercalate "; " (map fst found))),
-            ("content", TObject [("application/json", TObject [("schema", schemaTree (snd (head' found)))])])
-          ]
+          <> examplesTree (orTypes (samplesOf o x))
+      where
+        orTypes = \case
+          [] -> map fromValue x.exampleValues
+          own -> own
+    -- the endpoint's own examples of an outcome, as trees
+    samplesOf o x =
+      [ t
+      | smp <- o.answerSamples,
+        smp.status == x.status,
+        Just ct <- [smp.contentType],
+        sameType ct x.contentType,
+        Right t <- [sampleTree ct smp.body]
+      ]
+    errorTree o st =
+      let own = [smp | smp <- o.errorSamples, smp.status == st]
+          described' = case own of
+            [] -> map fst found
+            _ -> map (.meaning) own
+          found = [(d, sch) | (st', d, sch) <- errs, st' == st]
+          hdrs = [(n, d, sch) | (n, d, sch, sts) <- errorHeaders, st `elem` sts]
+       in case (found, described') of
+            ([], []) -> TObject [("description", TString "An error")]
+            _ ->
+              TObject $
+                [("description", TString (T.intercalate "; " described'))]
+                  <> [ ("headers", TObject [(headerName n, typedHeaderTree d sch) | (n, d, sch) <- hdrs])
+                     | not (null hdrs)
+                     ]
+                  <> [ ( "content",
+                         TObject
+                           [ ( "application/json",
+                               TObject $
+                                 [("schema", schemaTree sch) | (_, sch) <- take 1 found]
+                                   <> examplesTree (ownExamples own)
+                             )
+                           ]
+                       )
+                     | not (null found) || not (null own)
+                     ]
+    ownExamples own = [t | smp <- own, Right t <- [sampleTree "application/json" smp.body]]
+    headerName = TE.decodeLatin1 . CI.original
+    typedHeaderTree d sch = TObject [("description", TString d), ("schema", schemaTree sch)]
     headerTree d = TObject [("description", TString d), ("schema", TObject [("type", TString "string")])]
     examplesTree xs =
       [ ("examples", TObject [("example" <> T.pack (show i), TObject [("value", x)]) | (i, x) <- zip [1 :: Int ..] xs])
       | not (null xs)
       ]
-    head' = \case
-      x : _ -> x
-      [] -> ("", object [])
     paramTree (place, p) =
       TObject $
         [ ("name", TString p.name),
@@ -320,10 +411,23 @@ openApi inf errs ds = case (problems, components allSchemas) of
        in case (base, p.defaultText) of
             (TObject kvs, Just d) -> TObject (kvs <> [("default", defaultOf p.schema d)])
             _ -> base
-    bodyTree b =
+    bodyTree o b =
       TObject
         [ ("required", TBool True),
-          ("content", TObject [(TE.decodeLatin1 b.contentType, TObject [("schema", schemaTree b.schema)])])
+          ( "content",
+            TObject
+              [ ( TE.decodeLatin1 b.contentType,
+                  TObject $
+                    [("schema", schemaTree b.schema)]
+                      <> examplesTree
+                        [ t
+                        | (ct, bytes) <- o.requestSamples,
+                          sameType ct b.contentType,
+                          Right t <- [sampleTree ct bytes]
+                        ]
+                )
+              ]
+          )
         ]
     formTree ps =
       TObject
@@ -365,6 +469,74 @@ defaultOf s d = case s.shape of
     number t = case TR.signed TR.decimal t of
       Right (n, rest) | T.null rest -> Just (fromInteger n)
       _ -> Nothing
+
+-- | An example body as the file shows it: the JSON value of a JSON body,
+-- the text of any other.
+sampleTree :: ByteString -> L.ByteString -> Either Text Tree
+sampleTree ct bytes
+  | isJson ct = fromValue <$> sampleJson bytes
+  | otherwise = either (const (Left "its text is not UTF-8")) (Right . TString) (TE.decodeUtf8' (L.toStrict bytes))
+
+-- | Whether a content type is JSON.
+isJson :: ByteString -> Bool
+isJson ct = mediaType ct == "application/json" || "+json" `BS.isSuffixOf` mediaType ct
+
+-- | The JSON value of an example body.
+sampleJson :: L.ByteString -> Either Text Value
+sampleJson bytes = either (\why -> Left ("its JSON does not parse: " <> T.pack why)) Right (A.eitherDecode bytes)
+
+-- | What is wrong with the examples of an API: each JSON example that its
+-- schema refuses, the endpoint's own and the codecs', of answers, of
+-- request bodies and of errors, and each error of an endpoint at a status
+-- that the API's errors do not document. An example is written by the
+-- codec that writes the real answers, so it is what the server sends: a
+-- problem here is a schema that refuses what the server sends, which is
+-- what this proves. For a test of an application, which wants it empty.
+examplesConform :: Errors e -> [Described] -> [Text]
+examplesConform apiErrors ds = concat [check o | DescribedHttp o <- ds]
+  where
+    check o =
+      [ at o ("an example answer " <> code' smp.status) p
+      | smp <- o.answerSamples,
+        Just ct <- [smp.contentType],
+        isJson ct,
+        x <- o.outcomes,
+        x.status == smp.status,
+        sameType ct x.contentType,
+        p <- against x.schema smp.body
+      ]
+        <> [ at o ("an example of the type answered " <> code' x.status) p
+           | x <- o.outcomes,
+             isJson x.contentType,
+             v <- x.exampleValues,
+             p <- validate x.schema v
+           ]
+        <> [ at o "an example request" p
+           | (ct, bytes) <- o.requestSamples,
+             isJson ct,
+             b <- o.bodies,
+             sameType ct b.contentType,
+             p <- against b.schema bytes
+           ]
+        <> [ at o ("an example error " <> code' smp.status) p
+           | smp <- o.errorSamples,
+             (st, _, sch) <- apiErrors.documented,
+             st == smp.status,
+             p <- against sch smp.body
+           ]
+        <> [ TE.decodeLatin1 o.method <> " " <> o.template <> ": the error " <> code' smp.status
+               <> " has no documentation in the API's errors"
+           | smp <- o.errorSamples,
+             smp.status `notElem` [st | (st, _, _) <- apiErrors.documented]
+           ]
+    against sch bytes = case sampleJson bytes of
+      Left why -> [Problem [] why]
+      Right v -> validate sch v
+    code' st = T.pack (show (statusCode st))
+    at o what p =
+      TE.decodeLatin1 o.method <> " " <> o.template <> ", " <> what <> ": "
+        <> (if null p.path then "" else T.intercalate "." p.path <> ": ")
+        <> p.message
 
 -- | The file as JSON.
 openApiJson :: Tree -> L.ByteString

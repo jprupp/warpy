@@ -114,14 +114,15 @@ apiErrors =
       notFound = NotFound,
       methodNotAllowed = const NotAllowed,
       internal = \_ -> return Internal,
-      documented = [(status400, "Bad request", string), (status404, "Not found", string)]
+      documented = [(status400, "Bad request", string), (status404, "Not found", string)],
+      headers = []
     }
 
 main :: IO ()
 main = do
   print (renderRequest greet.request (Greet "world" 3))
   -- => Rendered {segments = ["greet","world"], query = [("times","3")], headers = [], bodyOut = Nothing}
-  case openApi (info "Greetings" "1.0") apiErrors.documented [document greet] of
+  case openApi (info "Greetings" "1.0") apiErrors [document greet] of
     Left problems -> mapM_ print problems
     Right file -> L.writeFile "openapi.json" (openApiJson file)
   Right client <- newClient apiErrors defaultTransportSettings "http://127.0.0.1:8080/"
@@ -135,6 +136,42 @@ A call never throws for what the network or the server did: it answers
 the status and the decoded error) from a status the endpoint does not know
 (`Unexpected`), a success whose body does not decode (`Undecodable`), and no
 answer at all (`Unreachable`).
+
+## Documenting an API
+
+The plain case needs nothing more than the example above: a summary, the
+schemas of the codecs and the errors of the API. An API that wants its
+file to say more adds it to the values, and every addition is a value of
+the endpoint's own types, written by its own codecs, so that the file
+cannot disagree with what the server sends:
+
+```haskell
+getItem :: Endpoint ItemId Item
+getItem =
+  exampleAnswers [Item 7 "lamp"]                                  -- as the response writes them, at their status
+    . documentError apiErrors "No item has this number." NotFound  -- an error in this endpoint's words
+    . describedAs "An item, by the number on its label."
+    $ get "An item" (segment "item" *> capture "id" (withCodecExamples [7] itemId) id) (json itemJson)
+
+postNote :: Endpoint Note NoteId
+postNote =
+  exampleRequests [Note "Buy milk"]                               -- the body of this input, as the client writes it
+    $ post "Keep a note" (segment "notes" *> body (jsonBody 1000 noteJson) id) (json noteIdJson)
+```
+
+- A parameter's example is given where it is used, to its codec
+  (`withCodecExamples`), and rendered by it.
+- A header that some errors carry, as `Retry-After` on a 503, is an
+  `ErrorHeader` of the API's `Errors`: the server sends the value that it
+  gives for an error, and the documentation shows it at its statuses.
+- Integers whose bounds are exactly those of a format, as a `Word32` or an
+  `Int64`, are written with that format (`uint32`, `int64`) beside their
+  bounds.
+- `examplesConform` lists every JSON example of an API that its schema
+  refuses: for a test, which wants it empty. Since an example is written by
+  the codec that writes the answers, it proves the schema.
+- The API as a whole, its description, contact, licence, servers and tags,
+  is in `Info`.
 
 ## What it does
 

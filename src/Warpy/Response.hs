@@ -57,6 +57,7 @@ module Warpy.Response
 
     -- * Content types
     mediaType,
+    sameType,
   )
 where
 

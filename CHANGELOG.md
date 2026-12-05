@@ -28,5 +28,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - JSON-RPC methods as values (`Warpy.Rpc`): typed parameters by position,
   results with their codecs, batches, the envelopes of JSON-RPC 1.0, 1.1 and
   2.0, and failures as values, over the client's transports.
+- Examples as typed values: `exampleAnswers` (shown as the response writes
+  them, at their status), `exampleRequests` (the bodies the client renders),
+  and parameter examples through the codec at its use (`withCodecExamples`).
+- `documentError`: an error of the API in one endpoint's words, with its
+  description and an example encoded by the API's errors.
+- `ErrorHeader`, in the field `headers` of `Errors`: a header of some errors,
+  as `Retry-After`, that the server sends (`errorAnswer`) and the
+  documentation shows, from one description; `undocumentedHeaders` for a
+  property test.
+- The format of an integer whose bounds are exactly a format's (`int64`,
+  `uint32`, ...), written beside its bounds (`integerFormat`).
+- `examplesConform`: every JSON example of an API that its schema refuses.
+- `openApi` takes the API's `Errors`, for the headers of errors.
 - Tests that need no server package: the client and the JSON-RPC client
   talk over real sockets to a small HTTP server of the tests.

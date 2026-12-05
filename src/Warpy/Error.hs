@@ -28,6 +28,19 @@
 -- store's handlers work today. Anything else that a handler throws is given
 -- to 'internal', which logs it and gives the error to answer.
 --
+-- = Headers that the documentation shows
+--
+-- An error may carry a header that a client should read: haskoin-store
+-- answers a wallet that is not ready yet with 503 and @Retry-After@. Such a
+-- header is a t'ErrorHeader' of 'headers': its name, what it means, its
+-- schema, the statuses whose documentation shows it, and the function that
+-- gives its value for an error. The server sends what that function gives
+-- ('errorAnswer'), and the documentation reads the rest, so the header is
+-- written once. The headers that 'encode' gives are sent too, and shown
+-- nowhere: a header that a reader should know of belongs in 'headers'.
+-- 'undocumentedHeaders' finds an error whose header its status does not
+-- show, for a property test over the errors of an API.
+--
 -- = The client gets values
 --
 -- What can go wrong with a call is a t'Failure', a value: an error that the
@@ -36,6 +49,9 @@
 module Warpy.Error
   ( -- * The errors of an API
     Errors (..),
+    ErrorHeader (..),
+    errorAnswer,
+    undocumentedHeaders,
     ParamError (..),
     Place (..),
     describeParamError,
@@ -47,10 +63,11 @@ where
 
 import Control.Exception (SomeException)
 import Data.Aeson (Encoding, Value)
+import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as L
 import Data.Text (Text)
 import Data.Text qualified as T
-import Network.HTTP.Types (Method, ResponseHeaders, Status)
+import Network.HTTP.Types (HeaderName, Method, ResponseHeaders, Status)
 import Warpy.Schema (Schema)
 
 -- | The codec of the errors of an API.
@@ -77,8 +94,40 @@ data Errors e = Errors
     internal :: SomeException -> IO e,
     -- | the errors for the documentation: each status, what it means, and
     -- the schema of its body
-    documented :: [(Status, Text, Schema)]
+    documented :: [(Status, Text, Schema)],
+    -- | headers that errors carry, which the server sends and the
+    -- documentation shows; @[]@ for an API whose errors have none
+    headers :: [ErrorHeader e]
   }
+
+-- | A header of the answers of some errors, sent by the server and shown in
+-- the documentation from this one description.
+data ErrorHeader e = ErrorHeader
+  { name :: !HeaderName,
+    -- | what it means, for a reader
+    description :: !Text,
+    -- | what its values look like, as text
+    schema :: !Schema,
+    -- | the statuses whose answers have it, for the documentation
+    statuses :: ![Status],
+    -- | its value for an error, if the error has it
+    value :: e -> Maybe ByteString
+  }
+
+-- | The answer of an error: its status, the headers of 'encode' and those of
+-- 'headers' that it has, and its body. What the server sends.
+errorAnswer :: Errors e -> e -> (Status, ResponseHeaders, Encoding)
+errorAnswer errs e =
+  let (st, hs, body) = errs.encode e
+   in (st, hs <> [(h.name, v) | h <- errs.headers, Just v <- [h.value e]], body)
+
+-- | The headers of 'headers' that an error has and the documentation of its
+-- status does not show: none, for every error of an API whose documentation
+-- is whole.
+undocumentedHeaders :: Errors e -> e -> [HeaderName]
+undocumentedHeaders errs e =
+  let (st, _, _) = errs.encode e
+   in [h.name | h <- errs.headers, Just _ <- [h.value e], st `notElem` h.statuses]
 
 -- | Where a parameter is in a request.
 data Place = InPath | InQuery | InHeader | InBody
