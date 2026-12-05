@@ -27,6 +27,7 @@ module TestServer
     withTcpServer,
     withUnixServer,
     withSocketServer,
+    withRawServer,
     Handled (..),
     endpoints,
   )
@@ -113,6 +114,21 @@ withSocketServer handler act =
     serveSocket conn = do
       pending <- WS.makePendingConnection conn WS.defaultConnectionOptions
       WS.acceptRequest pending >>= handler (WS.requestPath (WS.pendingRequest pending))
+    open = do
+      sock <- S.socket S.AF_INET S.Stream S.defaultProtocol
+      S.bind sock (S.SockAddrInet 0 (S.tupleToHostAddress (127, 0, 0, 1)))
+      S.listen sock 16
+      return sock
+
+-- | Run a server on a port of the loopback that gives each connection to
+-- the function, closed after it, for a server that misbehaves: one that
+-- never answers, or closes without answering.
+withRawServer :: (S.Socket -> IO ()) -> (Int -> IO a) -> IO a
+withRawServer each act =
+  bracket open S.close $ \sock -> do
+    port <- S.socketPort sock
+    withAsync (acceptLoop sock each) (\_ -> act (fromIntegral port))
+  where
     open = do
       sock <- S.socket S.AF_INET S.Stream S.defaultProtocol
       S.bind sock (S.SockAddrInet 0 (S.tupleToHostAddress (127, 0, 0, 1)))

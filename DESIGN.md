@@ -449,7 +449,8 @@ data Failure e
   = Refused Status e               -- the server answered an error of the API
   | Unexpected Status ByteString   -- an answer that is not one (truncated)
   | Undecodable Status Text        -- a success whose body does not decode
-  | Unreachable Text               -- no answer: connection, TLS, timeout
+  | Unreachable Text               -- nothing sent: no connection, TLS, no credentials
+  | Unanswered Text                -- sent, or may have been, and no answer: it may have run
   | Unwritable Text Text           -- nothing sent: a parameter its codec cannot write, and why
 ```
 
@@ -580,10 +581,12 @@ data Transport                         -- where and how requests go; shared with
 data TransportSettings = TransportSettings
   { timeout :: Maybe Int,              -- microseconds; Nothing waits as long as the server
     connectionPerCall :: Bool,         -- Connection: close, a connection of its own
-    credential :: Maybe Credential     -- Basic user password | Bearer token; shows as <hidden>
+    credential :: Maybe Credential     -- Basic | Bearer | EachRequest (IO ...); shows as <hidden>
   }
 newTransport  :: TransportSettings -> Text -> IO (Either Text Transport)            -- http or https
 unixTransport :: TransportSettings -> FilePath -> Text -> IO (Either Text Transport)
+withTimeout   :: Maybe Int -> Transport -> Transport     -- another bound, same connections
+basicFile     :: FilePath -> Credential                  -- user:password, read at each request
 
 data Client e = Client { transport :: Transport, apiErrors :: Errors e }
 newClient :: Errors e -> TransportSettings -> Text -> IO (Either Text (Client e))
@@ -593,10 +596,10 @@ connect   :: Client e -> SocketEndpoint i up down -> i -> (Channel up down -> IO
           -> IO (Either (Failure e) a)
 ```
 
-On http-client, with http-client-tls for `https` URLs only (its manager
-loads the certificates of the system, megabytes that a client of a local
-node does not need), and a connection over a Unix socket as the present
-client has (`managerRawConnection`). A call renders the request from the
+On http-client, with connections that warpy opens itself: TCP with
+keepalive, TLS (crypton-connection, over that socket, checked against the
+certificates of the system, loaded for `https` only: megabytes that a
+client of a local node does not need), or a Unix socket. A call renders the request from the
 endpoint and the input, sends it, and reads the answer with the response
 codec, or with the error codec when the status is not one that the response
 lists. Every failure is a value; no exception leaves `call` for anything the
@@ -607,9 +610,50 @@ The transport is apart from the API so that the JSON-RPC client of section
 15 shares it: the base URL, the Unix socket, TLS, the bound on a call, a
 connection per call, and the credentials.
 
+**What a failure says happened.** A caller must tell "nothing was sent" (the
+server is not there: the call may be made again) from "sent, and no
+answer" (the call may have run). `Unreachable` is the first: no connection
+(refused, no route, no address, the TLS handshake), or credentials that
+could not be read. `Unanswered` is the second: the connection ended, or the
+caller's bound passed, after the request went. An answer cut short is
+`Unanswered` too. To keep that true, warpy never sends a request twice:
+http-client sends one again on a new connection when a kept connection
+fails before any answer, whatever its method, and a call that ran on a
+server that then died would come back as a connection refused, "nothing
+sent". RFC 9110 (9.2.2) leaves a retry of a non-idempotent request to a
+client that knows; the caller is that client. **Rejected: retrying `GET`
+and the other idempotent methods once**: it would hide which attempt
+failed, for a gain (a kept connection that the server closed while idle)
+that `connectionPerCall` removes where it matters.
+
+**A peer that vanishes.** http-client sets no TCP keepalive, and a call to
+a machine that went off the network waits for ever: no read fails. Every
+connection of warpy has keepalive on, with the system's timing (two hours
+of silence, then nine probes 75 s apart, on Linux): that is the peer's and
+the operator's bound, not one that warpy invents, and an operator who wants
+it shorter sets it for every program. **Rejected: stated times of warpy's
+own**: they would be a timer invented for every user. The other bound is
+the caller's: `timeout`, `Nothing` by default (wait as long as the server
+takes, which `gettxoutsetinfo` needs), set for the transport or for one
+call with `withTimeout` on the same connections. A protocol that has a
+bound gives it: Bitcoin Core's own client waits `-rpcclienttimeout`, 900 s
+unless set.
+
+**Credentials read at each request.** A node writes a new cookie at each
+start, and a client that lives longer than the node must use the new one,
+on the same manager of connections. A credential may be `EachRequest`, an
+action read before every request (`basicFile` reads `user:password` from a
+file); one that cannot be read fails the call as `Unreachable`, with
+nothing sent. **Rejected: a transport made from a function per call**: a
+manager of http-client per call is a new pool of connections each time,
+and the transport's other settings would be repeated. **Rejected: reading
+again only after a 401**: it saves a read of a small file and costs a
+request refused at every start of the node.
+
 `callEach` reads a list one item at a time and stops when the callback
-says so; `connect` opens a WebSocket (plain `ws` in the first version; `wss`
-needs a TLS stream for websockets, which comes later). The websockets
+says so; `connect` opens a WebSocket, `wss` over the same TLS as `https`
+when the base URL is `https`, and `ws` over TCP or the Unix socket
+otherwise. The websockets
 package reads the head of an answer that refuses the handshake but not its
 body: such a failure has the status and no error of the API. The store's
 `apiBatch`, which cuts a long list of addresses into several calls, is a
@@ -1014,11 +1058,12 @@ packages for a client, against Warp's thirty. A flag or a third package
 for it would cost more to explain than it saves.
 
 **Dependencies.** `warpy`: aeson, base64-bytestring, bytestring,
-case-insensitive, containers, http-client, http-client-tls, http-types,
-network, scientific, text, vector, websockets: 124 packages in all, the
-boot packages of GHC counted, most of them the TLS stack of
-http-client-tls (tls, crypton and its x509 packages), which haskoin-core
-has already through its present client. `warpy-server` adds async,
+case-insensitive, containers, crypton-connection, http-client, http-types,
+network, scientific, text, tls, vector, websockets: about 124 packages in
+all, the boot packages of GHC counted, most of them the TLS stack (tls,
+crypton and its x509 packages). warpy opens its TLS connections itself, for
+keepalive and for `wss`, and so depends on crypton-connection and tls
+directly instead of through http-client-tls, which brings the same. `warpy-server` adds async,
 file-embed, wai, wai-websockets, warp: 31 more packages, among them
 http2, wai-extra and wai-app-static, which wai-websockets brings. Not wreq,
 not lens, not the `yaml` package (tests only), not warp-tls (TLS is the
@@ -1249,10 +1294,11 @@ one      :: Method p r -> p -> Batch (Either RpcError r)    -- Batch is an Appli
 runBatch :: RpcClient -> Batch a -> IO (Either RpcFailure a)
 data RpcFailure
   = RpcFailed RpcError             -- the node's error object: code, message, data
-  | RpcRefused Status              -- 401, 403 with an empty body: no JSON-RPC answer
+  | RpcRefused Status ByteString   -- 401, 403, no JSON-RPC: the status and the body's first 1000 bytes
   | RpcCutShort                    -- the answer ended before its length: the call may have run
   | RpcMalformed Text              -- an answer that is not JSON-RPC
-  | RpcNoAnswer Text               -- no connection, a timeout
+  | RpcNoAnswer Text               -- sent, or may have been, and no answer: the call may have run
+  | RpcUnreachable Text            -- nothing sent: no connection, no credentials
 ```
 
 A method is a value like an endpoint: one description that the client
@@ -1274,8 +1320,9 @@ by its id, as `Batch` and `one` of `Rpc.Protocol` do today.
   `Params`).
 - **The error object read under HTTP 500 and 404 (and 200 for 2.0)**: the
   client: a body of JSON-RPC is read whatever the status.
-- **401 and 403 with an empty body**: the client: `RpcRefused`, never an
-  error object made up.
+- **401 and 403 without JSON-RPC**: the client: `RpcRefused`, never an
+  error object made up, with the body's first 1000 bytes, in which a node
+  may say why.
 - **A batch refused whole, 403 with an empty body, when one of its methods
   is not allowed (`-rpcwhitelist`)**: the client gives `RpcRefused 403` for
   the batch; trying the calls one by one is the application's choice.
@@ -1291,7 +1338,17 @@ by its id, as `Batch` and `one` of `Rpc.Protocol` do today.
 - **"Warming up" (code -28) told apart from a refusal and from no answer**:
   the values above keep them apart; naming -28 is the application's
   (haskoin-core's `warmingUp`).
-- **A bound of 30 s on each call**: client setting `timeout`.
+- **A node that is not there told apart from one that got the call and did
+  not answer**: the client: `RpcUnreachable` (nothing sent: the call may be
+  made again) against `RpcNoAnswer` (it may have run), and no request is
+  ever sent twice (section 6).
+- **A node on another machine that vanishes**: TCP keepalive on every
+  connection, with the system's timing (section 6).
+- **A bound on a call, when the caller has one**: the caller's `timeout`,
+  for the transport or one call (`withTimeout`); none unless given, since
+  a call of `gettxoutsetinfo` takes minutes.
+- **The cookie file, written again at each start of the node**: a
+  credential read at each request (`basicFile`), on the same connections.
 - **Credentials in no log and no failure**: the client: `Credential` shows
   as `<hidden>`, failures are built from what went wrong, never from the
   request.

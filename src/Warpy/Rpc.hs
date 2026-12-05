@@ -179,15 +179,23 @@ data RpcError = RpcError
 data RpcFailure
   = -- | the server's error object
     RpcFailed !RpcError
-  | -- | a refusal without an answer of JSON-RPC, such as a 401 or a 403
-    -- with an empty body
-    RpcRefused !Status
+  | -- | a refusal without an answer of JSON-RPC, such as a 401 or a 403:
+    -- its status and the first 1000 bytes of its body, in which a server
+    -- may say why (Bitcoin Core names the method that its whitelist
+    -- refused)
+    RpcRefused !Status !L.ByteString
   | -- | the answer ended before its length: the call may have run
     RpcCutShort
   | -- | an answer that is not one of JSON-RPC, and why
     RpcMalformed !Text
-  | -- | no answer, and why
+  | -- | the request was sent, or may have been, and no answer came, and
+    -- why: the connection ended, the bound on the call passed. The call may
+    -- have run
     RpcNoAnswer !Text
+  | -- | nothing was sent, and why: no connection was made (the server is
+    -- not there), or the credential could not be read. The call did not
+    -- run, and may be made again
+    RpcUnreachable !Text
   deriving stock (Eq, Show)
 
 -- | The request object of a call.
@@ -228,15 +236,17 @@ send c request =
   exchange c.transport methodPost "application/json" (E.encodingToLazyByteString request) >>= \case
     CutShort -> return (Left RpcCutShort)
     NoAnswer why -> return (Left (RpcNoAnswer why))
+    NotConnected why -> return (Left (RpcUnreachable why))
     Answered st _ body
       -- a node answers its errors with a body of JSON-RPC under 500 or 404,
       -- and refuses without one (401, 403)
-      | L.null body -> return (Left (if st.statusCode == 200 then RpcMalformed "an empty answer" else RpcRefused st))
+      | L.null body ->
+          return (Left (if st.statusCode == 200 then RpcMalformed "an empty answer" else RpcRefused st ""))
       | otherwise -> return $ case A.eitherDecode body of
           Right v -> Right v
           Left why
             | st.statusCode == 200 -> Left (RpcMalformed (T.pack why))
-            | otherwise -> Left (RpcRefused st)
+            | otherwise -> Left (RpcRefused st (L.take 1000 body))
 
 -- | Call a method.
 rpc :: RpcClient -> Method p r -> p -> IO (Either RpcFailure r)

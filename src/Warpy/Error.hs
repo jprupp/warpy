@@ -178,8 +178,14 @@ data Failure e
     Unexpected !Status !L.ByteString
   | -- | the server answered a success whose body does not decode, and why
     Undecodable !Status !Text
-  | -- | no answer: the connection, TLS, a timeout, or a URL that is none
+  | -- | nothing was sent, and why: no connection was made (refused, no
+    -- route, no address, TLS, a URL that is none), or the credential could
+    -- not be read. The server did nothing: a call may be made again
     Unreachable !Text
+  | -- | the request was sent, or may have been, and no whole answer came,
+    -- and why: the connection ended, the bound on the call passed. The
+    -- server may have done what was asked
+    Unanswered !Text
   | -- | nothing sent: a value of the input that its codec cannot write
     -- ('Warpy.Codec.refuse'), the name of its parameter (@body@ for the
     -- body) and why

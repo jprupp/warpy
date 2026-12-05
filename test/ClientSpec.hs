@@ -1,6 +1,7 @@
 module ClientSpec (spec) where
 
 import Control.Exception (bracket)
+import Control.Monad (void)
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as L
@@ -11,6 +12,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Network.HTTP.Types (Status, status404, status409, status503)
 import Network.Socket qualified as S
+import Network.Socket.ByteString qualified as SB
+import System.Timeout (timeout)
 import Network.WebSockets qualified as WS
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
@@ -85,6 +88,17 @@ cut = go
 numbersOf :: Gen [Number]
 numbersOf = listOf (Number <$> arbitrary <*> arbitrary)
 
+-- | Read a connection until the client closes it, and never answer.
+silent :: S.Socket -> IO ()
+silent conn = SB.recv conn 4096 >>= \b -> if BS.null b then return () else silent conn
+
+-- | Read the start of a request, and close without answering.
+closing :: S.Socket -> IO ()
+closing conn = void (SB.recv conn 4096)
+
+isUnanswered :: Either (Failure e) a -> Bool
+isUnanswered = \case Left (Unanswered _) -> True; _ -> False
+
 isUndecodable, isUnexpected, isUnreachable :: Either (Failure e) a -> Bool
 isUndecodable = \case Left (Undecodable _ _) -> True; _ -> False
 isUnexpected = \case Left (Unexpected _ _) -> True; _ -> False
@@ -141,6 +155,24 @@ spec = do
       port <- freePort
       c <- clientOf port
       call c bestItem () >>= (`shouldSatisfy` isUnreachable)
+      connect c events () (\_ -> return ()) >>= (`shouldSatisfy` isUnreachable)
+    it "is unanswered when the server closes after the request: it may have run it" $
+      withRawServer closing $ \port -> do
+        c <- clientOf port
+        call c bestItem () >>= (`shouldSatisfy` isUnanswered)
+    it "is unanswered when the server never answers, once the caller's bound passes" $
+      withRawServer silent $ \port -> do
+        Client t errs <- clientOf port
+        r <- timeout 10000000 (call (Client (withTimeout (Just 200000) t) errs) bestItem ())
+        fmap isUnanswered r `shouldBe` Just True
+    it "is unreachable, with nothing sent, when the credential cannot be read" $ do
+      requests <- newIORef (0 :: Int)
+      let answer _ = modifyIORef' requests (+ 1) >> return (respond 200 "application/json" "{}")
+          settings = defaultTransportSettings {credential = Just (basicFile "/nonexistent/warpy-cookie")}
+      withTcpServer answer $ \port -> do
+        Right t <- newTransport settings ("http://127.0.0.1:" <> T.pack (show port) <> "/")
+        call (Client t toyErrors) bestItem () >>= (`shouldSatisfy` isUnreachable)
+        readIORef requests `shouldReturn` 0
     it "is unwritable, with nothing sent, when a codec refuses a value" $ do
       requests <- newIORef (0 :: Int)
       let answer _ = modifyIORef' requests (+ 1) >> return (respond 200 "application/json" "{}")
@@ -200,6 +232,13 @@ spec = do
       withServer (\_ -> return (respond 503 "application/json" "{\"error\":\"server-busy\"}")) $ \c ->
         callEach c ticks () (\_ -> return True) `shouldReturn` Left (Refused status503 Busy)
   describe "a WebSocket" $ do
+    it "goes over TLS for a base URL of https, and is unreachable when TLS is not made" $
+      -- a server that closes at once: the handshake of TLS fails, before
+      -- any request of WebSocket is sent
+      withRawServer (\_ -> return ()) $ \port -> do
+        Right c <- newClient toyErrors defaultTransportSettings ("https://127.0.0.1:" <> T.pack (show port) <> "/")
+        r <- timeout 10000000 (connect c events () (\_ -> return ()))
+        fmap isUnreachable r `shouldBe` Just True
     it "talks in typed messages each way, on the endpoint's path" $ do
       let server p conn = do
             let ch = channelOf eventJson subscribeJson conn

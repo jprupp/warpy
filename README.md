@@ -134,10 +134,13 @@ main = do
 A call never throws for what the network or the server did: it answers
 `Left` with a `Failure`, which tells an error of the API (`Refused`, with
 the status and the decoded error) from a status the endpoint does not know
-(`Unexpected`), a success whose body does not decode (`Undecodable`), no
-answer at all (`Unreachable`), and a value that a codec cannot write, found
-before anything is sent (`Unwritable`, with the name of the parameter and
-why: an address that the network has no text for).
+(`Unexpected`), a success whose body does not decode (`Undecodable`), a
+server that was never reached, so that nothing was sent (`Unreachable`), a
+request that was sent and got no answer, so that the server may have done
+it (`Unanswered`), and a value that a codec cannot write, found before
+anything is sent (`Unwritable`, with the name of the parameter and why: an
+address that the network has no text for). warpy never sends a request
+twice: whether a call may be made again is the caller's to know.
 
 ## Documenting an API
 
@@ -200,8 +203,10 @@ postNote =
   a hand-written schema to its encoder. Schemas of strings by pattern
   (`Warpy.Pattern`, checked by the validator), objects extended with fields
   (`withFields`), and the JSON codecs `nullableJson` and `booleanJson`.
-- **The client** over TCP, TLS or a Unix socket, with a bound on each call and
-  credentials that never show in a log or a failure.
+- **The client** over TCP with keepalive, TLS or a Unix socket, WebSocket
+  over TLS included, with a bound on a call that the caller gives (none
+  unless given), and credentials that never show in a log or a failure and
+  may be read again before each request (a node's cookie file).
 - **JSON-RPC methods as values** (`Warpy.Rpc`), with typed parameters and
   results, batches whose calls each have their own answer, and failures that
   tell a server's error from a refusal, an answer cut short and no answer,
@@ -214,8 +219,7 @@ Young: version 0.1.0, not on Hackage yet. It is being built for
 stay the same on the wire when it moves onto warpy: that API is the list of
 requirements, and `DESIGN.md` follows it. Expect the API to change until
 haskoin-store runs on it. Not done yet: authentication (designed in
-`DESIGN.md`), OpenRPC and a JSON-RPC server (designed), WebSocket over TLS in
-the client.
+`DESIGN.md`), OpenRPC and a JSON-RPC server (designed).
 
 ## Building
 

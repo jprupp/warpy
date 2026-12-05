@@ -61,5 +61,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its own operation name, summary and description in the documentation.
   `Endpoint`'s `alsoPosted` is now a `Maybe Posted`.
 - A test that `openApi` refuses two different schemas of one name.
+- The client tells a server that was never reached (`Unreachable`: nothing
+  was sent) from a request that got no answer (`Unanswered`: it may have
+  run), and so do `exchange` (`NotConnected`) and the JSON-RPC client
+  (`RpcUnreachable`). A request is never sent twice.
+- `RpcRefused` keeps the status and the first 1000 bytes of the body.
+- Every connection has TCP keepalive, with the system's timing
+  (`connectTcp`); `withTimeout` bounds one call on the same connections.
+- `EachRequest` credentials, read before each request, and `basicFile`
+  for a file of `user:password` such as a node's cookie file.
+- WebSocket over TLS (`wss`) in `connect`, for a base URL of `https`.
+- crypton-connection and tls in place of http-client-tls.
 - Tests that need no server package: the client and the JSON-RPC client
   talk over real sockets to a small HTTP server of the tests.
