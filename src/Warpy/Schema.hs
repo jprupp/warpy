@@ -63,6 +63,8 @@ module Warpy.Schema
     withExamples,
     withFormat,
     lengthBetween,
+    matching,
+    withFields,
 
     -- * Checking
     Problem (..),
@@ -85,6 +87,7 @@ import Data.Maybe (catMaybes, isJust)
 import Data.Scientific (floatingOrInteger, fromFloatDigits)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Warpy.Pattern (Pattern, matches, patternText)
 import Data.Vector qualified as V
 import Warpy.Tree (Tree (..), fromValue)
 
@@ -137,7 +140,10 @@ data Str = Str
     -- | the characters it may have
     charset :: !(Maybe Charset),
     -- | a format, such as @date-time@: shown, not checked
-    format :: !(Maybe Text)
+    format :: !(Maybe Text),
+    -- | a pattern of the whole string, which the validator checks
+    -- ("Warpy.Pattern")
+    textPattern :: !(Maybe Pattern)
   }
   deriving stock (Eq, Show)
 
@@ -167,15 +173,15 @@ plain = Schema Nothing Nothing []
 
 -- | Any string.
 string :: Schema
-string = plain (SString (Str Nothing Nothing Nothing Nothing))
+string = plain (SString (Str Nothing Nothing Nothing Nothing Nothing))
 
 -- | Lowercase hexadecimal, of this many characters if given.
 hexString :: Maybe Int -> Schema
-hexString n = plain (SString (Str n n (Just HexLower) Nothing))
+hexString n = plain (SString (Str n n (Just HexLower) Nothing Nothing))
 
 -- | Decimal digits, as a string.
 decimalString :: Schema
-decimalString = plain (SString (Str (Just 1) Nothing (Just Digits) Nothing))
+decimalString = plain (SString (Str (Just 1) Nothing (Just Digits) Nothing Nothing))
 
 -- | Any whole number.
 integer :: Schema
@@ -262,6 +268,42 @@ withFormat f s = case s.shape of
   SString st -> s {shape = SString st {format = Just f}}
   _ -> s
 
+-- | A string schema of the strings that a pattern matches whole:
+-- @matching base58 string@. The validator checks it, and the OpenAPI file
+-- shows it as the @pattern@ of JSON Schema ('patternText').
+--
+-- A pattern says which characters a string has, so a schema that already
+-- says it ('hexString', 'decimalString') takes no pattern, and neither does
+-- a schema that is not a string: both are mistakes in the program, which
+-- stop it with 'error' the first time the schema is used, as a test of the
+-- OpenAPI file does, rather than a schema that drops what it was told.
+matching :: Pattern -> Schema -> Schema
+matching p s = case s.shape of
+  SString st
+    | Just c <- st.charset ->
+        error ("Warpy.Schema.matching: a string of " <> T.unpack (charsetName c) <> " takes no pattern")
+    | otherwise -> s {shape = SString st {textPattern = Just p}}
+  other -> error ("Warpy.Schema.matching: a pattern of something that is not a string: " <> show other)
+
+-- | An object schema with more fields: the JSON of a type that adds fields
+-- to the JSON of another, as haskoin-store's health checks add a @text@ to
+-- the fields of their results. The new schema has no name, since it is not
+-- the schema it extends; 'named' gives it one.
+--
+-- The schema is written out whole, not as an @allOf@ of the other and the
+-- new fields: an object schema that refuses other fields (all but those of
+-- 'openObject') would refuse the new fields inside an @allOf@, which every
+-- validator of JSON Schema reads so. A schema that is not an object, or a
+-- field that it has already, is a mistake in the program, which stops it
+-- with 'error' the first time the schema is used.
+withFields :: [Field] -> Schema -> Schema
+withFields fs s = case s.shape of
+  SObject old open
+    | (k : _) <- [f.key | f <- fs, f.key `elem` map (.key) old] ->
+        error ("Warpy.Schema.withFields: the object has the field " <> T.unpack k <> " already")
+    | otherwise -> s {name = Nothing, shape = SObject (old <> fs) open}
+  other -> error ("Warpy.Schema.withFields: fields for something that is not an object: " <> show other)
+
 -- | Bound the length of a string schema. A schema of another shape is left
 -- as it is.
 lengthBetween :: Maybe Int -> Maybe Int -> Schema -> Schema
@@ -322,7 +364,9 @@ validate = go []
             [ st.minLength >>= \m -> if n < m then Just (Problem at ("shorter than " <> shown m)) else Nothing,
               st.maxLength >>= \m -> if n > m then Just (Problem at ("longer than " <> shown m)) else Nothing,
               st.charset >>= \c ->
-                if T.all (allowedIn c) t then Nothing else Just (Problem at ("not made of " <> charsetName c))
+                if T.all (allowedIn c) t then Nothing else Just (Problem at ("not made of " <> charsetName c)),
+              st.textPattern >>= \p ->
+                if matches p t then Nothing else Just (Problem at ("does not match " <> patternText p))
             ]
     kind = \case
       SString _ -> "a string"
@@ -412,6 +456,7 @@ shapePairs = \case
       <> [("minLength", int m) | Just m <- [st.minLength]]
       <> [("maxLength", int m) | Just m <- [st.maxLength]]
       <> [("pattern", TString (charsetPattern c)) | Just c <- [st.charset]]
+      <> [("pattern", TString (patternText p)) | Just p <- [st.textPattern]]
       <> [("format", TString f) | Just f <- [st.format]]
   SInteger lo hi ->
     [("type", TString "integer")]

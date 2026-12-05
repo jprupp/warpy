@@ -53,6 +53,7 @@ module Warpy.Codec
     -- * Changing a codec
     mapCodec,
     spaced,
+    refusing,
     describedCodec,
     withCodecExamples,
 
@@ -62,6 +63,7 @@ module Warpy.Codec
   )
 where
 
+import Control.Applicative ((<|>))
 import Data.Aeson (Value (..))
 import Data.Bits (shiftL, (.|.))
 import Data.ByteString (ByteString)
@@ -71,6 +73,7 @@ import Data.ByteString.Lazy qualified as L
 import Data.Char (isDigit, isSpace, ord)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
+import Data.Maybe (listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -85,19 +88,30 @@ data Codec a = Codec
     schema :: !Schema,
     -- | read a value, or say why the text is not one
     parse :: Text -> Either Text a,
-    -- | write a value
+    -- | write a value that 'refuse' does not refuse
     render :: a -> Text,
+    -- | why a value cannot be written, if it cannot: an address that the
+    -- network has no text for. 'Nothing' for every value of most codecs
+    -- (@const Nothing@). The client checks it before it writes a value, and
+    -- a call fails with the reason before any request is sent; 'render' is
+    -- never given a value that this refuses. The server never asks: what it
+    -- reads, it has.
+    refuse :: !(a -> Maybe Text),
     -- | examples, which the documentation shows rendered
     examples :: ![a]
   }
 
--- | Whether a codec reads back what it writes, for a value.
+-- | Whether a codec reads back what it writes, for a value. A value that
+-- the codec refuses to write is not read back: a property test generates
+-- values that it writes, and tests 'refuse' apart.
 roundTrips :: (Eq a) => Codec a -> a -> Bool
-roundTrips c x = c.parse (c.render x) == Right x
+roundTrips c x = case c.refuse x of
+  Just _ -> False
+  Nothing -> c.parse (c.render x) == Right x
 
 -- | Any text, as it is.
 textCodec :: Codec Text
-textCodec = Codec "Text" string Right id []
+textCodec = Codec "Text" string Right id (const Nothing) []
 
 -- | A natural number in decimal digits, and nothing else: no sign, no
 -- spaces, no other base. At most 40 digits, so that a request cannot make
@@ -109,6 +123,7 @@ natural =
       schema = integerBetween (Just 0) Nothing,
       parse = digits,
       render = T.pack . show,
+      refuse = const Nothing,
       examples = [0, 10]
     }
 
@@ -135,6 +150,7 @@ bounded n =
           else Left ("larger than " <> T.pack (show (maxBound :: a)))
       ,
       render = T.pack . show,
+      refuse = const Nothing,
       examples = [0]
     }
 
@@ -149,6 +165,7 @@ bool =
         "false" -> Right False
         _ -> Left "neither true nor false",
       render = \b -> if b then "true" else "false",
+      refuse = const Nothing,
       examples = [True, False]
     }
 
@@ -161,6 +178,7 @@ hex =
       schema = hexString Nothing,
       parse = maybe (Left "not hexadecimal of whole bytes") Right . decodeHex,
       render = encodeHex,
+      refuse = const Nothing,
       examples = ["00ff"]
     }
 
@@ -172,6 +190,7 @@ enumCodec n table write =
       schema = enum (map fst table),
       parse = \t -> maybe (Left ("not one of " <> T.intercalate ", " (map fst table))) Right (lookup t table),
       render = write,
+      refuse = const Nothing,
       examples = map snd (take 1 table)
     }
 
@@ -190,6 +209,7 @@ separated seps c =
         Right [] -> Left "an empty list"
         Left why -> Left why,
       render = T.intercalate (T.pack (take 1 seps)) . map c.render . NE.toList,
+      refuse = firstRefusal c . NE.toList,
       examples = [x :| [] | x <- take 1 c.examples]
     }
 
@@ -202,8 +222,13 @@ separatedOrEmpty seps c =
       schema = described ("Separated by " <> T.pack (quotedSeps seps)) (array c.schema),
       parse = mapM c.parse . filter (not . T.null) . T.split (`elem` seps),
       render = T.intercalate (T.pack (take 1 seps)) . map c.render,
+      refuse = firstRefusal c,
       examples = [take 1 c.examples]
     }
+
+-- | Why the first item of a list that a codec refuses cannot be written.
+firstRefusal :: Codec a -> [a] -> Maybe Text
+firstRefusal c xs = listToMaybe (mapMaybe c.refuse xs)
 
 -- | The separators as a reader sees them: @"|" or ","@.
 quotedSeps :: [Char] -> String
@@ -217,6 +242,7 @@ mapCodec n to from c =
       schema = c.schema,
       parse = \t -> c.parse t >>= to,
       render = c.render . from,
+      refuse = c.refuse . from,
       examples = [y | Right y <- map to c.examples]
     }
 
@@ -225,13 +251,20 @@ mapCodec n to from c =
 spaced :: Codec a -> Codec a
 spaced c = c {parse = c.parse . T.filter (not . isSpace)}
 
+-- | A codec that also refuses to write some values, saying why: an address
+-- of a kind that the network has none of. The client then fails a call
+-- with that reason before it sends anything ('Warpy.Error.Unwritable').
+refusing :: (a -> Maybe Text) -> Codec a -> Codec a
+refusing check c = c {refuse = \x -> check x <|> c.refuse x}
+
 -- | Say what the values of a codec are.
 describedCodec :: Text -> Codec a -> Codec a
 describedCodec d c = c {schema = described d c.schema}
 
 -- | Give a codec examples, shown in the documentation.
 withCodecExamples :: [a] -> Codec a -> Codec a
-withCodecExamples xs c = c {examples = xs, schema = withExamples (map (String . c.render) xs) c.schema}
+withCodecExamples xs c =
+  c {examples = xs, schema = withExamples [String (c.render x) | x <- xs, Nothing <- [c.refuse x]] c.schema}
 
 -- | Bytes in lowercase hexadecimal.
 encodeHex :: ByteString -> Text

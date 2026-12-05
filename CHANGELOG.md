@@ -41,5 +41,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `uint32`, ...), written beside its bounds (`integerFormat`).
 - `examplesConform`: every JSON example of an API that its schema refuses.
 - `openApi` takes the API's `Errors`, for the headers of errors.
+- A codec may refuse to write a value (the field `refuse` of `Codec` and of
+  `BodyCodec`, and `refusing`): the client then fails the call with
+  `Unwritable`, naming the parameter and the reason, before it sends
+  anything. `renderRequest` and `incomingOf` answer `Either Refusal`, and
+  `requestRoundTrips` counts a refused input as a failure.
+- Patterns of strings (`Warpy.Pattern`): built from combinators, checked by
+  the validator, written as the `pattern` of JSON Schema (field `textPattern`
+  of `Str`, and `matching`).
+- `withFields`: an object schema extended with fields.
+- `nullableJson` and `booleanJson` in `Warpy.Json`.
 - Tests that need no server package: the client and the JSON-RPC client
   talk over real sockets to a small HTTP server of the tests.

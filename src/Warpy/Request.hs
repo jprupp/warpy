@@ -84,6 +84,7 @@ module Warpy.Request
 
     -- * Reading a description
     Rendered (..),
+    Refusal (..),
     renderRequest,
     parseRequest,
     PathPiece (..),
@@ -131,14 +132,14 @@ data Piece i
     PSegment !Text
   | -- | a segment that holds a value: its documentation, whether a text is
     -- one, and how to write it
-    PCapture !ParamDoc (Text -> Bool) (i -> Text)
+    PCapture !ParamDoc (Text -> Bool) (i -> Either Text Text)
   | -- | a parameter of the query string, with the texts it is written as:
     -- none when it is left out, several when it is repeated
-    PQuery !ParamDoc (i -> [Text])
+    PQuery !ParamDoc (i -> Either Text [Text])
   | -- | a header, left out when it has no value
-    PHeader !ParamDoc !HeaderName (i -> Maybe Text)
+    PHeader !ParamDoc !HeaderName (i -> Either Text (Maybe Text))
   | -- | the body: its content type, documentation, most bytes, and writer
-    PBody !BodyDoc (i -> L.ByteString)
+    PBody !BodyDoc (i -> Either Text L.ByteString)
 
 -- | What the documentation says of a parameter.
 data ParamDoc = ParamDoc
@@ -190,8 +191,12 @@ paramDoc n c req =
       isRequired = req,
       defaultText = Nothing,
       isRepeated = False,
-      exampleTexts = map c.render c.examples
+      exampleTexts = [c.render x | x <- c.examples, Nothing <- [c.refuse x]]
     }
+
+-- | The text of a value, or why the codec cannot write it.
+written :: Codec a -> a -> Either Text Text
+written c x = maybe (Right (c.render x)) Left (c.refuse x)
 
 -- | A fixed segment of the path.
 segment :: Text -> Request i ()
@@ -211,7 +216,7 @@ path t = traverse_' segment (filter (not . T.null) (T.splitOn "/" t))
 capture :: Text -> Codec a -> (i -> a) -> Request i a
 capture n c sel =
   Request
-    [PCapture (paramDoc n c True) (isRight . c.parse) (c.render . sel)]
+    [PCapture (paramDoc n c True) (isRight . c.parse) (written c . sel)]
     ( \inc -> case lookup n inc.captures of
         Nothing -> Left (Missing InPath n)
         Just t -> either (Left . Invalid InPath n t) Right (c.parse t)
@@ -221,7 +226,7 @@ capture n c sel =
 required :: Text -> Codec a -> (i -> a) -> Request i a
 required n c sel =
   Request
-    [PQuery (paramDoc n c True) (\i -> [c.render (sel i)])]
+    [PQuery (paramDoc n c True) (fmap pure . written c . sel)]
     ( \inc -> case lookup n inc.query of
         Nothing -> Left (Missing InQuery n)
         Just t -> either (Left . Invalid InQuery n t) Right (c.parse t)
@@ -231,7 +236,7 @@ required n c sel =
 optional :: Text -> Codec a -> (i -> Maybe a) -> Request i (Maybe a)
 optional n c sel =
   Request
-    [PQuery (paramDoc n c False) (maybe [] (\x -> [c.render x]) . sel)]
+    [PQuery (paramDoc n c False) (maybe (Right []) (fmap pure . written c) . sel)]
     ( \inc -> case lookup n inc.query of
         Nothing -> Right Nothing
         Just t -> either (Left . Invalid InQuery n t) (Right . Just) (c.parse t)
@@ -249,7 +254,7 @@ defaulted n d c sel =
         Just t -> either (Left . Invalid InQuery n t) Right (c.parse t)
     )
   where
-    write i = let x = sel i in [c.render x | x /= d]
+    write i = let x = sel i in if x == d then Right [] else pure <$> written c x
 
 -- | A parameter that is @true@ or @false@, @false@ when left out.
 flag :: Text -> Text -> (i -> Bool) -> Request i Bool
@@ -260,14 +265,14 @@ flag n d sel = doc d (defaulted n False bool sel)
 repeated :: Text -> Codec a -> (i -> [a]) -> Request i [a]
 repeated n c sel =
   Request
-    [PQuery (paramDoc n c False) {isRepeated = True} (map c.render . sel)]
+    [PQuery (paramDoc n c False) {isRepeated = True} (mapM (written c) . sel)]
     (\inc -> mapM (\t -> either (Left . Invalid InQuery n t) Right (c.parse t)) [v | (k, v) <- inc.query, k == n])
 
 -- | A header that must be there.
 header :: Text -> Codec a -> (i -> a) -> Request i a
 header n c sel =
   Request
-    [PHeader (paramDoc n c True) hn (Just . c.render . sel)]
+    [PHeader (paramDoc n c True) hn (fmap Just . written c . sel)]
     ( \inc -> case lookup hn inc.headers of
         Nothing -> Left (Missing InHeader n)
         Just v -> let t = utf8 v in either (Left . Invalid InHeader n t) Right (c.parse t)
@@ -279,7 +284,7 @@ header n c sel =
 optionalHeader :: Text -> Codec a -> (i -> Maybe a) -> Request i (Maybe a)
 optionalHeader n c sel =
   Request
-    [PHeader (paramDoc n c False) hn (fmap c.render . sel)]
+    [PHeader (paramDoc n c False) hn (traverse (written c) . sel)]
     ( \inc -> case lookup hn inc.headers of
         Nothing -> Right Nothing
         Just v -> let t = utf8 v in either (Left . Invalid InHeader n t) (Right . Just) (c.parse t)
@@ -297,22 +302,28 @@ data BodyCodec a = BodyCodec
     -- API's error for 'BodyTooLarge'
     maxBytes :: !Int,
     parse :: L.ByteString -> Either Text a,
-    render :: a -> L.ByteString
+    -- | write a value that the next field does not refuse
+    render :: a -> L.ByteString,
+    -- | why a value cannot be written, if it cannot, as the codec of a
+    -- parameter says ('Warpy.Codec.refuse')
+    refuse :: !(a -> Maybe Text)
   }
 
 -- | The body of a request.
 body :: BodyCodec a -> (i -> a) -> Request i a
 body c sel =
   Request
-    [PBody (BodyDoc c.contentType c.schema c.maxBytes) (c.render . sel)]
+    [PBody (BodyDoc c.contentType c.schema c.maxBytes) (write . sel)]
     ( \inc -> case inc.bodyBytes of
         Nothing -> Left (BadBody "no body")
         Just bytes -> either (Left . BadBody) Right (c.parse bytes)
     )
+  where
+    write x = maybe (Right (c.render x)) Left (c.refuse x)
 
 -- | A body of JSON, of at most so many bytes.
 jsonBody :: Int -> Json a -> BodyCodec a
-jsonBody most j = BodyCodec "application/json" j.schema most (decodeJson j) (encodeJson j)
+jsonBody most j = BodyCodec "application/json" j.schema most (decodeJson j) (encodeJson j) (const Nothing)
 
 -- | A body of text read with a codec, of at most so many bytes: the
 -- hexadecimal of a transaction, sent as @text\/plain@.
@@ -325,12 +336,13 @@ textBody ct most c =
       parse = \bytes -> case TE.decodeUtf8' (L.toStrict bytes) of
         Left _ -> Left "not UTF-8"
         Right t -> c.parse t,
-      render = L.fromStrict . TE.encodeUtf8 . c.render
+      render = L.fromStrict . TE.encodeUtf8 . c.render,
+      refuse = c.refuse
     }
 
 -- | A body of bytes, as they are.
 rawBody :: ByteString -> Int -> Schema -> BodyCodec L.ByteString
-rawBody ct most s = BodyCodec ct s most Right id
+rawBody ct most s = BodyCodec ct s most Right id (const Nothing)
 
 -- | Say what the parameters of a description are for: the description of
 -- each parameter in it, which is usually one.
@@ -365,22 +377,37 @@ data Rendered = Rendered
   }
   deriving stock (Eq, Show)
 
--- | The request that the client sends for an input.
-renderRequest :: Request i a -> i -> Rendered
-renderRequest r i =
-  Rendered
-    { segments = [s | p <- r.pieces, s <- seg p],
-      query = [(p.name, v) | PQuery p w <- r.pieces, v <- w i],
-      headers = [(h, TE.encodeUtf8 v) | PHeader _ h w <- r.pieces, Just v <- [w i]],
-      bodyOut = case [(b.contentType, w i) | PBody b w <- r.pieces] of
-        x : _ -> Just x
-        [] -> Nothing
-    }
+-- | A value that the client cannot write in a request: the name of the
+-- parameter (@body@ for the body) and why ('Warpy.Codec.refuse').
+data Refusal = Refusal
+  { parameter :: !Text,
+    reason :: !Text
+  }
+  deriving stock (Eq, Show)
+
+-- | The request that the client sends for an input, or the first value of
+-- it that a codec refuses to write.
+renderRequest :: Request i a -> i -> Either Refusal Rendered
+renderRequest r i = do
+  segs <- concat <$> mapM seg r.pieces
+  qs <- concat <$> sequence [map (p.name,) <$> named p.name (w i) | PQuery p w <- r.pieces]
+  hs <- sequence [fmap (h,) <$> named p.name (w i) | PHeader p h w <- r.pieces]
+  bs <- sequence [(b.contentType,) <$> named "body" (w i) | PBody b w <- r.pieces]
+  return
+    Rendered
+      { segments = segs,
+        query = qs,
+        headers = [(h, TE.encodeUtf8 v) | Just (h, v) <- hs],
+        bodyOut = case bs of
+          x : _ -> Just x
+          [] -> Nothing
+      }
   where
+    named n = either (Left . Refusal n) Right
     seg = \case
-      PSegment t -> [t]
-      PCapture _ _ w -> [w i]
-      _ -> []
+      PSegment t -> Right [t]
+      PCapture p _ w -> pure <$> named p.name (w i)
+      _ -> Right []
 
 -- | What the server builds out of a request.
 parseRequest :: Request i a -> Incoming -> Either ParamError a

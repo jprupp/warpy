@@ -133,6 +133,16 @@ spec = do
       port <- freePort
       c <- clientOf port
       call c bestItem () >>= (`shouldSatisfy` isUnreachable)
+    it "is unwritable, with nothing sent, when a codec refuses a value" $ do
+      requests <- newIORef (0 :: Int)
+      let answer _ = modifyIORef' requests (+ 1) >> return (respond 200 "application/json" "{}")
+      withServer answer $ \c -> do
+        call c (balances Main) [Address "ma", Address "tb"]
+          `shouldReturn` Left (Unwritable "active" "not an address of this network")
+        readIORef requests `shouldReturn` 0
+        -- the server counts what it gets: a call that is written reaches it
+        _ <- call c bestItem ()
+        readIORef requests `shouldReturn` 1
     it "reads an error whose header the API documents" $
       withServer (\_ -> return (respond 503 "application/json" "{\"error\":\"server-busy\"}")) $ \c ->
         call c bestItem () `shouldReturn` Left (Refused status503 Busy)

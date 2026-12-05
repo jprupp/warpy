@@ -74,7 +74,16 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Network.HTTP.Types (Method, Status, methodDelete, methodGet, methodPost, methodPut)
 import Warpy.Error (Errors (..))
-import Warpy.Request (Incoming (..), PathPiece (..), Rendered (..), Request, parseRequest, pathPieces, renderRequest)
+import Warpy.Request
+  ( Incoming (..),
+    PathPiece (..),
+    Refusal (..),
+    Rendered (..),
+    Request,
+    parseRequest,
+    pathPieces,
+    renderRequest,
+  )
 import Warpy.Response (Response)
 
 -- | An endpoint whose input is @i@ and whose output is @o@.
@@ -210,32 +219,36 @@ alsoPost e = e {alsoPosted = True}
 
 -- | What the server reads of the request that the client renders for an
 -- input: the captures of its path by name, its query, its headers and its
--- body.
-incomingOf :: Request i a -> i -> Incoming
-incomingOf r i =
-  Incoming
-    { captures = [(n, t) | (Variable n _ _, t) <- zip (pathPieces r) rendered.segments],
-      query = rendered.query,
-      headers = rendered.headers,
-      bodyBytes = snd <$> rendered.bodyOut
-    }
-  where
-    rendered = renderRequest r i
+-- body; or the value that a codec refuses to write.
+incomingOf :: Request i a -> i -> Either Refusal Incoming
+incomingOf r i = do
+  rendered <- renderRequest r i
+  return
+    Incoming
+      { captures = [(n, t) | (Variable n _ _, t) <- zip (pathPieces r) rendered.segments],
+        query = rendered.query,
+        headers = rendered.headers,
+        bodyBytes = snd <$> rendered.bodyOut
+      }
 
 -- | Whether the server parses back what the client renders for an input,
 -- and why not: the law of every endpoint, for a property test. It checks
--- that every capture is one for the router, too.
+-- that every capture is one for the router, too. An input that a codec
+-- refuses to write is a failure of the law: a property test generates
+-- inputs that the client writes, and tests the refusals apart.
 requestRoundTrips :: (Eq i, Show i) => Endpoint i o -> i -> Either Text ()
-requestRoundTrips e i
-  | not (all capturable (zip (pathPieces e.request) rendered.segments)) =
-      Left ("a capture is written as a segment that its codec refuses: " <> T.intercalate "/" rendered.segments)
-  | otherwise = case parseRequest e.request (incomingOf e.request i) of
-      Left err -> Left ("what the client renders does not parse: " <> T.pack (show err))
-      Right j
-        | j == i -> Right ()
-        | otherwise -> Left ("what the client renders parses as " <> T.pack (show j))
+requestRoundTrips e i = case (renderRequest e.request i, incomingOf e.request i) of
+  (Left r, _) -> Left ("the client refuses to write " <> r.parameter <> ": " <> r.reason)
+  (_, Left r) -> Left ("the client refuses to write " <> r.parameter <> ": " <> r.reason)
+  (Right rendered, Right inc)
+    | not (all capturable (zip (pathPieces e.request) rendered.segments)) ->
+        Left ("a capture is written as a segment that its codec refuses: " <> T.intercalate "/" rendered.segments)
+    | otherwise -> case parseRequest e.request inc of
+        Left err -> Left ("what the client renders does not parse: " <> T.pack (show err))
+        Right j
+          | j == i -> Right ()
+          | otherwise -> Left ("what the client renders parses as " <> T.pack (show j))
   where
-    rendered = renderRequest e.request i
     capturable = \case
       (Variable _ _ ok, t) -> ok t
       (Fixed f, t) -> f == t

@@ -32,6 +32,8 @@ module Warpy.Json
     aeson,
     jsonOf,
     list,
+    booleanJson,
+    nullableJson,
     jsonExamples,
 
     -- * Using one
@@ -51,7 +53,7 @@ import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString.Lazy qualified as L
 import Data.Text (Text)
 import Data.Text qualified as T
-import Warpy.Schema (Problem (..), Schema, array, named, validate)
+import Warpy.Schema (Problem (..), Schema, array, boolean, named, nullable, validate)
 
 -- | A JSON codec: write, read, document.
 data Json a = Json
@@ -87,6 +89,31 @@ list j =
       encode = E.list j.encode,
       decode = A.withArray "list" (mapM j.decode . foldr (:) []),
       examples = [take 2 j.examples | not (null j.examples)]
+    }
+
+-- | @true@ or @false@.
+booleanJson :: Json Bool
+booleanJson = Json "Boolean" boolean E.bool A.parseJSON [True, False]
+
+-- | A value of a codec, or @null@ for 'Nothing': the bytes that aeson
+-- writes for a 'Maybe' of a type, when the codec writes what the type's
+-- instance does. The documentation shows @null@ and the codec's first
+-- example.
+--
+-- 'Just' 'Nothing' and 'Nothing' of a @Maybe (Maybe a)@ are both @null@:
+-- nesting this codec loses the difference, as aeson's instance does.
+-- Prefer a field that may be missing ('Warpy.Schema.optionalField') or a
+-- type of its own where the difference matters.
+nullableJson :: Json a -> Json (Maybe a)
+nullableJson j =
+  Json
+    { name = "Nullable " <> j.name,
+      schema = nullable j.schema,
+      encode = maybe E.null_ j.encode,
+      decode = \case
+        A.Null -> return Nothing
+        v -> Just <$> j.decode v,
+      examples = Nothing : map Just (take 1 j.examples)
     }
 
 -- | Give a codec examples. They are shown in the documentation as its

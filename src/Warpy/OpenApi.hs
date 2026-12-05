@@ -197,7 +197,7 @@ document e =
           | x <- e.answerSamples,
             let out = e.response.send x
           ],
-        requestSamples = [b | x <- e.requestSamples, Just b <- [(renderRequest e.request x).bodyOut]],
+        requestSamples = [b | x <- e.requestSamples, Right r <- [renderRequest e.request x], Just b <- [r.bodyOut]],
         errorSamples = e.errorSamples
       }
 

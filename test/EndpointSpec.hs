@@ -1,6 +1,7 @@
 module EndpointSpec (spec) where
 
 import Data.ByteString qualified as BS
+import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Test.Hspec
@@ -54,15 +55,26 @@ spec = do
     prop "DbStats, with its nulls" (conformsTo dbStatsJson)
   describe "what the client renders" $ do
     it "leaves out parameters at their defaults" $
-      (renderRequest (listItems limits).request (ListItems [] Ascending 100 0)).query `shouldBe` []
+      ((.query) <$> renderRequest (listItems limits).request (ListItems [] Ascending 100 0)) `shouldBe` Right []
     it "writes a list in one parameter, joined by its first separator" $
-      (renderRequest (balances Main).request [Address "ma", Address "mb"]).query `shouldBe` [("active", "ma|mb")]
+      ((.query) <$> renderRequest (balances Main).request [Address "ma", Address "mb"])
+        `shouldBe` Right [("active", "ma|mb")]
     it "writes a single capture with id for a selector" $
-      (renderRequest numbers.request 5).query `shouldBe` [("count", "5")]
+      ((.query) <$> renderRequest numbers.request 5) `shouldBe` Right [("count", "5")]
     it "writes the path of an endpoint without input" $
-      (renderRequest bestItem.request ()).segments `shouldBe` ["item", "best"]
-  describe "a codec of the network chosen at start" $
+      ((.segments) <$> renderRequest bestItem.request ()) `shouldBe` Right ["item", "best"]
+  describe "a codec of the network chosen at start" $ do
     it "refuses the addresses of the other network" $
       (address Main).parse "tabc" `shouldBe` (Left "not an address of this network" :: Either Text Address)
+    it "refuses to write them, naming the parameter and the first one refused" $
+      ((.query) <$> renderRequest (balances Main).request [Address "ma", Address "tb", Address "tc"])
+        `shouldBe` Left (Refusal "active" "not an address of this network")
+    it "fails the law for an input that it refuses to write" $
+      requestRoundTrips (balances Main) [Address "tb"]
+        `shouldBe` Left "the client refuses to write active: not an address of this network"
+    prop "refuses exactly what its parser refuses" $
+      forAll (elements [Main, Test]) $ \net -> forAll (elements [Main, Test]) $ \other ->
+        forAll (addressOf other) $ \a@(Address t) ->
+          isNothing ((address net).refuse a) === either (const False) (const True) ((address net).parse t)
   where
     bytesOf = BS.pack

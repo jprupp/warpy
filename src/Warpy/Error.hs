@@ -170,4 +170,8 @@ data Failure e
     Undecodable !Status !Text
   | -- | no answer: the connection, TLS, a timeout, or a URL that is none
     Unreachable !Text
+  | -- | nothing sent: a value of the input that its codec cannot write
+    -- ('Warpy.Codec.refuse'), the name of its parameter (@body@ for the
+    -- body) and why
+    Unwritable !Text !Text
   deriving stock (Eq, Show)

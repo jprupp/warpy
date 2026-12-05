@@ -121,7 +121,7 @@ apiErrors =
 main :: IO ()
 main = do
   print (renderRequest greet.request (Greet "world" 3))
-  -- => Rendered {segments = ["greet","world"], query = [("times","3")], headers = [], bodyOut = Nothing}
+  -- => Right (Rendered {segments = ["greet","world"], query = [("times","3")], headers = [], bodyOut = Nothing})
   case openApi (info "Greetings" "1.0") apiErrors [document greet] of
     Left problems -> mapM_ print problems
     Right file -> L.writeFile "openapi.json" (openApiJson file)
@@ -134,8 +134,10 @@ main = do
 A call never throws for what the network or the server did: it answers
 `Left` with a `Failure`, which tells an error of the API (`Refused`, with
 the status and the decoded error) from a status the endpoint does not know
-(`Unexpected`), a success whose body does not decode (`Undecodable`), and no
-answer at all (`Unreachable`).
+(`Unexpected`), a success whose body does not decode (`Undecodable`), no
+answer at all (`Unreachable`), and a value that a codec cannot write, found
+before anything is sent (`Unwritable`, with the name of the parameter and
+why: an address that the network has no text for).
 
 ## Documenting an API
 
@@ -179,7 +181,8 @@ postNote =
   optional, with a default that the documentation shows, repeated, a list in
   one parameter split on any of a set of characters), headers, and a body of
   JSON, text or bytes, with a limit. Strict codecs: a number too large for its
-  type is refused, never wrapped.
+  type is refused, never wrapped. A codec may refuse to write a value
+  (`refusing`), and the client then fails the call before sending it.
 - **Responses** encoded from aeson's `Encoding`, never through a `Value`;
   statuses and headers chosen by the value (a health report answered 503 with
   its body); text; bytes; two forms that a parameter chooses; long lists read
@@ -191,7 +194,9 @@ postNote =
 - **WebSocket endpoints** with typed messages each way.
 - **The OpenAPI file**, as JSON and as YAML, checked against the official
   schemas of OpenAPI 3.1 in the tests, and the property `conforms` that holds
-  a hand-written schema to its encoder.
+  a hand-written schema to its encoder. Schemas of strings by pattern
+  (`Warpy.Pattern`, checked by the validator), objects extended with fields
+  (`withFields`), and the JSON codecs `nullableJson` and `booleanJson`.
 - **The client** over TCP, TLS or a Unix socket, with a bound on each call and
   credentials that never show in a log or a failure.
 - **JSON-RPC methods as values** (`Warpy.Rpc`), with typed parameters and

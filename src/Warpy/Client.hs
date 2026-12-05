@@ -99,7 +99,7 @@ import Network.WebSockets qualified as WS
 import Warpy.Endpoint (Endpoint (..))
 import Warpy.Error (Errors (..), Failure (..))
 import Warpy.Json (Json (..), decodeJson, encodeJson)
-import Warpy.Request (Rendered (..), renderRequest)
+import Warpy.Request (Refusal (..), Rendered (..), renderRequest)
 import Warpy.Response (Listing (..), Response (..))
 import Warpy.Socket (Channel (..), Received (..), SocketEndpoint (..))
 
@@ -222,8 +222,8 @@ authorization = \case
 
 -- | Call an endpoint.
 call :: Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
-call c e i = reaching $ do
-  res <- H.httpLbs (httpRequest c.transport e.method (renderRequest e.request i)) c.transport.manager
+call c e i = writing e i $ \rendered -> reaching $ do
+  res <- H.httpLbs (httpRequest c.transport e.method rendered) c.transport.manager
   return (answer c e (H.responseStatus res) (lookup hContentType (H.responseHeaders res)) (H.responseBody res))
 
 -- | The value or the failure of an answer.
@@ -238,6 +238,13 @@ refusal :: Client e -> Status -> L.ByteString -> Failure e
 refusal c st body = case A.decode body >>= c.apiErrors.decode st of
   Just err -> Refused st err
   Nothing -> Unexpected st (L.take 1000 body)
+
+-- | Run an action with the request of an input, or fail with 'Unwritable'
+-- before anything is sent if a codec refuses a value of it.
+writing :: Endpoint i o -> i -> (Rendered -> IO (Either (Failure e) a)) -> IO (Either (Failure e) a)
+writing e i act = case renderRequest e.request i of
+  Left r -> return (Left (Unwritable r.parameter r.reason))
+  Right rendered -> act rendered
 
 -- | An action of http-client, its exceptions made failures. Only what the
 -- exception says went wrong is kept, never the request: its headers hold
@@ -260,8 +267,8 @@ instance Exception Stop
 callEach :: Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
 callEach c e i each = case e.response.listing of
   NotAList -> return (Left (Unreachable "the response of this endpoint is not a list of jsonList"))
-  AList item -> reaching $ do
-    let req = httpRequest c.transport e.method (renderRequest e.request i)
+  AList item -> writing e i $ \rendered -> reaching $ do
+    let req = httpRequest c.transport e.method rendered
     H.withResponse req c.transport.manager $ \res -> do
       let st = H.responseStatus res
           ct = lookup hContentType (H.responseHeaders res)
@@ -362,13 +369,17 @@ scan s0 chunk = go s0 0 0 []
 connect :: Client e -> SocketEndpoint i up down -> i -> (Channel up down -> IO a) -> IO (Either (Failure e) a)
 connect c e i act
   | H.secure t.base = return (Left (Unreachable "WebSocket over TLS is not supported yet"))
-  | otherwise = do
+  | otherwise = case renderRequest e.request i of
+      Left r -> return (Left (Unwritable r.parameter r.reason))
+      Right rendered -> handshake rendered
+  where
+    handshake rendered = do
       r <- try $ case t.unixPath of
-        Nothing -> WS.runClientWith host port target WS.defaultConnectionOptions headers app
+        Nothing -> WS.runClientWith host port (target rendered) WS.defaultConnectionOptions (headers rendered) app
         Just file -> do
           sock <- S.socket S.AF_UNIX S.Stream S.defaultProtocol
           S.connect sock (S.SockAddrUnix file)
-          WS.runClientWithSocket sock host target WS.defaultConnectionOptions headers app
+          WS.runClientWithSocket sock host (target rendered) WS.defaultConnectionOptions (headers rendered) app
       return $ case r of
         Right x -> Right x
         Left ex
@@ -381,17 +392,15 @@ connect c e i act
           | Just (ce :: WS.ConnectionException) <- fromException ex -> Left (Unreachable (T.pack (show ce)))
           | Just (ie :: IOError) <- fromException ex -> Left (Unreachable (T.pack (show ie)))
           | otherwise -> Left (Unreachable (T.pack (show ex)))
-  where
     t = c.transport
     host = C.unpack (H.host t.base)
     port = H.port t.base
-    rendered = renderRequest e.request i
-    target =
+    target rendered =
       C.unpack $
         basePath t
           <> L.toStrict (B.toLazyByteString (encodePathSegmentsRelative rendered.segments))
           <> renderQuery True (queryTextToQuery [(k, Just v) | (k, v) <- rendered.query])
-    headers = rendered.headers <> [(hAuthorization, authorization cr) | Just cr <- [t.settings.credential]]
+    headers rendered = rendered.headers <> [(hAuthorization, authorization cr) | Just cr <- [t.settings.credential]]
     app conn = act (channelOf e.up e.down conn)
     refusedHandshake rh = Unexpected (Status (WS.responseCode rh) (WS.responseMessage rh)) ""
 

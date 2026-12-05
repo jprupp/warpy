@@ -153,7 +153,9 @@ data Codec a = Codec
   { name :: Text,                    -- for the documentation: "BlockHash"
     schema :: Schema,                -- the schema of its text form
     parse :: Text -> Either Text a,  -- the server, with a reason
-    render :: a -> Text              -- the client
+    render :: a -> Text,             -- the client
+    refuse :: a -> Maybe Text,       -- the client: why a value cannot be written
+    examples :: [a]                  -- the documentation
   }
 ```
 
@@ -163,6 +165,27 @@ numbers (decimal digits only: `natural` refuses `+1`, `0x10` and spaces, as
 the store's `natural` does), bounded numbers that refuse what does not fit
 instead of wrapping, booleans as `true`/`false`, hexadecimal, enumerations,
 and `separated`. An application writes its own as a record.
+
+**Some values cannot be written.** An address of a kind that the network
+has none of, a start of a page that would read back as another kind of
+start, a SegWit derivation on a network without SegWit: the store's present
+client returns an error for those. A codec therefore says why it will not
+write a value (`refuse`, `const Nothing` for most codecs, `refusing` to add
+a check to one), and the client asks it before it writes anything: `call`,
+`callEach` and `connect` answer `Left (Unwritable parameter reason)` and
+send nothing. The server never asks, since what it parsed it has; and the
+law `requestRoundTrips` counts a refused input as a failure, so that a
+property test generates inputs the client writes and tests refusals apart.
+
+**Rejected: `render :: a -> Either Text Text`.** Every codec would answer
+`Right` for every value, and every combinator would thread an `Either` that
+is `Right` almost always; and a `render` that may fail is no longer a plain
+function to show an example with. A field beside a total `render` keeps the
+plain case plain and leaves the refusal one place to look. **Rejected: a
+second codec type for refusing codecs**: each piece (`capture`, `required`,
+`optional`, `defaulted`, `repeated`, `header`, `textBody`) would need two
+forms. **Rejected: `error` in `render`**, which the first migration had to
+use: it ends the program where warpy promises a value.
 
 ### Context known at run time is a function argument
 
@@ -363,6 +386,7 @@ data Failure e
   | Unexpected Status ByteString   -- an answer that is not one (truncated)
   | Undecodable Status Text        -- a success whose body does not decode
   | Unreachable Text               -- no answer: connection, TLS, timeout
+  | Unwritable Text Text           -- nothing sent: a parameter its codec cannot write, and why
 ```
 
 ## 4. The router
@@ -599,6 +623,48 @@ documented as `{}` (any JSON) with its name, loudly: the generator lists the
 types without a schema, and a test of the application can require the list
 to be empty. (b) remains open for new types that have no encoder yet:
 nothing stops a `Json a` from being built from an autodocodec codec.
+
+### Extending an object, and nullable values
+
+The store's health checks write the fields of a result and a `text` beside
+them. `withFields fields schema` is the schema of an object with the fields
+of another and these: written out whole, without a name, since it is not
+the schema it extends. **Rejected: `allOf`.** An object schema of warpy
+refuses fields that it does not list (all but `openObject`), and JSON
+Schema reads each schema of an `allOf` on its own: `allOf [Check, {text}]`
+would refuse every value, since `Check` refuses `text`. Saying it right
+needs `unevaluatedProperties`, which the validators of OpenAPI 3.0 do not
+read and warpy's would have to: a whole object says the same to every
+reader. The cost is a larger file, which `components` keeps in one place
+per named schema.
+
+`nullableJson` (a value or `null`, as aeson writes a `Maybe`) and
+`booleanJson` are in `Warpy.Json`, where the migration of haskoin-core had
+written them locally.
+
+### Patterns of strings
+
+A Base58 address, a derivation path and a time are strings of a known form.
+JSON Schema's `pattern` is a regular expression of ECMA-262; warpy's
+validator must check it, and must agree with the validators of others.
+`Warpy.Pattern` builds patterns from combinators (`literal`, `charIn`,
+sequence by `<>`, `alternatives`, `times` and its short forms), matches them
+with a small matcher of its own that tries every way to match, and writes
+them anchored with `^` and `$` in the syntax that ECMA-262, Python and PCRE
+read alike. A test generates patterns and texts and checks the matcher
+against Python's `re`.
+
+**Rejected: a regular expression in a string, matched by a library**
+(regex-tdfa, regex-pcre): its dialect is not ECMA-262 (POSIX classes and
+leftmost-longest matching in one, a C library in the other), so warpy would
+accept what another validator refuses; and it is a dependency for what a
+hundred lines do. **Rejected: a parser of ECMA-262 of warpy's own**: the
+whole language (lookaheads, back-references, Unicode classes) for schemas
+that need ranges, repetitions and choices. A form that needs more stays a
+`format`, shown and not checked. Two edges are documented rather than
+hidden: Python's `$` also matches before a final newline, and ECMA-262
+without its `u` flag reads a character above U+FFFF as two, so a range of
+such characters means something else there.
 
 ### Examples
 
