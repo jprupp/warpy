@@ -256,7 +256,7 @@ health =
   get "Health of the store" (pure ())
     (json healthJson
        & statuses [(status200, "Healthy"), (status503, "Not healthy")] statusOf
-       & headers [("Retry-After", "Seconds to wait, when not healthy")] retryOf)
+       & withHeaders [("Retry-After", "Seconds to wait, when not healthy")] retryOf)
 ```
 
 The client reads a 503 of `/health` as a `HealthCheck`, because the

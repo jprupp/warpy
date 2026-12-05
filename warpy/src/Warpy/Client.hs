@@ -11,7 +11,7 @@
 --
 -- @
 -- main = do
---   Right c <- newClient errors defaultTransportSettings "https:\/\/api.example.com\/v1\/"
+--   Right c <- newClient apiErrors defaultTransportSettings "https:\/\/api.example.com\/v1\/"
 --   r <- call c getBlock (GetBlock hash False)
 --   case r of
 --     Right block -> print block
@@ -144,7 +144,12 @@ newTransport :: TransportSettings -> Text -> IO (Either Text Transport)
 newTransport s url = case H.parseRequest (T.unpack url) of
   Left e -> return (Left ("not a URL: " <> url <> ": " <> T.pack (show' e)))
   Right req -> do
-    m <- newTlsManagerWith tlsManagerSettings {H.managerResponseTimeout = timeoutOf s}
+    -- TLS only for https: its manager loads the certificates of the system,
+    -- megabytes that a client of a node on the same machine does not need
+    m <-
+      if H.secure req
+        then newTlsManagerWith tlsManagerSettings {H.managerResponseTimeout = timeoutOf s}
+        else H.newManager H.defaultManagerSettings {H.managerResponseTimeout = timeoutOf s}
     return (Right (Transport m req s Nothing))
   where
     show' :: SomeException -> String
@@ -178,7 +183,8 @@ timeoutOf s = maybe H.responseTimeoutNone H.responseTimeoutMicro s.timeout
 -- | A client of an API: a transport, and the codec of the API's errors.
 data Client e = Client
   { transport :: !Transport,
-    errors :: !(Errors e)
+    -- | the codec of the API's errors
+    apiErrors :: !(Errors e)
   }
 
 -- | A client of an API at a base URL.
@@ -225,7 +231,7 @@ answer c e st ct body = case e.response.receive st ct body of
 
 -- | The failure of an answer that is not a success of the endpoint.
 refusal :: Client e -> Status -> L.ByteString -> Failure e
-refusal c st body = case A.decode body >>= c.errors.decode st of
+refusal c st body = case A.decode body >>= c.apiErrors.decode st of
   Just err -> Refused st err
   Nothing -> Unexpected st (L.take 1000 body)
 

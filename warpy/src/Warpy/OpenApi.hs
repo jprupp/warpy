@@ -37,8 +37,10 @@ module Warpy.OpenApi
     Info (..),
     info,
     Described (..),
-    describe,
-    describeSocket,
+    Operation (..),
+    SocketDoc (..),
+    document,
+    documentSocket,
 
     -- * The file
     openApiVersion,
@@ -115,8 +117,8 @@ data SocketDoc = SocketDoc
   }
 
 -- | An endpoint for the documentation.
-describe :: Endpoint i o -> Described
-describe e =
+document :: Endpoint i o -> Described
+document e =
   DescribedHttp
     Operation
       { method = e.method,
@@ -135,8 +137,8 @@ describe e =
       }
 
 -- | A WebSocket endpoint for the documentation.
-describeSocket :: SocketEndpoint i up down -> Described
-describeSocket s =
+documentSocket :: SocketEndpoint i up down -> Described
+documentSocket s =
   DescribedSocket
     SocketDoc
       { template = pathTemplate s.request,

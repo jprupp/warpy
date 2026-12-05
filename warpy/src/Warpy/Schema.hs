@@ -21,7 +21,7 @@
 -- that describes the JSON of an API, and its validator is a page of code
 -- that checks exactly what the type can say. Anything the type cannot say
 -- (a regular expression, for instance) is left out rather than written
--- and not checked: 'Str' has a 'Charset' instead of a pattern, because
+-- and not checked: t'Str' has a 'Charset' instead of a pattern, because
 -- a character set can be checked and rendered both.
 --
 -- = Names

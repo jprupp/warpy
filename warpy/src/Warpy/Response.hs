@@ -19,7 +19,7 @@
 -- response says which statuses it may take, for the documentation and for
 -- the client, and how the value decides ('statuses'). The client reads a
 -- 503 of @\/health@ as a health report, because the response lists it,
--- with no special case for the path. Headers are the same ('headers').
+-- with no special case for the path. Headers are the same ('withHeaders').
 --
 -- = Content types
 --
@@ -51,7 +51,7 @@ module Warpy.Response
     text,
     bytes,
     statuses,
-    headers,
+    withHeaders,
     withContentType,
     choice,
 
@@ -170,8 +170,8 @@ statuses docs pick r =
 
 -- | Headers that a response may add, what each means, and how the value
 -- decides them.
-headers :: [(Text, Text)] -> (o -> ResponseHeaders) -> Response o -> Response o
-headers docs pick r =
+withHeaders :: [(Text, Text)] -> (o -> ResponseHeaders) -> Response o -> Response o
+withHeaders docs pick r =
   r
     { headerDocs = r.headerDocs <> docs,
       send = \x -> let out = r.send x in Outgoing out.status (out.headers <> pick x) out.body
