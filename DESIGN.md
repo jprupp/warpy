@@ -1,0 +1,846 @@
+# The design of warpy
+
+warpy is a library for JSON web APIs on Warp in which an endpoint is a
+plain Haskell value. One description says everything about an endpoint:
+its method, its path, its parameters, its body, its responses, its errors
+and its documentation. Three interpreters read the same value: the server
+turns it into a route with a typed handler, the client turns it into a
+typed call, and the documentation generator turns it into an entry of an
+OpenAPI file. What the server parses is what the client renders and what
+the documentation says, because there is nothing else to read.
+
+Its first user is haskoin-store, whose HTTP API must stay identical on the
+wire when it moves onto warpy, the Blockchain.info endpoints included. That
+API is the requirements document of this design: each awkward corner of it
+is named below where the design meets it. warpy itself knows nothing of
+Bitcoin.
+
+This file decides; each decision says why, and what it rejected. The
+"Open questions" at the end are the ones that need the owner.
+
+Contents:
+
+1. [The endpoint value](#1-the-endpoint-value)
+2. [Responses](#2-responses)
+3. [Errors](#3-errors)
+4. [The router](#4-the-router)
+5. [Handlers and the application](#5-handlers-and-the-application)
+6. [The client](#6-the-client)
+7. [OpenAPI and schemas](#7-openapi-and-schemas)
+8. [The documentation site](#8-the-documentation-site)
+9. [WebSocket](#9-websocket)
+10. [Authentication](#10-authentication)
+11. [Packaging](#11-packaging)
+12. [Prior art](#12-prior-art)
+13. [The migration of Haskoin](#13-the-migration-of-haskoin)
+14. [/dbstats](#14-dbstats)
+15. [Open questions](#15-open-questions)
+
+## 1. The endpoint value
+
+```haskell
+data Endpoint i o            -- i: what the client sends, o: what it gets back
+
+getBlock :: Network -> Endpoint GetBlock BlockData
+getBlock net =
+  get "Block by hash" (request (blockJson net)) & tagged ["Blocks"]
+  where
+    request =
+      GetBlock
+        <$ segment "block"
+        <*> capture "hash" blockHash (.hash)
+        <*> flag "notx" "Leave the transaction hashes out" (.notx)
+```
+
+`Endpoint i o` has two type parameters and no more: the input `i`, one
+ordinary Haskell type (a record, a tuple, or a single value), and the
+output `o`. The record holds the method, the request description
+(`Request i i`), the response description (`Response o`), the
+documentation (summary, description, tags, the errors it may answer,
+deprecation) and nothing about the server that answers it.
+
+### One input type, built with an applicative
+
+The request is described by `Request i a`, an applicative functor whose
+pieces each say where a value is in an HTTP request and how to read it.
+Each piece that carries a value takes, as its last argument, the selector
+that finds that value in the input `i`:
+
+| Piece | What it is |
+| --- | --- |
+| `segment "block"` | a fixed segment of the path |
+| `capture "hash" codec sel` | a segment of the path read with a codec |
+| `required "txids" codec sel` | a query parameter that must be there |
+| `optional "limit" codec sel` | a query parameter that may be missing (`Maybe`) |
+| `defaulted "offset" 0 codec sel` | missing means the default, which the documentation shows |
+| `flag "notx" doc sel` | `true` or `false`, missing means `false` |
+| `repeated "a" codec sel` | `?a=1&a=2`, a list |
+| `required "active" (separated "\|" codec) sel` | one parameter holding a list |
+| `header "X-Thing" codec sel` | a request header |
+| `body (hexText txCodec) sel` | the body, read with a body codec |
+
+Parsing runs the applicative forwards: each piece reads its value from the
+request, and the constructor (`GetBlock <$ ... <*> ...`) builds the input.
+Rendering runs the selectors: the client takes each value out of the input
+with its selector and writes it where the piece says. Documentation reads
+the list of pieces, which an applicative exposes without running anything.
+Order matters only for the path: the path is the subsequence of path
+pieces in the order written. Query parameters, headers and the body may
+come in any order.
+
+Lists such as Blockchain.info's `active=a|b` are a codec, `separated`,
+which splits on a set of separators when it reads and joins on the first
+one when it writes: `separated "|," address` reads `a|b,c` as the store
+does today (`parseBinfoAddr` splits on both). A parameter whose list is
+comma-separated, as every list parameter of the store's native API, is
+`separated ","`.
+
+**Why selectors.** A description that both parses and renders must be
+covariant (to build `i`) and contravariant (to take `i` apart). The
+selector is the smallest thing that gives both: the applicative carries the
+parse, the selector the render. The law that holds them together, parse
+after render is the identity, is checked by a property test for every
+endpoint (section 7) and catches a selector that points at the wrong field.
+`within :: (i -> j) -> Request j a -> Request i a` reuses a description of
+part of an input, such as the paging parameters that thirty endpoints of
+the store share.
+
+**Rejected: type-level lists** (Servant's `Capture "hash" BlockHash :>
+QueryFlag "notx" :> Get '[JSON] BlockData`): the owner chose values over
+types, and the errors that type-level APIs produce are their known cost.
+**Rejected: nested tuples** (`capture /: flag` giving `(a, (b, c))`, as
+tapir does with implicit tuple flattening): Haskell has no such flattening,
+and nested tuples would leak into every handler. **Rejected: an
+invertible-syntax "Iso" per constructor**: it needs a partial isomorphism
+for every input type, which is the selector list written in a harder form.
+**Rejected: a monadic request parser** (okapi): a monad cannot be inspected
+without running it, so it cannot be documented or rendered.
+
+The sketch of the owner, `get "Block by hash" (path "block" /: capture
+"hash" blockHash) (flag ...) (json blockData)`, becomes the code above. It
+keeps the summary first and the request and response as arguments; the
+differences are the constructor, which builds a named input instead of a
+tuple, and the selectors.
+
+### Codecs: one value read three ways
+
+A parameter's type is described by a `Codec a`:
+
+```haskell
+data Codec a = Codec
+  { name :: Text,                    -- for the documentation: "BlockHash"
+    schema :: Schema,                -- the schema of its text form
+    parse :: Text -> Either Text a,  -- the server, with a reason
+    render :: a -> Text              -- the client
+  }
+```
+
+The server parses with it, the client renders with it, and the
+documentation shows its schema. The library ships codecs for text, whole
+numbers (decimal digits only: `natural` refuses `+1`, `0x10` and spaces, as
+the store's `natural` does), bounded numbers that refuse what does not fit
+instead of wrapping, booleans as `true`/`false`, hexadecimal, enumerations,
+and `separated`. An application writes its own as a record.
+
+### Context known at run time is a function argument
+
+The store parses addresses for the network that it was started with. An
+endpoint that reads an address is therefore a function of the network:
+`getAddrBalance :: Network -> Endpoint Address Balance`. The server builds
+its routes with `getAddrBalance net`, the client calls `getAddrBalance
+net`, and the documentation of a store for Bitcoin Cash shows CashAddr in
+its examples. Nothing in warpy knows of networks: an endpoint is a value,
+and a value may be computed.
+
+The same holds for the limits of the server. A page's `limit` is a natural
+number to the client; the maximum is the server's, and cutting a limit down
+to it is the handler's work (the store's `Haskoin.Store.Web.Paging` stays as
+it is, with its error messages). The documentation can still state the
+maximum: the endpoint functions take the limits as an argument too, and a
+client passes `Nothing` for what it does not know. The wire does not
+change with it.
+
+**Rejected: a context type parameter** (`Endpoint ctx i o` with codecs of
+type `ctx -> Codec a`): every endpoint, route and call would carry a type
+for what is, in each program, one value known at start. **Rejected: a
+reader monad**: no transformers. **Rejected: a global setting**: two
+networks in one program (a test) would be impossible.
+
+### Bodies
+
+A body piece takes a body codec: `jsonBody (json c)` for JSON, `rawBody
+contentType` for bytes, and `textBody contentType codec` for text read with
+a parameter codec, which is how the store's `POST /transactions` reads the
+hexadecimal of a transaction, white space ignored, refusing trailing bytes.
+A body codec has a maximum size: the server stops reading past it and
+answers the application's error for a body too large (the store answers
+413 `request-too-large`, today in its middleware `cappedBody`). An endpoint
+has one body at most; two is a mistake that the server refuses when it
+starts (`application` returns the problems, section 5).
+
+The store also reads the parameters of a form in the body of a `POST`
+(`application/x-www-form-urlencoded`) as query parameters, so that long
+lists of addresses fit. warpy does the same for an endpoint that has no
+body of its own: query parameters are looked up in the query string, then
+in the form. A route that also answers `POST` with its parameters in a form
+is declared with `alsoPost`, and the client sends such a call as a form.
+
+## 2. Responses
+
+```haskell
+data Response o
+json      :: Json o -> Response o                 -- 200, application/json
+jsonList  :: Json a -> Response [a]               -- 200, an array, may be streamed
+text      :: Codec o -> Response o                -- 200, text/plain; charset=utf-8
+bytes     :: ContentType -> Response ByteString   -- 200, raw bytes
+statuses  :: [(Status, Text)] -> (o -> Status) -> Response o -> Response o
+headers   :: [(HeaderName, Text)] -> (o -> ResponseHeaders) -> Response o -> Response o
+choice    :: Response a -> Response b -> Response (Either a b)
+```
+
+### JSON from an Encoding
+
+A `Json a` is a JSON codec: an aeson `Encoding` to write, a `Value` parser
+to read, a schema, a name for the components of the OpenAPI file, and
+examples. The server writes `encodingToLazyByteString (encode x)` as
+the body; Warp sends a lazy byte string chunk by chunk as the encoding
+makes it, which is what the store's `lazyResponse` does today. No `Value`
+is ever made on the server. The store's types with an encoder that takes
+the network (`MarshalJSON Network`) become `Json` values that are functions
+of the network, as above.
+
+### Streamed JSON
+
+A long list is answered while it is read, in constant memory, as the
+store's `Haskoin.Store.Web.Pieces` does. A handler of an endpoint whose
+output is `o` may answer with the value, or with `Pieces o`:
+
+```haskell
+arrayPieces :: Json a -> [IO [a]] -> Pieces [a]  -- each action reads some items
+rawPieces   :: [IO Builder] -> Pieces o          -- bytes that encode an o
+```
+
+The server runs the first piece before it sends the status line, so an
+error there is still answered as an error (the store's rule); then it reads
+and encodes the next pieces up to n at once (a setting: the store uses one
+a core, at most eight), and writes them in order, with the commas between
+the items of an array settled as they are written. Nothing is held between
+pieces but the pieces being made. `rawPieces` is how the store's raw
+blocks are sent: the hexadecimal of a block of hundreds of megabytes, in
+pieces of 256 KiB, between `{"result":"` and `"}`. The phantom type says
+what the bytes encode: the client and the documentation see an ordinary
+`RawResult Block`. A test of the application checks that the pieces decode
+as the value would.
+
+**Why not Conduit.** A conduit is sequential, and most of the time of a
+long answer is spent encoding JSON: the store measured 77 ms against 176 ms
+for 5,000 transactions when eight pieces are encoded at once. A list of
+actions can be run ahead in parallel; a conduit cannot without becoming
+this. `conduitPieces` will turn a conduit into pieces for a handler that
+has one, sequentially. **Why not lazy I/O**: an error would come out of
+pure code, which the store rejected already.
+
+The client reads a `jsonList` response whole with `call`, or one item at a
+time with `callEach`, which parses the array incrementally (attoparsec over
+the chunks of the body) in constant memory.
+
+### Status codes and headers
+
+The status of a successful response is a function of the value, and the
+statuses it may take are listed beside it for the documentation and for
+the client:
+
+```haskell
+health :: Endpoint () HealthCheck
+health =
+  get "Health of the store" (pure ())
+    (json healthJson
+       & statuses [(status200, "Healthy"), (status503, "Not healthy")] statusOf
+       & headers [("Retry-After", "Seconds to wait, when not healthy")] retryOf)
+```
+
+The client reads a 503 of `/health` as a `HealthCheck`, because the
+response says so; the present client has a special case that looks for
+`/health` in the path. `POST /transactions` answers 202 for a transaction
+that it handed over and 200 otherwise: its output type says which.
+
+### Content types and negotiation
+
+The store does not negotiate on `Accept`: it ignores the header. Where it
+answers in two forms, a parameter chooses: `GET /blockchain/rawtx/:txid`
+gives JSON, or the hexadecimal as text with `format=hex`. That is
+`choice (json binfoTx) (text hex)`: the handler's value chooses, the client
+reads by the `Content-Type` of the answer, and the documentation lists both
+types. warpy does not add `Accept` negotiation, because no client of the
+store needs it, and an endpoint whose answer depended on a header would be
+harder to document and to cache. It can be added as another combinator.
+
+### HEAD, OPTIONS, CORS, compression
+
+A `GET` route answers `HEAD`: the router routes `HEAD` to it, and Warp sends
+no body for a `HEAD`, as `autohead` does for the store today. `OPTIONS` and
+the CORS headers stay WAI middleware, as they are in the store (`preflight`,
+`anyOrigin`): warpy ships `Warpy.Cors` with the store's policy (any origin,
+`204` to any `OPTIONS`) because every public JSON API needs one, and the
+application composes it. Compression stays the application's middleware
+(the store uses wai-extra's `gzip`, except on `/events`): warpy does not
+depend on wai-extra, whose dependencies a client would pay for.
+
+## 3. Errors
+
+An API has one error type, chosen by the application, with one codec that
+the server, the client and the documentation share:
+
+```haskell
+data Errors e = Errors
+  { encode :: e -> (Status, ResponseHeaders, Encoding),
+    decode :: Status -> Value -> Maybe e,       -- the client
+    caught :: SomeException -> Maybe e,         -- what a handler threw
+    param :: ParamError -> e,                   -- a request that does not parse
+    notFound :: e,                              -- no route
+    internal :: SomeException -> IO e,          -- anything else: log it, answer 500
+    schemas :: [(Status, Text, Schema)]         -- the documentation
+  }
+```
+
+A handler stops early by throwing (`throwIO`) a value that `caught`
+recognises; the server answers it with `encode`. That is how the store's
+handlers work today (`raise st ThingNotFound`), and it keeps handlers in
+plain `IO`. The store's `Except` keeps its hand-written `ToJSON`, so the
+bodies are the same bytes: `{"error":"not-found-or-invalid-arg","message":
+"Item not found or argument invalid"}`, with its status.
+
+`ParamError` says what was wrong with a request, with the names and values
+that the store puts in its messages: a missing parameter, a value that does
+not parse, unknown parameters (the store refuses `limt=10` rather than
+ignore it, and so does warpy, by default, for every endpoint), a body too
+large, a body that does not parse. The application maps each to its error:
+the store's `"Invalid value for parameter limit: x"` and `"Unknown
+parameter: limt"` come out the same.
+
+**Rejected: handlers of type `i -> IO (Either e o)`.** It is total on its
+face, but the store's handlers stop deep inside helpers; without ExceptT
+(no transformers) every helper would thread an `Either` by hand. An `Either`
+helper exists (`orThrow`) for code that has one. **Rejected: an error type
+per endpoint** (`Endpoint e i o`): the store has one error format for the
+whole API, and the client needs one decoder for it.
+
+On the client, a failure is a value:
+
+```haskell
+data Failure e
+  = Refused Status e               -- the server answered an error of the API
+  | Unexpected Status ByteString   -- an answer that is not one (truncated)
+  | Undecodable Status Text        -- a success whose body does not decode
+  | Unreachable Text               -- no answer: connection, TLS, timeout
+```
+
+## 4. The router
+
+A trie over path segments, built once when the application starts. A node
+has a map from fixed segments to children, a list of captures (each with
+the test of its codec) in the order the routes were given, and the routes
+that end there, by method.
+
+- **Cost.** One map lookup per segment, and a codec test for each capture
+  tried. The store's router today tries its 90 routes one after another.
+- **Overlap.** A fixed segment wins over a capture: `/block/best` is never
+  read as a block hash. Among captures, a segment goes to the first whose
+  codec accepts it; if the rest of the path then fails to match, the next
+  capture is tried. This keeps the store's behaviour, where a capture that
+  does not parse passes the request to the next route (`next`): `/block/zzz`
+  is a 404, not a 400.
+- **Trailing slash.** Empty segments are ignored, as in the store
+  (`filter (not . T.null) (pathInfo request)`): `/block/best/` and
+  `//block/best` answer as `/block/best`.
+- **Wrong method.** A path that matches with another method is answered 405
+  with `Allow`, which is what HTTP asks for. The store answers 404 today
+  (`notFound _ NoRoute`); a setting, `wrongMethod = AnswerNotFound`, keeps
+  that, and the store sets it so that its answers do not change.
+- **Unknown parameters.** Refused after the match, with the names, unless
+  another route on the same path and method accepts them (the store's rule).
+- **Two routes with the same method and the same pattern** of fixed
+  segments and codecs are a mistake that `application` reports at start.
+
+**Rejected: the store's list of routes**: correct and simple, but the cost
+grows with the routes, and overlap is decided by the order of a list that
+nobody reads as a whole.
+
+## 5. Handlers and the application
+
+```haskell
+data Route r m                                  -- r: per-request context, m: the app's own data
+serve   :: Endpoint i o -> (r -> i -> IO o) -> Route r ()
+servePieces :: Endpoint i o -> (r -> i -> IO (Pieces o)) -> Route r ()
+serveSocket :: SocketEndpoint i up down -> (r -> i -> Connection up down -> IO ()) -> Route r ()
+withMeta :: m -> Route r a -> Route r m
+
+data Settings e r m = Settings
+  { errors :: Errors e,
+    around :: m -> RouteInfo -> (r -> IO ResponseReceived) -> IO ResponseReceived,
+    wrongMethod :: WrongMethod,
+    encoders :: Int
+  }
+
+application :: Settings e r m -> [Route r m] -> Either [Problem] Application
+```
+
+A handler is a function in `IO`. Two type parameters let an application
+attach its own data and wrap every handler without warpy knowing what they
+are:
+
+- **`m`, metadata.** Each route carries a value of the application's type:
+  the store's `Cost` (`Light`, `Short`, `Long`) that decides admission, a
+  metrics name, anything. warpy never looks at it.
+- **`around`, the wrapper.** Every request that matched a route and parsed
+  goes through `around`, with the route's metadata and its `RouteInfo`
+  (method, path template, summary). It gives the handler its context `r`
+  and runs it, response included: the response is sent inside `around`, so
+  that a streamed answer is still inside whatever `around` set up. The store
+  puts admission there (the line of `Haskoin.Store.Web.Admission`), the view
+  of the database that one request reads from (made per request today by
+  `routerScoped`, which builds the routes again for each request), timing,
+  logging and the retries of a fleet member. `r` is that per-request state;
+  an application without one uses `()`.
+
+Parsing comes before `around`: a request that does not parse costs no turn
+of admission. The store parses inside its handlers, after admission, so
+under overload a bad request is answered 429 today and 400 with warpy (see
+open questions).
+
+**Rejected: a handler monad** (`Handler`, `ReaderT Env IO`): no
+transformers, and the store's own module header says why it left
+frameworks. **Rejected: middleware only** (WAI `Middleware` around the whole
+application): a middleware does not know which route matched, and so
+cannot admit by route, which is what the store needs.
+
+## 6. The client
+
+```haskell
+data Client e
+client     :: Errors e -> Text -> IO Client e    -- base URL: https://api.haskoin.com/btc/
+unixClient :: Errors e -> FilePath -> Text -> IO Client e
+call       :: Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
+callEach   :: Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
+connect    :: Client e -> SocketEndpoint i up down -> i -> (Connection down up -> IO a)
+           -> IO (Either (Failure e) a)
+```
+
+On http-client, with http-client-tls for `https` URLs, and a connection
+over a Unix socket as the present client has (`managerRawConnection`). A
+call renders the request from the endpoint and the input, sends it, and
+reads the answer with the response codec, or with the error codec when the
+status is not one that the response lists. Every failure is a value; no
+exception leaves `call` for anything the network or the server does.
+
+`callEach` reads a list one item at a time and stops when the callback
+says so; `connect` opens a WebSocket (plain `ws` in the first version; `wss`
+needs a TLS stream for websockets, which comes later). The store's
+`apiBatch`, which cuts a long list of addresses into several calls, is a
+function of the store's client over `call`, not of warpy.
+
+**Rejected: wreq** (the present client): it brings lens and a second
+HTTP layer over http-client for what is a few calls of http-client.
+
+## 7. OpenAPI and schemas
+
+### Version 3.1
+
+warpy writes OpenAPI 3.1.1. Its schemas are JSON Schema 2020-12, a standard
+with validators in every language, where 3.0 has its own dialect (with
+`nullable`). 3.2.0 (September 2025) adds what fits `/events` exactly
+(`itemSchema` for sequential media types such as `application/x-ndjson`)
+and tag hierarchies, and Swagger UI reads it since 5.32; but the code
+generators that users of an API run are still on 3.0 and 3.1. 3.1 is the
+version that a reader and a generator both take today; the version is one
+constant of the generator, and moving to 3.2 when the tools follow is a
+change of a few lines (`/events` then gets its `itemSchema`; until then it
+is documented with an `x-` extension that says the body is a sequence).
+
+The file is produced as JSON and as YAML from one ordered tree, so that the
+keys come out in the order written (aeson's `Value` sorts them). The YAML is
+written by warpy's own small emitter (block style, every string quoted as
+JSON quotes it, which YAML reads): the `yaml` package would bring libyaml,
+in C, for a few dozen lines.
+
+### Where schemas of body types come from
+
+The hard question: the store's types have hand-written, fast encoders
+(`toEncoding`, `marshalEncoding net`) that must not be slowed or rewritten
+wholesale. Three ways were weighed.
+
+**(a) A schema written beside each type, held to its encoder by a property
+test.** Each `Json a` has a `schema :: Schema`, written by hand next to the
+encoder. warpy ships a validator for its own `Schema` type, and a property:
+for random values of `a` (the store already has `Arbitrary` instances for
+its data in `Haskoin.Util.Arbitrary` and its own), the encoding validates
+against the schema, and decodes back to the value. A schema that drifts
+from its encoder fails the test, with the path of the field.
+
+- Speed: none lost; the encoder is untouched.
+- Migration: one type at a time, each a schema and a test; the store's
+  `swagger.yaml` already holds most of these schemas in YAML, to copy.
+- Weakness: a schema can be looser than the encoder and still pass (it says
+  `string` where the encoder always writes 64 hex digits). The validator
+  checks what the schema says, so a precise schema is checked precisely.
+
+**(b) One bidirectional codec per type** (autodocodec's `JSONCodec`), from
+which the encoder, the decoder and the schema all come. It cannot drift.
+But its encoder interprets a codec tree at run time, where the store's
+writes pairs directly; its context is fixed (the store's encoders take the
+network, and some fields exist only on some networks, as `weight` on
+networks with SegWit); and it means rewriting 4,500 lines of `Data.hs` at
+once, with the risk of changing a byte of the JSON of an API that must not
+change.
+
+**(c) Generic derivation** (`Generic` to schema, as the `openapi3` package
+does): the store's JSON is not the generic JSON of its types (field names
+are chosen, fields depend on the network, numbers are written as the
+protocol writes them), so the derived schema would describe JSON that the
+server never sends.
+
+**Decision: (a).** It is the only one that keeps every encoder as it is,
+and it migrates type by type; the property test turns the risk of (a),
+drift, into a failing test. A type whose schema is not written yet is
+documented as `{}` (any JSON) with its name, loudly: the generator lists the
+types without a schema, and a test of the application can require the list
+to be empty. (b) remains open for new types that have no encoder yet:
+nothing stops a `Json a` from being built from an autodocodec codec.
+
+### Examples
+
+A `Json a` carries example values; the generator encodes them with the
+encoder itself, so an example cannot disagree with the server. A parameter
+codec carries example texts the same way.
+
+### Validation of the file
+
+The tests check the file in Haskell (every `$ref` resolves, every path
+parameter is declared once, operation ids are unique, every operation has a
+response), and `scripts/validate-openapi.py` validates it against the
+official JSON Schema of OpenAPI 3.1 with Python's `jsonschema`, in CI.
+
+## 8. The documentation site
+
+By default the server answers, beside the API:
+
+- `GET /` (configurable): a page that shows the API with Swagger UI;
+- `GET /openapi.json` and `GET /openapi.yaml` (configurable: the store keeps
+  its `/swagger.yaml`): the file, generated once when the application
+  starts;
+- the assets of the page, under a path that holds the version of Swagger UI,
+  answered with a cache header that never expires.
+
+**Which viewer: Swagger UI, vendored.** The owner asked for a Swagger-style
+page by default. Swagger UI is the reference viewer, reads 3.0, 3.1 and 3.2,
+and has "try it out", which a JSON API's readers use most. It is Apache-2.0,
+which allows redistribution beside warpy's MIT code with its licence and
+notice kept (`data/swagger-ui/LICENSE`, `NOTICE`). Version 5.36.0 needs two
+files, `swagger-ui-bundle.js` (1.8 MB, 473 KB gzipped) and `swagger-ui.css`
+(206 KB, 30 KB gzipped): the program grows by 2 MB, embedded with
+`file-embed`, and the page works without the Internet, where the store's
+page today is empty without access to its CDN. `scripts/update-swagger-ui.sh
+VERSION` takes a release from the npm registry, checks its integrity hash
+from the registry's metadata, and replaces the two files and the licence;
+the version is a constant of `Warpy.Docs`, in the asset paths.
+
+**Rejected: a CDN** (the store today): the owner wants it to work offline,
+and a page that loads code from a third party at each visit is a
+dependency of every reader on that party. **Rejected: Redoc** (MIT): no "try
+it out". **Rejected: Scalar** (MIT): 55 MB unpacked on npm, and a younger
+project. **Rejected: RapiDoc** (MIT, 2.3 MB): smaller, but less known, and
+its development has slowed. **Rejected: a viewer of warpy's own**: a few
+hundred lines of JavaScript would list the endpoints, but "try it out",
+schemas with references and examples are years of Swagger UI's work. An
+application that wants no page sets the docs to `Nothing`.
+
+## 9. WebSocket
+
+```haskell
+data SocketEndpoint i up down    -- up: client to server, down: server to client
+websocket :: Text -> Request i i -> Json up -> Json down -> SocketEndpoint i up down
+```
+
+A WebSocket endpoint has a path and query parameters like any endpoint
+(the store's `/events` reads `after`, `addresses`, `xpub` and others when it
+opens), and the JSON codecs of the messages each way. On the `websockets`
+library through `wai-websockets`, which the store uses today. It shares the
+router: a request that asks to upgrade goes to the WebSocket route of its
+path, others to the HTTP routes, so `/events` keeps both its stream of lines
+over plain HTTP and its WebSocket at one path. The handler gets a
+`Connection up down` with `receive` (a message that does not decode is a
+value, the handler decides: the store closes with 1008), `send`, and
+`close` with a code.
+
+OpenAPI has no WebSocket. The path item gets an extension,
+`x-warpy-websocket`, with the summary, the parameters, and the schemas of
+the messages each way (in the components, so they are shown with the
+others), and the page shows its description. **Rejected: AsyncAPI**: a
+second file in a second format for one endpoint; it can be generated from
+the same values later if the owner wants it.
+
+## 10. Authentication
+
+Designed now, implemented later. Sources read on 2026-12-05:
+
+- **People in browsers: passkeys**, which are WebAuthn credentials. Web
+  Authentication Level 3 became a W3C Recommendation on 25 August 2026
+  ([W3C news](https://www.w3.org/news/2026/web-authentication-an-api-for-accessing-public-key-credentials-level-3-is-now-a-w3c-recommendation/),
+  [FIDO Alliance](https://fidoalliance.org/webauthn-level-3-is-now-a-w3c-recommendation/)).
+  A passkey signs in; it does not authorise each request. After the
+  ceremony the server issues a session cookie or a token, and the API sees
+  that. The ceremonies (options, then verification of the signed response)
+  are two ordinary JSON endpoints plus a relying-party library, such as
+  [webauthn](https://hackage.haskell.org/package/webauthn) on Hackage
+  (relying party of WebAuthn Level 2, 0.12.0.0 of September 2026).
+- **Machine clients of JSON-RPC over HTTP: bearer tokens.** The Model
+  Context Protocol, the newest widely deployed JSON-RPC-over-HTTP protocol,
+  specifies OAuth 2.1 for its HTTP transport
+  ([MCP authorization, 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)):
+  the server is an OAuth resource server, a client sends `Authorization:
+  Bearer <token>` on every request and never in the query string, the
+  server checks that the token was issued for it (audience, RFC 8707),
+  answers 401 with `WWW-Authenticate: Bearer resource_metadata="..."` and
+  serves its Protected Resource Metadata (RFC 9728) so that a client finds
+  the authorization server; 403 with `error="insufficient_scope"` for a
+  token with too little scope. OAuth 2.1 is still an Internet-Draft
+  ([draft-ietf-oauth-v2-1](https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/),
+  revision 17, October 2026, submitted to the IESG); the current RFC
+  practice is RFC 6749/6750 with the Security BCP, RFC 9700 (January 2025),
+  which recommends sender-constrained tokens (mutual TLS, RFC 8705, or DPoP,
+  RFC 9449). Node software takes simpler forms: Ethereum's Engine API
+  authenticates JSON-RPC with a JWT signed with a shared 256-bit secret
+  (HS256, `iat` within 60 seconds), on each HTTP request and once at a
+  WebSocket's upgrade
+  ([execution-apis](https://github.com/ethereum/execution-apis/blob/main/src/engine/authentication.md));
+  Bitcoin Core uses HTTP Basic with a cookie file or `rpcauth`. API keys in
+  a header remain common for public APIs.
+- **OpenAPI** describes these as security schemes: `http` (`basic`,
+  `bearer` with a `bearerFormat`), `apiKey` (header, query or cookie),
+  `mutualTLS`, `oauth2` and `openIdConnect`; 3.2 adds `oauth2MetadataUrl`
+  and the device flow ([OpenAPI 3.2.0](https://spec.openapis.org/oas/v3.2.0.html)).
+
+**What warpy will ship.** A security requirement is a piece of the request,
+like a header, so the input type holds the credential and the client sends
+it:
+
+```haskell
+bearer   :: Text -> Request i Token       -- Authorization: Bearer, as scheme "name"
+apiKey   :: Text -> HeaderName -> Request i Key
+basic    :: Text -> Request i (User, Password)
+```
+
+The documentation maps each to its `securitySchemes` entry and the
+operation's `security`. On the server, a verifier turns the credential into
+the identity, in `IO` (a database, a JWT check), and the handler receives
+the identity, typed:
+
+```haskell
+authenticated :: (i -> cred) -> (cred -> IO (Either Denied ident))
+              -> Endpoint i o -> (r -> ident -> i -> IO o) -> Route r ()
+```
+
+`Denied` is answered 401 with `WWW-Authenticate` (`Bearer`, with
+`resource_metadata` and `scope` when the application gives them), or 403
+`insufficient_scope`, as RFC 6750 and MCP say; warpy can serve the
+Protected Resource Metadata document at its well-known path from a record.
+WebSocket endpoints are authenticated at the upgrade, as the Engine API
+does.
+
+**What it leaves to the application or to other libraries:** running an
+authorization server, issuing and checking tokens (JWT with `jose`, opaque
+tokens in a database), the WebAuthn ceremonies (two endpoints over a
+relying-party library), mutual TLS (the TLS server is the application's:
+the verifier reads the client certificate when the application passes it
+in `r`), DPoP proofs (a verifier that reads the `DPoP` header: possible
+with the same slot), sessions and cookies.
+
+## 11. Packaging
+
+One package, `warpy`, as the owner asked.
+
+| Module | What it holds |
+| --- | --- |
+| `Warpy` | everything a user needs, re-exported |
+| `Warpy.Codec` | parameter codecs |
+| `Warpy.Schema` | the schema type, its JSON Schema, its validator |
+| `Warpy.Json` | JSON body codecs |
+| `Warpy.Request` | the request description: path, query, headers, body |
+| `Warpy.Response` | the response description, `Pieces` |
+| `Warpy.Endpoint` | `Endpoint`, `SocketEndpoint`, rendering and parsing |
+| `Warpy.Error` | `Errors`, `ParamError`, `Failure` |
+| `Warpy.Server` | routes, the trie, settings, `application` |
+| `Warpy.Client` | `Client`, `call`, `callEach`, `connect` |
+| `Warpy.OpenApi` | the generator, JSON and YAML |
+| `Warpy.Docs` | the page and its vendored assets |
+| `Warpy.Cors` | the preflight and the header of any origin |
+
+**Dependencies.** aeson, attoparsec, bytestring, case-insensitive,
+containers, file-embed, http-client, http-client-tls, http-types, network,
+scientific, text, vector, wai, warp, wai-websockets, websockets. Not
+wai-extra, not wreq, not lens, not the `yaml` package (tests only), not
+warp-tls (TLS is the application's, as it is in the store).
+
+**The weight for a client-only user** such as haskoin-core: warp brings
+http2, http-semantics, time-manager, recv, simple-sendfile, auto-update,
+bsb-http-chunked, iproute, crypton-x509 and vault; wai-websockets brings
+wai-app-static; websockets brings SHA. haskoin-core already depends,
+through its present client (wreq, http-client-tls), on crypton, tls and
+x509. The rest is some 15 packages, which compile in about two minutes once
+and are cached by Stack and by CI. That is the cost of one package. A
+public sub-library (`warpy:client`) would spare it, but Stack's support of
+public sub-libraries is younger than the rest of it, and Hackage shows them
+less clearly; a flag that removes modules is worse, since a dependent cannot
+ask for a flag. **Proposal: one package now, and if the weight matters
+later, split into `warpy` (endpoints, client, OpenAPI) and `warpy-server`.**
+The module layout above keeps the server in its own modules so that the
+split would move files and change no API.
+
+**Snapshot:** `nightly-2026-11-07`, haskoin-store's, with GHC 9.12.4; every
+dependency is in it. haskoin-store pins `time-manager-0.4.2` for Warp's
+streaming under load: an application that streams pieces wants it too, and
+the README says so.
+
+## 12. Prior art
+
+- **Servant.** The API as a type; server, client and documentation derived
+  from it. warpy takes the three interpreters of one description. It is not
+  Servant because the owner chose values: no type-level lists, errors that
+  name a value, endpoints that are functions of a network. Servant's
+  handlers run in `Handler` (ExceptT over IO); warpy's in `IO`.
+- **tapir** (Scala). Endpoints as values with inputs, outputs and error
+  outputs, read by server, client and documentation interpreters: the model
+  that warpy follows most closely, down to the security inputs (section
+  10). tapir composes inputs into tuples with implicit flattening, which
+  Haskell does not have: warpy composes with an applicative and selectors.
+- **webgear.** Arrows and type-level traits for what a request must have,
+  with OpenAPI generation. Strong guarantees, heavy types: what warpy avoids.
+- **okapi.** Requests parsed by a monadic parser; simple and flexible. A
+  monad cannot be documented or rendered: warpy is applicative for that.
+- **autodocodec.** One codec for encoder, decoder and schema, built with
+  `.=` and field selectors. warpy borrows the selector style for requests,
+  and leaves body codecs to the application's own encoders (section 7).
+- **openapi3.** The data model of OpenAPI 3.0.3, with lens and generics.
+  warpy writes 3.1 and needs a small part of the model, so it writes its
+  own and depends on neither lens nor generics-sop.
+
+## 13. The migration of Haskoin
+
+**What goes where.** haskoin-core (branch `haskoin-lite`, which already
+holds `Haskoin.Store.Data`, `WebCommon` and `WebClient`) gets the endpoint
+values, as functions of the network: `Haskoin.Store.Api`, one value for
+each of the store's endpoints, Blockchain.info and `/events` included; the
+`Json` codecs and schemas of the data types, next to them; and the client,
+over `Warpy.Client`. The request types of `WebCommon` (`GetBlock`,
+`GetAddrTxs`, ...) stay: they are the input types. The class `ApiResource`
+and `WebClient`'s `apiCall` go, after a release in which `apiCall` is
+`call` underneath. haskoin-store keeps the handlers, admission
+(`around`, with `Cost` as its metadata), fleets, health checks, and the
+middleware (gzip, logging, date). Its `Web/Router.hs`, `Web/Pieces.hs` and
+`Web/Docs.hs` go, replaced by warpy; `swagger.yaml` goes when the generated
+file holds its prose.
+
+**Order.**
+
+1. warpy 0.1 here, used by commit as a Stack extra-dep until it is on
+   Hackage.
+2. haskoin-core: codecs of the parameters (`WebCommon`'s `Param` instances
+   become `Codec`s), JSON codecs of the data types (schemas copied from
+   `swagger.yaml`, one property test each), then the native endpoints, then
+   Blockchain.info, then `/events`. The old client stays until the new one
+   passes the same tests.
+3. haskoin-store: routes moved group by group onto warpy behind one
+   `application`; Pieces onto `Pieces`; admission onto `around`; the page
+   and the file onto `Warpy.Docs`, with `/swagger.yaml` kept as a path.
+4. The prose of `swagger.yaml` moved into the endpoint values, section by
+   section, until the generated file replaces it.
+
+**How "identical on the wire" is proved.**
+
+- The store's own tests (`WebSpec`, `Web/RouterSpec`, `PagingSpec`,
+  `PiecesSpec`, the integration and end-to-end specs, which call the API
+  over a socket) run unchanged.
+- A differential test: the old server and the new one over the same
+  database, side by side, and a corpus of requests replayed to both:
+  every endpoint with inputs rendered from generated values (the endpoint
+  values give the corpus), each parameter missing, invalid, unknown and
+  doubled, every method on every path (`GET`, `POST`, `HEAD`, `OPTIONS`,
+  `DELETE`, `PUT`), trailing slashes and empty segments, bodies too large.
+  Compared: the status, the headers but `Date`, and the body byte for byte.
+  A difference is a failure unless it is listed, with its reason, in the
+  test (the open questions below are the candidates).
+
+## 14. /dbstats
+
+Today `GET /dbstats` answers text: a table of the memory of the memtables
+and table readers of each column family, the block cache, and RocksDB's own
+multi-line `rocksdb.stats`. The README cites it for the memory of the
+indexes and filters (table readers), which is how the store's operators
+sized `--block-cache-mb` and the limit on open files. Text cannot be read by
+a program, and `rocksdb.stats` is written to RocksDB's own `LOG` every ten
+minutes anyway.
+
+**Proposal: keep it, typed, in JSON**, because what it measures, where the
+memory of a store goes and whether RocksDB keeps up, has no other place in
+the API, and `/health` should stay a yes or no:
+
+```haskell
+data DbStats = DbStats
+  { time :: Word64,                 -- Unix time of the reading
+    cache :: Cache,                 -- the shared block cache
+    families :: [Family],           -- one per column family, default first
+    totals :: Totals,               -- the sums of the families
+    background :: Background        -- flushes, compactions, stalls
+  }
+data Cache = Cache { capacity, usage, pinned :: Maybe Word64 }
+data Family = Family
+  { name :: Text,
+    memtables :: Maybe Word64,          -- cur-size-all-mem-tables
+    immutableMemtables :: Maybe Word64, -- num-immutable-mem-table
+    tableReaders :: Maybe Word64,       -- estimate-table-readers-mem: indexes, filters
+    liveFiles :: Maybe Word64,          -- live-sst-files-size, bytes on disk
+    allFiles :: Maybe Word64,           -- total-sst-files-size, old versions included
+    filesByLevel :: [Maybe Word64],     -- num-files-at-level0..6
+    keys :: Maybe Word64,               -- estimate-num-keys
+    liveData :: Maybe Word64,           -- estimate-live-data-size
+    pendingCompaction :: Maybe Word64,  -- estimate-pending-compaction-bytes
+    flushPending :: Maybe Bool,         -- mem-table-flush-pending
+    compactionPending :: Maybe Bool     -- compaction-pending
+  }
+data Background = Background
+  { runningFlushes, runningCompactions :: Maybe Word64,
+    delayedWriteRate :: Maybe Word64,   -- actual-delayed-write-rate, 0 when not delayed
+    writesStopped :: Maybe Bool,        -- is-write-stopped
+    errors :: Maybe Word64              -- background-errors
+  }
+```
+
+Every number is a RocksDB property of `include/rocksdb/db.h`, read with
+`getPropertyCF` (rocksdb-haskell's `PropertyName` reaches any of them); a
+property that RocksDB does not give is `null`, never `0`. The JSON is the
+record with these field names, in bytes and counts. The schema is
+documented like every other, and the endpoint is a warpy value in
+haskoin-core like the others. It answers an operator's questions directly:
+memory by kind (memtables, table readers, cache) and by family, size on
+disk, files per level, pending compaction, whether writes are slowed or
+stopped. It changes the answer of `/dbstats` from text to JSON, which is a
+change on the wire that the owner asked for. The settled files of the
+store (`docs/settled-api.md`) could get a section later.
+
+**The alternative, removal**, would leave the sizing of the cache and of
+open files, which the README explains with these numbers, to reading the
+`LOG` of RocksDB on the server.
+
+## 15. Open questions
+
+1. **429 before 400.** warpy parses a request before `around`, so a bad
+   request to a full server is answered 400 where the store answers 429.
+   Keep warpy's order (cheaper refusals), or parse inside `around` to be
+   identical in that corner?
+2. **405 or 404** for a wrong method: the store keeps 404 through a
+   setting. Should the store move to 405 with `Allow` at some release?
+3. **`/dbstats`**: the JSON above, or removal?
+4. **One package or two**: the weight of warp and websockets for a
+   client-only user (section 11).
+5. **The page and file paths**: the store keeps `/` and `/swagger.yaml`;
+   should it also answer `/openapi.json`, a new path?
