@@ -51,5 +51,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of `Str`, and `matching`).
 - `withFields`: an object schema extended with fields.
 - `nullableJson` and `booleanJson` in `Warpy.Json`.
+- `refusedWith`: a part of a request whose refusals are worded by the
+  endpoint, given to `Errors.param` as `ParamError`'s `Worded`, with the
+  refusal (place, name, text refused and the codec's reason) inside.
+- `jsonLines`: a response of JSON values one a line
+  (`application/x-ndjson`), for streams without end, read one value at a
+  time by `callEach` and documented with the schema of one line.
+- `alsoPostAs`: the `POST` of an endpoint answered under both methods, with
+  its own operation name, summary and description in the documentation.
+  `Endpoint`'s `alsoPosted` is now a `Maybe Posted`.
+- A test that `openApi` refuses two different schemas of one name.
 - Tests that need no server package: the client and the JSON-RPC client
   talk over real sockets to a small HTTP server of the tests.

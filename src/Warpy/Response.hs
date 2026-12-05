@@ -38,6 +38,22 @@
 -- one item at a time ('Warpy.Client.callEach'), and which a server may send
 -- while it is read (@Warpy.Server@ of warpy-server, and its pieces). 'Listing' keeps the
 -- codec of the items for that, in the type of the list.
+--
+-- = JSON lines
+--
+-- A stream that has no end, as haskoin-store's @\/events@, cannot be a JSON
+-- array: a client would wait for its @]@. 'jsonLines' answers one JSON
+-- value a line, as @application\/x-ndjson@ (the
+-- <https://github.com/ndjson/ndjson-spec NDJSON specification>): the client
+-- reads each line as it comes ('Warpy.Client.callEach'), the server sends
+-- each as it happens (@linePieces@ of warpy-server), and the documentation
+-- shows the schema of one line under that media type, with its examples
+-- written as lines. An encoder of aeson never writes a newline inside a
+-- value (it escapes those in strings), so a line is a value.
+--
+-- OpenAPI 3.1 has no word for a schema of the items of a stream: 3.2 adds
+-- @itemSchema@ for it. Until warpy writes 3.2, the schema under the media
+-- type is that of one line, and the description says so.
 module Warpy.Response
   ( -- * Responses
     Response (..),
@@ -48,6 +64,7 @@ module Warpy.Response
     -- * Building
     json,
     jsonList,
+    jsonLines,
     text,
     bytes,
     statuses,
@@ -114,6 +131,8 @@ data Outgoing = Outgoing
 data Listing o where
   NotAList :: Listing o
   AList :: Json a -> Listing [a]
+  -- | one JSON value a line ('jsonLines')
+  ALines :: Json a -> Listing [a]
 
 -- | A body of one content type, answered 200.
 single ::
@@ -139,6 +158,27 @@ json j = single "application/json" j.schema examples (encodeJson j) (decodeJson 
 -- | A JSON array, which may be read and sent one item at a time.
 jsonList :: Json a -> Response [a]
 jsonList j = (json (list j)) {listing = AList j}
+
+-- | JSON values, one a line, as @application\/x-ndjson@: a stream that
+-- may have no end, which the client reads one value at a time
+-- ('Warpy.Client.callEach') and the server sends as each comes. Lines that
+-- hold only white space are skipped when read, as NDJSON allows; none is
+-- written.
+jsonLines :: Json a -> Response [a]
+jsonLines j =
+  Response
+    { outcomes = [Outcome status200 "Success: one JSON value a line, each as the schema says" ct j.schema examples],
+      headerDocs = [],
+      send = \xs -> Outgoing status200 [(hContentType, ct)] (foldMap (\x -> encodeJson j x <> "\n") xs),
+      receive = \st got bs ->
+        if st == status200 && maybe True (sameType ct) got then Just (readLines bs) else Nothing,
+      listing = ALines j
+    }
+  where
+    ct = "application/x-ndjson"
+    examples = [v | x <- j.examples, Just v <- [A.decode (encodeJson j x)]]
+    readLines = mapM (decodeJson j) . filter (not . L.all isSpace') . L.split 10
+    isSpace' b = b == 32 || b == 9 || b == 13
 
 -- | Text written with a codec, as @text\/plain; charset=utf-8@: the answers
 -- of Blockchain.info's @\/q\/@ endpoints.

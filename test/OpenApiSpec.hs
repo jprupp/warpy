@@ -55,6 +55,35 @@ spec = describe "the OpenAPI file" $ do
       `shouldBe` [True, True, True]
     at ["paths", "/items", "post", "requestBody", "content", "application/x-www-form-urlencoded"] v
       `shouldSatisfy` isJust
+  it "gives a POST its own name and words when the endpoint gives them" $ withFile $ \v -> do
+    let op m = at ["paths", "/compat/balance", m] v
+    (op "post" >>= at ["operationId"]) `shouldBe` Just (A.String "postBalances")
+    (op "post" >>= at ["summary"]) `shouldBe` Just (A.String "Balances of many addresses")
+    (op "post" >>= at ["description"]) `shouldBe` Just (A.String "As the GET, with the addresses in a form.")
+    (op "get" >>= at ["summary"]) `shouldBe` Just (A.String "Balances of addresses")
+    -- and the name made of the GET's otherwise
+    at ["paths", "/items", "post", "operationId"] v `shouldBe` Just (A.String "get_items_post")
+  it "shows a stream of JSON lines with the schema of one line and examples of lines" $ withFile $ \v -> do
+    let media = at ["paths", "/ticks", "get", "responses", "200", "content", "application/x-ndjson"] v
+    (media >>= at ["schema", "$ref"]) `shouldBe` Just (A.String "#/components/schemas/Number")
+    (media >>= at ["examples", "example1", "value"])
+      `shouldBe` Just (A.String "{\"n\":1,\"square\":1}\n{\"n\":2,\"square\":4}\n")
+  it "checks the examples of a stream of lines line by line" $ do
+    let wrong =
+          exampleAnswers [[Number 1 1]] $
+            get "Wrong" (segment "wrong") (jsonLines (Json "Number" string numberJson.encode numberJson.decode []))
+    examplesConform toyErrors [document wrong] `shouldSatisfy` (not . null)
+    examplesConform toyErrors [document ticks] `shouldBe` []
+  it "refuses two schemas of one name, rather than keep one of them" $ do
+    let one = get "One" (segment "one") (json numberJson)
+        another = Json "Number" (described "Another" numberJson.schema) numberJson.encode numberJson.decode []
+        other = get "Other" (segment "other") (json another)
+        again = get "Again" (segment "again") (json numberJson)
+    openApi toyInfo toyErrors [document one, document other] `shouldSatisfy` \case
+      Left ps -> "two schemas are named Number" `elem` ps
+      Right _ -> False
+    -- the same schema twice is one schema
+    openApi toyInfo toyErrors [document one, document again] `shouldSatisfy` either (const False) (const True)
   it "shows the defaults of parameters, typed as their schemas" $ withFile $ \v -> do
     let params = at ["paths", "/items", "get", "parameters"] v
         limitDefault = case params of

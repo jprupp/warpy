@@ -80,6 +80,7 @@ module Warpy.Request
 
     -- * Changing a description
     doc,
+    refusedWith,
     within,
 
     -- * Reading a description
@@ -354,6 +355,27 @@ doc d r = r {pieces = map describe r.pieces}
       PQuery p w -> PQuery p {description = Just d} w
       PHeader p h w -> PHeader p {description = Just d} h w
       other -> other
+
+-- | Give the refusals of a part of a request the endpoint's own words:
+-- what the server said of that parameter before it moved to warpy, when
+-- the sentence is the endpoint's and not the API's. haskoin-store says
+-- "invalid address" of Blockchain.info's @active@ and "Could not read
+-- parameter addresses" on @\/events@, where its other endpoints say
+-- "Invalid value for parameter addresses: ...".
+--
+-- The refusal reaches the API's 'Warpy.Error.param' as
+-- 'Warpy.Error.Worded', with the refusal itself, so that the API decides
+-- what to do with the words (the status, the error). Words given to a part
+-- that has some already do not replace them: the nearest words win.
+--
+-- A capture that does not parse is no match for its route, and is answered
+-- "not found" ('capture'), never with these words.
+refusedWith :: Text -> Request i a -> Request i a
+refusedWith w r = r {run = either (Left . worded) Right . r.run}
+  where
+    worded = \case
+      e@(Worded _ _) -> e
+      e -> Worded w e
 
 -- | Use the description of a part of an input in the description of the
 -- whole: @within (.page) pageParams@.

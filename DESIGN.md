@@ -229,6 +229,10 @@ lists of addresses fit. warpy does the same for an endpoint that has no
 body of its own: query parameters are looked up in the query string, then
 in the form. A route that also answers `POST` with its parameters in a form
 is declared with `alsoPost`, and the client sends such a call as a form.
+The documentation shows that `POST` as an operation of its own, named after
+the `GET`'s with `_post` added and with its words; `alsoPostAs` gives it its
+own name, summary and description, as the store's file names
+`postBinfoBalance`.
 
 ## 2. Responses
 
@@ -236,6 +240,7 @@ is declared with `alsoPost`, and the client sends such a call as a form.
 data Response o
 json      :: Json o -> Response o                 -- 200, application/json
 jsonList  :: Json a -> Response [a]               -- 200, an array, may be streamed
+jsonLines :: Json a -> Response [a]               -- 200, application/x-ndjson, one value a line
 text      :: Codec o -> Response o                -- 200, text/plain; charset=utf-8
 bytes     :: ByteString -> Schema -> Response LazyByteString   -- 200, raw bytes
 statuses  :: [(Status, Text)] -> (o -> Status) -> Response o -> Response o
@@ -295,6 +300,23 @@ time with `callEach`, which splits the array at the commas of its top level
 as the chunks of the body come (a scanner of strings and nesting, some
 forty lines, no parser library), and decodes each item alone, in constant
 memory.
+
+**A stream without end** cannot be an array: the client would wait for its
+`]`. The store's `/events` sends one JSON value a line, and `jsonLines` is
+that response: `application/x-ndjson`, a value of the item's codec followed
+by a newline (aeson never writes a newline inside a value), lines of white
+space skipped when read, as NDJSON allows. The server sends it with
+`linePieces`, whose actions may each wait for the next event; the client
+reads it with `callEach`, which splits at newlines as the chunks come and
+ends when the callback gives `False`. A stream that may wait long for its
+first line must still send its status at once: the server runs only the
+first action before the status line, and a first action that gives no bytes
+sends the status without a piece. The documentation shows the schema of one
+line under that media type, its examples written as lines, and
+`x-warpy-sequence: true` (section 7). **Rejected: a separate stream type
+beside `Response`**: the store's stream is an answer of a `GET` with a
+status, errors and parameters like any other, and the client and the
+documentation already read responses.
 
 ### Status codes and headers
 
@@ -370,6 +392,48 @@ ignore it, and so does warpy, by default, for every endpoint), a body too
 large, a body that does not parse. The application maps each to its error:
 the store's `"Invalid value for parameter limit: x"` and `"Unknown
 parameter: limt"` come out the same.
+
+A refusal carries all that a sentence needs: where the parameter is (path,
+query, header, body), its name, the text refused, and the codec's reason.
+Some sentences are an endpoint's, not the API's: the store says `"invalid
+address"` of Blockchain.info's `active`, and `"Could not read parameter
+addresses"` on `/events`, where its other endpoints say `"Invalid value for
+parameter addresses: ..."`. `refusedWith words piece` gives a part of a
+request its words; its refusals reach `param` as `Worded words refusal`,
+the refusal still inside, and the nearest words win. The store's bodies
+come out so:
+
+| The store's body today | How warpy reproduces it |
+|---|---|
+| 400 `Missing parameter n` | `Missing _ n` |
+| 400 `Invalid value for parameter n: t` | `Invalid _ n t _` |
+| 400 `Unknown parameter: a, b` | `Unknown`, checked before any parameter, as the store's router does |
+| 400 `Failed to parse request body` | `BadBody _` |
+| 413 `request-too-large` | `BodyTooLarge _` |
+| 404 for a path segment that does not parse | the route does not match, and `notFound` answers |
+| 400 `invalid address` (Blockchain.info) | `refusedWith` on the parameter, `Worded w _` |
+| 400 `Could not read parameter n`, `The parameter after is not a hash` (`/events`) | `refusedWith` on each parameter |
+| `Parameter derive needs xpub`, `offset exceeded`, an unknown currency | the handler throws them, as today |
+
+**What may still differ: the order.** warpy parses every parameter, in the
+order of the request's pieces, before the handler runs. Where several are
+wrong, it answers the first in that order, so an endpoint's pieces are
+listed in the order its old handler read them. And where an old handler did
+work that could answer (a lookup answering 404) before it read a later
+parameter, the old server answered that, and warpy answers the parameter's
+400. The checks of the last row span several parameters or need the
+server's state (the ticker's currencies), so they stay in the handlers.
+The comparison of old and new answers (section 13) is what finds such
+a case; the fix is the endpoint's, by moving the parameter's check into the
+handler with the same words.
+
+**Rejected: words in the codec.** A codec is the type's (an address), and
+the store reads the same address codec with three sentences on three
+endpoints; the words belong to the use of the codec in one endpoint, as its
+description does (`doc`). The codec's own words are its reason, which
+`Invalid` carries. **Rejected: giving `param` the endpoint**, to look its
+sentences up by operation name: a table of strings apart from the endpoints,
+which the compiler cannot tie to them.
 
 **Rejected: handlers of type `i -> IO (Either e o)`.** It is total on its
 face, but the store's handlers stop deep inside helpers; without ExceptT
@@ -567,7 +631,14 @@ generators that users of an API run are still on 3.0 and 3.1. 3.1 is the
 version that a reader and a generator both take today; the version is one
 constant of the generator, and moving to 3.2 when the tools follow is a
 change of a few lines (`/events` then gets its `itemSchema`; until then it
-is documented with an `x-` extension that says the body is a sequence).
+is documented with the schema of one line and `x-warpy-sequence: true`).
+
+Two different schemas of one name (an answer's schema reused under
+`described`, which keeps the name) cannot both be
+`#/components/schemas/Name`: `openApi`, and with it warpy-server's
+`application`, refuses the API with `two schemas are named Name`, rather
+than keep one and document the other wrongly. The same schema used twice is
+one schema.
 
 The file is produced as JSON and as YAML from one ordered tree, so that the
 keys come out in the order written (aeson's `Value` sorts them). The YAML is

@@ -61,6 +61,8 @@ module Warpy.Endpoint
     documentError,
     ErrorSample (..),
     alsoPost,
+    alsoPostAs,
+    Posted (..),
 
     -- * Laws
     requestRoundTrips,
@@ -105,8 +107,9 @@ data Endpoint i o = Endpoint
     deprecated :: !Bool,
     -- | whether the server also answers it under @POST@, with its query
     -- parameters in a form in the body, as haskoin-store answers its
-    -- endpoints that take long lists
-    alsoPosted :: !Bool,
+    -- endpoints that take long lists; and how the documentation names that
+    -- operation
+    alsoPosted :: !(Maybe Posted),
     -- | examples of its answers, for the documentation: written by the
     -- response itself ('exampleAnswers')
     answerSamples :: [o],
@@ -139,7 +142,7 @@ endpoint m s req res =
       response = res,
       errorStatuses = [],
       deprecated = False,
-      alsoPosted = False,
+      alsoPosted = Nothing,
       answerSamples = [],
       requestSamples = [],
       errorSamples = []
@@ -214,8 +217,27 @@ deprecate e = e {deprecated = True}
 -- | Have the server answer a @GET@ endpoint under @POST@ too, with its query
 -- parameters in a form in the body (@application\/x-www-form-urlencoded@):
 -- a list of addresses too long for a URL fits there.
+--
+-- The documentation shows the @POST@ as an operation of its own, named
+-- after the @GET@'s with @_post@ added, and with its words. 'alsoPostAs'
+-- gives it its own.
 alsoPost :: Endpoint i o -> Endpoint i o
-alsoPost e = e {alsoPosted = True}
+alsoPost e = e {alsoPosted = Just PostedLikeGet}
+
+-- | 'alsoPost', with the operation's own name, summary and description in
+-- the documentation: haskoin-store's file names its @POST@ of
+-- Blockchain.info's balances @postBinfoBalance@.
+alsoPostAs :: Text -> Text -> Maybe Text -> Endpoint i o -> Endpoint i o
+alsoPostAs n s d e = e {alsoPosted = Just (PostedAs n s d)}
+
+-- | How the documentation names the @POST@ of an endpoint answered under
+-- @POST@ too ('alsoPost').
+data Posted
+  = -- | the name of the @GET@ with @_post@ added, and its words
+    PostedLikeGet
+  | -- | its own operation name, summary, and description if it has one
+    PostedAs !Text !Text !(Maybe Text)
+  deriving stock (Eq, Show)
 
 -- | What the server reads of the request that the client renders for an
 -- input: the captures of its path by name, its query, its headers and its

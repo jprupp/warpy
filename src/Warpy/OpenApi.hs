@@ -25,7 +25,11 @@
 -- headers it may add, and the API's errors at the statuses that the
 -- endpoint lists ('Warpy.Endpoint.errorsAt'). An endpoint answered under
 -- @POST@ too ('Warpy.Endpoint.alsoPost') gets a second operation whose
--- parameters are a form in the body. A WebSocket endpoint, which OpenAPI
+-- parameters are a form in the body, named after the first with @_post@
+-- added, or as 'Warpy.Endpoint.alsoPostAs' names it. A response of JSON
+-- lines ('Warpy.Response.jsonLines') has the schema of one line and
+-- @x-warpy-sequence: true@, since OpenAPI 3.1 has no schema of the items of
+-- a stream. A WebSocket endpoint, which OpenAPI
 -- cannot describe, is an extension of its path, @x-warpy-websocket@, with
 -- its parameters and the schemas of its messages each way. Every named
 -- schema goes once to @components\/schemas@.
@@ -76,7 +80,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Read qualified as TR
 import Network.HTTP.Types (Method, Status (..), hContentType, methodPost)
-import Warpy.Endpoint (Endpoint (..), ErrorSample (..))
+import Warpy.Endpoint (Endpoint (..), ErrorSample (..), Posted (..))
 import Warpy.Error (ErrorHeader (..), Errors (..))
 import Warpy.Json (Json (..))
 import Warpy.Request
@@ -146,7 +150,7 @@ data Operation = Operation
     headerDocs :: ![(Text, Text)],
     errorStatuses :: ![Status],
     deprecated :: !Bool,
-    alsoPosted :: !Bool,
+    alsoPosted :: !(Maybe Posted),
     -- | the endpoint's examples of answers, as the response writes them
     answerSamples :: ![Sample],
     -- | the bodies of the endpoint's examples of requests: content type and
@@ -271,13 +275,17 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
           (m, name, opTree) <- [(o.method, idOf o, operationTree)] <> posted o
         ]
           <> [("x-warpy-websocket", socketTree s) | s <- sockets, s.template == t]
-    posted o = [(methodPost, idOf o <> "_post", formOperationTree) | o.alsoPosted]
+    posted o = [(methodPost, n, formOperationTree) | Just n <- [postedId o]]
+    postedId o = case o.alsoPosted of
+      Nothing -> Nothing
+      Just PostedLikeGet -> Just (idOf o <> "_post")
+      Just (PostedAs n _ _) -> Just n
     idOf o = maybe (defaultId o) id o.operationId
     defaultId o =
       T.toLower (TE.decodeLatin1 o.method)
         <> "_"
         <> T.intercalate "_" [T.filter (`notElem` ['{', '}']) s | s <- T.splitOn "/" o.template, not (T.null s)]
-    ids = concat [[idOf o] <> [idOf o <> "_post" | o.alsoPosted] | o <- ops]
+    ids = concat [idOf o : maybe [] pure (postedId o) | o <- ops]
     errs = apiErrors.documented
     errorHeaders = [(h.name, h.description, h.schema, h.statuses) | h <- apiErrors.headers]
     problems =
@@ -307,17 +315,22 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
     where' o = TE.decodeLatin1 o.method <> " " <> o.template
     twice :: (Ord k) => [k] -> [k]
     twice ks = [k | (k, n) <- Map.toList (Map.fromListWith (+) [(k, 1 :: Int) | k <- ks]), n > 1]
-    operationTree name o = operationWith name o (map paramTree o.params) (map (bodyTree o) o.bodies)
+    operationTree name o =
+      operationWith name o (o.summary, o.description) (map paramTree o.params) (map (bodyTree o) o.bodies)
     formOperationTree name o =
       operationWith
         name
         o
+        ( case o.alsoPosted of
+            Just (PostedAs _ s d) -> (s, d)
+            _ -> (o.summary, o.description)
+        )
         [paramTree p | p@(place, _) <- o.params, place /= "query"]
         [formTree [p | (place, p) <- o.params, place == "query"]]
-    operationWith name o ps bs =
+    operationWith name o (summary', description') ps bs =
       TObject $
-        [("summary", TString o.summary)]
-          <> [("description", TString d) | Just d <- [o.description]]
+        [("summary", TString summary')]
+          <> [("description", TString d) | Just d <- [description']]
           <> [("tags", TArray (map TString o.tags)) | not (null o.tags)]
           <> [("operationId", TString name)]
           <> [("parameters", TArray ps) | not (null ps)]
@@ -345,11 +358,16 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
     mediaTree o x =
       TObject $
         [("schema", schemaTree x.schema)]
+          -- OpenAPI 3.1 has no itemSchema: the schema is of one line
+          <> [("x-warpy-sequence", TBool True) | isJsonLines x.contentType]
           <> examplesTree (orTypes (samplesOf o x))
       where
         orTypes = \case
+          [] | isJsonLines x.contentType -> [TString (linesOf x.exampleValues) | not (null x.exampleValues)]
           [] -> map fromValue x.exampleValues
           own -> own
+        -- the examples of the type, as a body of lines would hold them
+        linesOf vs = TE.decodeUtf8 (L.toStrict (foldMap (\v -> A.encode v <> "\n") vs))
     -- the endpoint's own examples of an outcome, as trees
     samplesOf o x =
       [ t
@@ -481,6 +499,11 @@ sampleTree ct bytes
 isJson :: ByteString -> Bool
 isJson ct = mediaType ct == "application/json" || "+json" `BS.isSuffixOf` mediaType ct
 
+-- | Whether a content type is JSON values one a line
+-- ('Warpy.Response.jsonLines').
+isJsonLines :: ByteString -> Bool
+isJsonLines ct = mediaType ct == "application/x-ndjson"
+
 -- | The JSON value of an example body.
 sampleJson :: L.ByteString -> Either Text Value
 sampleJson bytes = either (\why -> Left ("its JSON does not parse: " <> T.pack why)) Right (A.eitherDecode bytes)
@@ -499,15 +522,15 @@ examplesConform apiErrors ds = concat [check o | DescribedHttp o <- ds]
       [ at o ("an example answer " <> code' smp.status) p
       | smp <- o.answerSamples,
         Just ct <- [smp.contentType],
-        isJson ct,
+        isJson ct || isJsonLines ct,
         x <- o.outcomes,
         x.status == smp.status,
         sameType ct x.contentType,
-        p <- against x.schema smp.body
+        p <- if isJsonLines ct then concatMap (against x.schema) (bodyLines smp.body) else against x.schema smp.body
       ]
         <> [ at o ("an example of the type answered " <> code' x.status) p
            | x <- o.outcomes,
-             isJson x.contentType,
+             isJson x.contentType || isJsonLines x.contentType,
              v <- x.exampleValues,
              p <- validate x.schema v
            ]
@@ -532,6 +555,7 @@ examplesConform apiErrors ds = concat [check o | DescribedHttp o <- ds]
     against sch bytes = case sampleJson bytes of
       Left why -> [Problem [] why]
       Right v -> validate sch v
+    bodyLines = filter (not . L.all (`elem` [32, 9, 13])) . L.split 10
     code' st = T.pack (show (statusCode st))
     at o what p =
       TE.decodeLatin1 o.method <> " " <> o.template <> ", " <> what <> ": "

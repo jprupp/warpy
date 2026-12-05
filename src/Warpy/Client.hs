@@ -262,21 +262,59 @@ data Stop = Stop
 instance Exception Stop
 
 -- | Call an endpoint whose response is a list made with
--- 'Warpy.Response.jsonList', and hand its items to the callback one at a
--- time, as they come, until the list ends or the callback gives 'False'.
+-- 'Warpy.Response.jsonList' or 'Warpy.Response.jsonLines', and hand its
+-- items to the callback one at a time, as they come, until the list ends
+-- or the callback gives 'False'. A stream of lines may have no end, as
+-- haskoin-store's @\/events@: the callback ends it, and the connection is
+-- closed. What the callback keeps between items is its own: a fold is an
+-- 'Data.IORef.IORef' that it updates.
 callEach :: Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
 callEach c e i each = case e.response.listing of
-  NotAList -> return (Left (Unreachable "the response of this endpoint is not a list of jsonList"))
-  AList item -> writing e i $ \rendered -> reaching $ do
-    let req = httpRequest c.transport e.method rendered
-    H.withResponse req c.transport.manager $ \res -> do
-      let st = H.responseStatus res
-          ct = lookup hContentType (H.responseHeaders res)
-          readAll = L.fromChunks <$> H.brConsume (H.responseBody res)
-      -- an answer that is not the list is read whole, as 'call' reads it
-      case e.response.receive st ct "[]" of
-        Nothing -> Left . refusal c st <$> readAll
-        Just _ -> streamItems item (H.responseBody res) each
+  NotAList -> return (Left (Unreachable "the response of this endpoint is not a list of jsonList or jsonLines"))
+  AList item -> streaming "[]" (streamItems item)
+  ALines item -> streaming "" (streamLines item)
+  where
+    -- the empty list in the form of the response, to ask it whether an
+    -- answer is its own without reading the body
+    streaming empty stream = writing e i $ \rendered -> reaching $ do
+      let req = httpRequest c.transport e.method rendered
+      H.withResponse req c.transport.manager $ \res -> do
+        let st = H.responseStatus res
+            ct = lookup hContentType (H.responseHeaders res)
+            readAll = L.fromChunks <$> H.brConsume (H.responseBody res)
+        -- an answer that is not the list is read whole, as 'call' reads it
+        case e.response.receive st ct empty of
+          Nothing -> Left . refusal c st <$> readAll
+          Just _ -> stream (H.responseBody res) each
+
+-- | Read JSON values one a line from a body as it comes, and hand each
+-- over. A last line without its newline is read too; lines of white space
+-- are skipped.
+streamLines :: Json a -> H.BodyReader -> (a -> IO Bool) -> IO (Either (Failure e) ())
+streamLines item reader each = loop []
+  where
+    -- partial: the bytes of the line being read, from earlier chunks,
+    -- newest first
+    loop partial = do
+      chunk <- H.brRead reader
+      if BS.null chunk
+        then lines' [L.fromChunks (reverse partial)] (return (Right ()))
+        else case BS.split 10 chunk of
+          [] -> loop partial
+          first : rest -> case unsnoc rest of
+            -- no newline in the chunk: the line goes on
+            Nothing -> loop (first : partial)
+            Just (middle, lastPart) ->
+              lines' (L.fromChunks (reverse (first : partial)) : map L.fromStrict middle) (loop [lastPart])
+    lines' [] next = next
+    lines' (l : ls) next
+      | L.all (`elem` [32, 9, 13]) l = lines' ls next
+      | otherwise = case decodeJson item l of
+          Left why -> return (Left (Undecodable (Status 200 "OK") why))
+          Right x -> each x >>= \continue -> if continue then lines' ls next else return (Right ())
+    unsnoc xs = case reverse xs of
+      [] -> Nothing
+      y : ys -> Just (reverse ys, y)
 
 -- | Read a JSON array from a body as it comes, and hand each item over.
 streamItems :: Json a -> H.BodyReader -> (a -> IO Bool) -> IO (Either (Failure e) ())

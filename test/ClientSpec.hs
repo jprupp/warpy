@@ -66,7 +66,15 @@ withServer handler act = withTcpServer handler (\port -> clientOf port >>= act)
 -- | The JSON of a list of numbers, cut into pieces of the given sizes, and
 -- the rest in one.
 cutJson :: [Number] -> [Int] -> [BS.ByteString]
-cutJson xs = go (L.toStrict (E.encodingToLazyByteString (E.list numberJson.encode xs)))
+cutJson xs = cut (L.toStrict (E.encodingToLazyByteString (E.list numberJson.encode xs)))
+
+-- | Numbers one a line, cut as 'cutJson' cuts.
+cutLines :: [Number] -> [Int] -> [BS.ByteString]
+cutLines xs = cut (L.toStrict (ticks.response.send xs).body)
+
+-- | Bytes cut into pieces of the given sizes, and the rest in one.
+cut :: BS.ByteString -> [Int] -> [BS.ByteString]
+cut = go
   where
     go b [] = [b | not (BS.null b)]
     go b (n : ns)
@@ -83,8 +91,8 @@ isUnexpected = \case Left (Unexpected _ _) -> True; _ -> False
 isUnreachable = \case Left (Unreachable _) -> True; _ -> False
 
 -- | The status of a refusal, if it is one.
-refusedWith :: Either (Failure e) a -> Maybe Status
-refusedWith = \case
+refusalOf :: Either (Failure e) a -> Maybe Status
+refusalOf = \case
   Left (Refused st _) -> Just st
   _ -> Nothing
 
@@ -122,7 +130,7 @@ spec = do
       withServer (\_ -> return (respond 418 "text/plain" "teapot")) $ \c -> do
         r <- call c bestItem ()
         r `shouldSatisfy` isUnexpected
-        refusedWith r `shouldBe` Nothing
+        refusalOf r `shouldBe` Nothing
     it "is a refusal when the status is the API's, with its error" $ do
       let conflict =
             "{\"error\":\"multiple-tx-index\",\
@@ -166,6 +174,31 @@ spec = do
     it "is undecodable when the list is cut short" $ do
       let answer _ = return (Resp 200 "OK" [("Content-Type", "application/json")] ["[{\"n\":1,\"square\":1},{\"n\""])
       withServer answer $ \c -> callEach c numbers 2 (\_ -> return True) >>= (`shouldSatisfy` isUndecodable)
+  describe "a stream of JSON lines read one value at a time" $ do
+    let ndjson = [("Content-Type", "application/x-ndjson")]
+    prop "gives every value, wherever the pieces are cut" $
+      forAll numbersOf $ \xs -> forAll (listOf (chooseInt (1, 40))) $ \cuts -> ioProperty $ do
+        withServer (\_ -> return (Resp 200 "OK" ndjson (cutLines xs cuts))) $ \c -> do
+          seen <- newIORef []
+          r <- callEach c ticks () (\x -> modifyIORef' seen (x :) >> return True)
+          got <- reverse <$> readIORef seen
+          return (r == Right () && got == xs)
+    it "stops when the function says so, as a client of a stream without end does" $ do
+      let xs = [Number k (k * k) | k <- [0 .. 999]]
+      withServer (\_ -> return (Resp 200 "OK" ndjson (cutLines xs (repeat 5)))) $ \c -> do
+        seen <- newIORef (0 :: Int)
+        callEach c ticks () (\_ -> atomicModifyIORef' seen (\n -> (n + 1, n + 1 < 10))) `shouldReturn` Right ()
+        readIORef seen `shouldReturn` 10
+    it "skips white lines, and reads a last line without its newline" $
+      let pieces = ["\n{\"n\":1,\"square\":1}\r\n  \n{\"n\":2,", "\"square\":4}"]
+       in withServer (\_ -> return (Resp 200 "OK" ndjson pieces)) $ \c ->
+            call c ticks () `shouldReturn` Right [Number 1 1, Number 2 4]
+    it "is undecodable at a line that is not a value" $
+      withServer (\_ -> return (Resp 200 "OK" ndjson ["{\"n\":1,\"square\":1}\n{\"n\"\n"])) $ \c ->
+        callEach c ticks () (\_ -> return True) >>= (`shouldSatisfy` isUndecodable)
+    it "reads an error of the API whole" $
+      withServer (\_ -> return (respond 503 "application/json" "{\"error\":\"server-busy\"}")) $ \c ->
+        callEach c ticks () (\_ -> return True) `shouldReturn` Left (Refused status503 Busy)
   describe "a WebSocket" $ do
     it "talks in typed messages each way, on the endpoint's path" $ do
       let server p conn = do

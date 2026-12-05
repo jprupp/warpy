@@ -1,6 +1,7 @@
 module EndpointSpec (spec) where
 
 import Data.ByteString qualified as BS
+import Network.HTTP.Types (status200)
 import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -63,6 +64,30 @@ spec = do
       ((.query) <$> renderRequest numbers.request 5) `shouldBe` Right [("count", "5")]
     it "writes the path of an endpoint without input" $
       ((.segments) <$> renderRequest bestItem.request ()) `shouldBe` Right ["item", "best"]
+  describe "a refusal in the endpoint's own words" $ do
+    let asked q = Incoming [] q [] Nothing
+    it "carries the words, the place, the name, the text and the codec's reason" $
+      parseRequest (balances Main).request (asked [("active", "ma|xyz")])
+        `shouldBe` Left (Worded "invalid address" (Invalid InQuery "active" "ma|xyz" "not an address of this network"))
+    it "words a missing parameter too" $
+      parseRequest (balances Main).request (asked [])
+        `shouldBe` Left (Worded "invalid address" (Missing InQuery "active"))
+    it "keeps the nearest words" $
+      parseRequest (refusedWith "outer" (refusedWith "inner" (required "n" natural Prelude.id))) (asked [("n", "x")])
+        `shouldBe` Left (Worded "inner" (Invalid InQuery "n" "x" "not made of decimal digits"))
+    it "leaves the other parameters in the API's words" $
+      parseRequest (listItems limits).request (asked [("limit", "x")])
+        `shouldSatisfy` either (\case Worded _ _ -> False; _ -> True) (const False)
+    it "is the message of describeParamError" $
+      describeParamError (Worded "invalid address" (Missing InQuery "active")) `shouldBe` "invalid address"
+  describe "a response of JSON lines" $ do
+    it "is read whole by a call, white lines skipped and the last newline optional" $
+      ticks.response.receive status200 (Just "application/x-ndjson")
+        "{\"n\":1,\"square\":1}\n\n {\"n\":2,\"square\":4}"
+        `shouldBe` Just (Right [Number 1 1, Number 2 4])
+    it "is written one value a line" $
+      (ticks.response.send [Number 1 1, Number 2 4]).body
+        `shouldBe` "{\"n\":1,\"square\":1}\n{\"n\":2,\"square\":4}\n"
   describe "a codec of the network chosen at start" $ do
     it "refuses the addresses of the other network" $
       (address Main).parse "tabc" `shouldBe` (Left "not an address of this network" :: Either Text Address)

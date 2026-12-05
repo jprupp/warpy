@@ -133,8 +133,13 @@ undocumentedHeaders errs e =
 data Place = InPath | InQuery | InHeader | InBody
   deriving stock (Eq, Show)
 
--- | What is wrong with a request, with what an error message needs: the
--- names and the values of the parameters.
+-- | What is wrong with a request, with what an error message needs: where
+-- the parameter is, its name, the text refused, the codec's reason, and the
+-- endpoint's own words for it if it has some ('Worded'). An application's
+-- 'param' builds its sentences from these, as the server answered before
+-- warpy if it has one: @Invalid _ n t _@ is enough to write "Invalid value
+-- for parameter n: t", and 'Worded' carries a sentence that only one
+-- endpoint says.
 data ParamError
   = -- | a parameter that must be there is not
     Missing !Place !Text
@@ -147,6 +152,10 @@ data ParamError
     BodyTooLarge !Int
   | -- | a body that does not parse, and why
     BadBody !Text
+  | -- | a refusal of a part of the request that the endpoint words itself
+    -- ('Warpy.Request.refusedWith'): its words, and the refusal, which
+    -- says where and what
+    Worded !Text !ParamError
   deriving stock (Eq, Show)
 
 -- | A message for a parameter error, for an application without its own.
@@ -157,6 +166,7 @@ describeParamError = \case
   Unknown ns -> "Unknown parameter: " <> T.intercalate ", " ns
   BodyTooLarge n -> "Request body too large: more than " <> T.pack (show n) <> " bytes"
   BadBody why -> "Failed to parse request body: " <> why
+  Worded w _ -> w
 
 -- | Why a call gave no value.
 data Failure e

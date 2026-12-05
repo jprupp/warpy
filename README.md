@@ -183,10 +183,13 @@ postNote =
   JSON, text or bytes, with a limit. Strict codecs: a number too large for its
   type is refused, never wrapped. A codec may refuse to write a value
   (`refusing`), and the client then fails the call before sending it.
+  The refusals of a parameter may be worded by the endpoint (`refusedWith`).
 - **Responses** encoded from aeson's `Encoding`, never through a `Value`;
   statuses and headers chosen by the value (a health report answered 503 with
   its body); text; bytes; two forms that a parameter chooses; long lists read
-  one item at a time by the client (`callEach`), in constant memory.
+  one item at a time by the client (`callEach`), in constant memory; JSON
+  values one a line (`jsonLines`, `application/x-ndjson`) for streams
+  without end.
 - **Errors** of one type for the API, with its exact JSON, given to the
   client as values.
 - **A law** for every request: what the server parses is what the client
