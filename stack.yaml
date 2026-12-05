@@ -3,3 +3,10 @@
 resolver: nightly-2026-11-07
 packages:
   - .
+# For `stack --nix`, which CI runs: the one C library of the dependencies
+# is zlib, which the package zlib finds with pkg-config (its flag
+# pkg-config is on by default); websockets and http-client bring it.
+nix:
+  packages:
+    - zlib
+    - pkg-config
