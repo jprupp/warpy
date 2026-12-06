@@ -1,3 +1,5 @@
+{-# LANGUAGE InterruptibleFFI #-}
+
 -- |
 -- Module      : Warpy.Client
 -- Copyright   : (c) 2026 JP Rupp
@@ -42,7 +44,10 @@
 -- Every connection has TCP keepalive, with the system's timing, so that a
 -- call to a machine that vanished ends ('connectTcp'). A call has no other
 -- bound unless the caller gives one ('timeout', 'withTimeout'): warpy
--- invents no timer. A credential may be read again before each request
+-- invents no timer. A Unix socket whose listener is busy, its queue of
+-- waiting connections full, makes the connection wait until the listener
+-- accepts, as a blocking socket does, and that bound or the cancellation of
+-- the call ends the wait ('unixTransport'). A credential may be read again before each request
 -- ('EachRequest'), as a node's cookie file must be. No failure holds the
 -- credentials: the errors of http-client are described by what went wrong,
 -- never by the request, whose headers hold them.
@@ -85,11 +90,13 @@ module Warpy.Client
   )
 where
 
+import Control.Concurrent (rtsSupportsBoundThreads)
 import Control.Exception
   ( Exception,
     IOException,
     SomeAsyncException,
     SomeException,
+    allowInterrupt,
     bracketOnError,
     catch,
     finally,
@@ -98,6 +105,7 @@ import Control.Exception
     throwIO,
     try,
   )
+import Control.Monad (when)
 import Data.Aeson qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -106,10 +114,17 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.Word (Word16)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.X509.CertificateStore (CertificateStore, readCertificateStore)
+import Foreign.C.Error (eINTR, getErrno, throwErrnoPath)
+import Foreign.C.Types (CInt (..))
+import Foreign.Marshal.Alloc (allocaBytes)
+import Foreign.Marshal.Utils (copyBytes, fillBytes)
+import Foreign.Ptr (Ptr, plusPtr)
+import Foreign.Storable (pokeByteOff)
 import Network.HTTP.Client qualified as H
 import Network.HTTP.Client.Internal qualified as HI
 import Network.Connection qualified as NC
@@ -128,6 +143,8 @@ import Network.TLS (defaultSupported)
 import Network.TLS qualified as TLS
 import Network.WebSockets qualified as WS
 import Network.WebSockets.Stream qualified as WSS
+import System.Info (os)
+import System.Posix.Internals (setNonBlockingFD)
 import Warpy.Endpoint (Endpoint (..))
 import Warpy.Error (Errors (..), Failure (..))
 import Warpy.Json (Json (..), decodeJson, encodeJson)
@@ -248,6 +265,17 @@ newTransport s url = case H.parseRequest (T.unpack url) of
 
 -- | A transport to a server on a Unix socket, which takes requests for the
 -- base URL given (its host is only written in the requests).
+--
+-- A listener whose queue of waiting connections is full (its backlog) makes
+-- a connection wait for room, as it would with any blocking socket: until
+-- the server accepts, or the bound on the call ('withTimeout') passes (the
+-- call then fails with 'Unreachable'), or the thread of the call is
+-- cancelled. It does not fail at once: a non-blocking socket, which is what
+-- the package network makes, does on Linux, with EAGAIN. Each connection
+-- that waits holds an operating system thread, and only the threaded
+-- runtime can wait: on the non-threaded one, and on systems other than
+-- Linux, a busy listener fails the connection ('Unreachable'). Link
+-- programs that talk to Unix sockets with @-threaded@.
 unixTransport :: TransportSettings -> FilePath -> Text -> IO (Either Text Transport)
 unixTransport s file url = case H.parseRequest (T.unpack url) of
   Left _ -> return (Left ("not a URL: " <> url))
@@ -322,11 +350,81 @@ connectTcp host port = opening $ do
         return sock
 
 -- | A connection to a Unix socket. Fails with t'CannotConnect'.
+--
+-- A listener whose queue of waiting connections is full makes the client
+-- wait for room, as it would with any blocking socket: until the server
+-- accepts, or the caller's bound on the call passes ('timeout'), or the
+-- calling thread is cancelled. It does not fail at once. See 'connectUnix'
+-- for how, and for where it cannot (the non-threaded runtime, and systems
+-- other than Linux: there a busy listener fails the connection).
 openUnix :: FilePath -> IO S.Socket
 openUnix file = opening $
   bracketOnError (S.socket S.AF_UNIX S.Stream S.defaultProtocol) S.close $ \sock -> do
-    S.connect sock (S.SockAddrUnix file)
+    connectUnix sock file
     return sock
+
+foreign import ccall interruptible "connect"
+  c_connect :: CInt -> Ptr S.SockAddr -> CInt -> IO CInt
+
+-- | Connect a socket to a Unix socket, and wait for room if the listener's
+-- queue is full.
+--
+-- The package network makes its sockets non-blocking, and on Linux a
+-- non-blocking @connect@ to a Unix stream socket whose listener has a full
+-- queue (its backlog) does not wait: it fails at once with EAGAIN. A
+-- blocking one sleeps in the kernel until the listener accepts. There is
+-- no event to wait for instead: such a socket polls as writable (and as
+-- hung up) from the start and after every accept, so 'S.threadWaitWrite'
+-- would return at once and a loop would spin. And a retry on EAGAIN after
+-- a pause would invent a timer for what the kernel does with none, and
+-- would let the listener serve later arrivals first. So this makes the
+-- call the blocking way: the socket is blocking for the one call of
+-- @connect@, which is an interruptible foreign call, and non-blocking
+-- again after it, as the IO manager of GHC needs it for the reads and the
+-- writes.
+--
+-- An interruptible call is left by an asynchronous exception: the runtime
+-- signals the operating system thread that sleeps in @connect@, which
+-- returns EINTR, and the exception is raised in the Haskell thread. So
+-- 'timeout' and 'Control.Concurrent.Async.cancel' end the wait, and so does
+-- the bound of a call ('withTimeout'), the connection included, and the
+-- socket is closed by the caller. Each waiting connection holds an
+-- operating system thread, as every foreign call that blocks does. A
+-- signal that is not an exception only makes the call start again, which
+-- is safe for a Unix socket: an interrupted connection was never queued.
+-- The caller may have asynchronous exceptions masked, as http-client has
+-- them while it opens a connection: they are raised at the call itself, and
+-- not again after it, so that the start again first lets any that waits be
+-- raised ('allowInterrupt'), or it would wait for ever.
+--
+-- The package network does not export what packs the address, so this
+-- packs the @sockaddr_un@ of Linux itself (its family, then the path), and
+-- is made only on Linux, where the failure was seen. Elsewhere, and on the
+-- non-threaded runtime, the connection is made as before, non-blocking,
+-- and a busy listener fails it with the error of the system, not with a
+-- wait: on the non-threaded runtime a foreign call that blocks stops every
+-- Haskell thread, and no bound or cancellation could end it. Link programs
+-- that talk to Unix sockets with @-threaded@.
+connectUnix :: S.Socket -> FilePath -> IO ()
+connectUnix sock file
+  | os /= "linux" || not rtsSupportsBoundThreads = S.connect sock (S.SockAddrUnix file)
+  | length file >= sunPathSize = throwIO (userError ("the path of a Unix socket is too long: " <> file))
+  | otherwise = S.withFdSocket sock $ \fd -> allocaBytes sockaddrSize $ \p -> do
+      fillBytes p 0 sockaddrSize
+      pokeByteOff p 0 (fromIntegral (S.packFamily S.AF_UNIX) :: Word16)
+      BS.useAsCStringLen (C.pack file) $ \(path, len) -> copyBytes (p `plusPtr` 2) path len
+      let attempt = do
+            r <- c_connect fd p (fromIntegral size)
+            when (r == -1) $ do
+              err <- getErrno
+              if err == eINTR then allowInterrupt >> attempt else throwErrnoPath "connect" file
+      (setNonBlockingFD fd False >> attempt) `finally` setNonBlockingFD fd True
+  where
+    -- the bytes of the path of a sockaddr_un on Linux, its end included
+    sunPathSize = 108
+    sockaddrSize = 2 + sunPathSize
+    -- a name in the abstract namespace starts with a zero and has no end
+    size = 2 + length file + (if take 1 file == "\0" then 0 else 1)
 
 -- | A TLS connection to a host and port over 'connectTcp', its certificate
 -- checked, name included, against the authorities given or those of the
@@ -618,7 +716,8 @@ scan s0 chunk = go s0 0 0 []
 -- | Connect to a WebSocket endpoint, and run an action with the channel.
 -- The connection is closed when the action ends. It is @wss:\/\/@, over
 -- TLS, when the base URL is @https:\/\/@, and @ws:\/\/@ otherwise, over TCP
--- with keepalive or the transport's Unix socket.
+-- with keepalive or the transport's Unix socket, whose busy listener makes
+-- the connection wait ('unixTransport').
 --
 -- A connection that is not made, or credentials that cannot be read, fail
 -- with 'Unreachable': the server heard nothing. A handshake that the server

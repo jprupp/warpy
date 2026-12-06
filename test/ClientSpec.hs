@@ -1,7 +1,9 @@
 module ClientSpec (spec) where
 
-import Control.Exception (bracket)
-import Control.Monad (void)
+import Control.Concurrent (yield)
+import Control.Concurrent.Async (Async, async, asyncThreadId, cancel, poll, wait)
+import Control.Exception (bracket, finally)
+import Control.Monad (replicateM, unless, void)
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as L
@@ -10,6 +12,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Conc (BlockReason (..), ThreadStatus (..), threadStatus)
 import Network.HTTP.Types (Status, status404, status409, status503)
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
@@ -22,6 +25,20 @@ import Test.QuickCheck
 import TestServer
 import Toy
 import Warpy
+
+-- | Wait until each thread has ended or sleeps in a foreign call (a
+-- connection that waits in the kernel), with no pause: the threads that
+-- have not reached either yield to it.
+settled :: [Async a] -> IO ()
+settled as = do
+  states <- mapM (threadStatus . asyncThreadId) as
+  unless (all parked states) $ yield >> settled as
+  where
+    parked = \case
+      ThreadFinished -> True
+      ThreadDied -> True
+      ThreadBlocked BlockedOnForeignCall -> True
+      _ -> False
 
 -- | The toy endpoints with handlers like those of the server, the notes it
 -- has seen kept in memory.
@@ -268,6 +285,36 @@ spec = do
       withUnixServer (endpoints toyErrors handlers) $ \file -> do
         Right t <- unixTransport defaultTransportSettings file "http://localhost/"
         call (Client t toyErrors) height () `shouldReturn` Right 100
+    it "waits for room when the listener's queue is full, as a blocking socket does" $ do
+      handlers <- toyHandlers
+      withBusyUnixServer (endpoints toyErrors handlers) $ \file accepting -> do
+        Right t <- unixTransport defaultTransportSettings file "http://localhost/"
+        calls <- replicateM 8 (async (call (Client t toyErrors) height ()))
+        (do
+            -- every call has tried to connect: it gave up, or it waits
+            settled calls
+            gaveUp <- mapM poll calls
+            [show r | Just r <- gaveUp] `shouldBe` []
+            accepting
+            mapM wait calls `shouldReturn` replicate 8 (Right 100))
+          `finally` mapM_ cancel calls
+    it "ends a wait for room when the caller's bound passes" $ do
+      handlers <- toyHandlers
+      withBusyUnixServer (endpoints toyErrors handlers) $ \file _ -> do
+        Right t <- unixTransport defaultTransportSettings file "http://localhost/"
+        r <- timeout 10000000 (call (Client (withTimeout (Just 200000) t) toyErrors) height ())
+        -- the bound ended it, not a refusal of the connection
+        r `shouldSatisfy` \case
+          Just (Left (Unreachable why)) -> "longer than the bound" `T.isInfixOf` why
+          _ -> False
+    it "ends a wait for room when the caller cancels the call" $ do
+      handlers <- toyHandlers
+      withBusyUnixServer (endpoints toyErrors handlers) $ \file _ -> do
+        Right t <- unixTransport defaultTransportSettings file "http://localhost/"
+        waiting <- async (call (Client t toyErrors) height ())
+        settled [waiting]
+        poll waiting >>= (`shouldSatisfy` null)
+        timeout 10000000 (cancel waiting) `shouldReturn` Just ()
     it "sends a bearer token, and never shows it" $ do
       seen <- newIORef Nothing
       let answer req = do

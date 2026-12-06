@@ -26,6 +26,7 @@ module TestServer
     respond,
     withTcpServer,
     withUnixServer,
+    withBusyUnixServer,
     withSocketServer,
     withRawServer,
     Handled (..),
@@ -33,9 +34,10 @@ module TestServer
   )
 where
 
-import Control.Concurrent.Async (withAsync)
-import Control.Exception (IOException, bracket, finally, handle)
 import Control.Concurrent (forkIO)
+import Control.Concurrent.Async (withAsync)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
+import Control.Exception (IOException, bracket, finally, handle, try)
 import Control.Monad (forever, void)
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString (ByteString)
@@ -101,6 +103,38 @@ withUnixServer handler act = do
       S.bind sock (S.SockAddrUnix file)
       S.listen sock 16
       return sock
+
+-- | Run a server on a Unix socket whose listener is busy: its backlog is 1
+-- and its queue is full, and it accepts nothing until the action given to
+-- the test is run. The test gets the path and that action. A connection
+-- that a client tries before then finds no room: a socket in the mode that
+-- the package network gives (non-blocking) fails at once with EAGAIN, where
+-- a blocking one sleeps in the kernel until the server accepts.
+withBusyUnixServer :: (Req -> IO Resp) -> (FilePath -> IO () -> IO a) -> IO a
+withBusyUnixServer handler act = do
+  tmp <- getTemporaryDirectory
+  let file = tmp <> "/warpy-test-busy.sock"
+  go <- newEmptyMVar
+  bracket (open file) (\s -> S.close s >> removeFile file) $ \sock -> do
+    -- fill the queue with connections that say nothing: the first that
+    -- finds no room ends the loop, and no accept has been made
+    fillers <- fill file []
+    let accepting = do
+          mapM_ S.close fillers
+          putMVar go ()
+    withAsync (takeMVar go >> acceptLoop sock (serveHttp handler)) (\_ -> act file accepting)
+      `finally` mapM_ S.close fillers
+  where
+    open file = do
+      sock <- S.socket S.AF_UNIX S.Stream S.defaultProtocol
+      S.bind sock (S.SockAddrUnix file)
+      S.listen sock 1
+      return sock
+    fill file held = do
+      filler <- S.socket S.AF_UNIX S.Stream S.defaultProtocol
+      try (S.connect filler (S.SockAddrUnix file)) >>= \case
+        Right () -> fill file (filler : held)
+        Left (_ :: IOException) -> S.close filler >> return held
 
 -- | Run a server of WebSocket on a port of the loopback, which accepts every
 -- connection and hands it to the function with the path it asked for, and

@@ -203,11 +203,13 @@ postNote =
   a hand-written schema to its encoder. Schemas of strings by pattern
   (`Warpy.Pattern`, checked by the validator), objects extended with fields
   (`withFields`), and the JSON codecs `nullableJson` and `booleanJson`.
-- **The client** over TCP with keepalive, TLS or a Unix socket, WebSocket
-  over TLS included, trusting the system's certificate authorities or a
-  private one, with a bound on a call that the caller gives (none
-  unless given), and credentials that never show in a log or a failure and
-  may be read again before each request (a node's cookie file).
+- **The client** over TCP with keepalive, TLS or a Unix socket (a listener
+  that is busy makes a connection wait for room, as a blocking socket does,
+  until the call's bound or its cancellation), WebSocket over TLS included,
+  trusting the system's certificate authorities or a private one, with a
+  bound on a call that the caller gives (none unless given), and credentials
+  that never show in a log or a failure and may be read again before each
+  request (a node's cookie file).
 - **JSON-RPC methods as values** (`Warpy.Rpc`), with typed parameters and
   results, batches whose calls each have their own answer, and failures that
   tell a server's error from a refusal, an answer cut short and no answer,

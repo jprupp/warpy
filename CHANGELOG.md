@@ -68,6 +68,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `RpcRefused` keeps the status and the first 1000 bytes of the body.
 - Every connection has TCP keepalive, with the system's timing
   (`connectTcp`); `withTimeout` bounds one call on the same connections.
+- A connection to a Unix socket whose listener is busy (its queue of waiting
+  connections is full) waits for room, as a blocking socket does, until the
+  listener accepts, the bound on the call (`withTimeout`) passes or the
+  caller cancels the call. The `network` package makes sockets non-blocking,
+  and on Linux such a socket fails at once with EAGAIN in that case. On the
+  non-threaded runtime, and off Linux, the connection is made as before and
+  fails (`unixTransport` says why).
 - `EachRequest` credentials, read before each request, and `basicFile`
   for a file of `user:password` such as a node's cookie file.
 - WebSocket over TLS (`wss`) in `connect`, for a base URL of `https`.
