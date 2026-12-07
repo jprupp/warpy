@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with its status and its `Location` (`exchange` gives it as `Answered`).
 - `connect` lets an asynchronous exception (a `cancel`) through instead of
   making it an `Unanswered` failure.
+- A transport no longer uses a proxy named in the environment (`http_proxy`,
+  `https_proxy`, `no_proxy`, in either case): every request goes straight
+  to the host of its URL, or to its Unix socket. Before, it did on plain
+  `http`, sending its credential there in clear; it failed every `https`
+  call as `Unreachable` ("TLS is not supported"); and it broke requests
+  over a Unix socket, written for a proxy with the whole URL as their
+  target.
 
 ### Added
 
@@ -35,9 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never going from `https` to `http`; and read a credential of
   `EachRequest` again once after a 401. `DESIGN.md`, section 6, has the
   rules and what was rejected.
-- The proxies of the environment, which the transports take as http-client
-  does, are documented and tested (`newTransport`, `unixTransport`): no
-  behaviour changed.
 
 - Endpoints as values (`Endpoint i o`), described with an applicative
   request (`Request i a`) of path segments, captures, query parameters,

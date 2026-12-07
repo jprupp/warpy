@@ -44,7 +44,9 @@
 -- = Connections
 --
 -- Every connection has TCP keepalive, with the system's timing, so that a
--- call to a machine that vanished ends ('connectTcp'). A call has no other
+-- call to a machine that vanished ends ('connectTcp'). No connection goes
+-- through a proxy that the environment names (@http_proxy@,
+-- @https_proxy@): a request goes to the host of its URL ('newTransport'). A call has no other
 -- bound unless the caller gives one ('timeout', 'withTimeout'): warpy
 -- invents no timer. A Unix socket whose listener is busy, its queue of
 -- waiting connections full, makes the connection wait until the listener
@@ -333,14 +335,10 @@ withTimeout bound t = Transport t.manager t.base t.settings {timeout = bound} t.
 -- none or the file of 'authorities' holds none. Connections are TCP with
 -- keepalive ('connectTcp'), in TLS for @https@.
 --
--- Proxies: the transport takes the proxies of the environment as
--- http-client does, read when it is made: @http_proxy@ for an @http@ URL
--- (its credential then goes to the proxy, in clear, with the request),
--- unless its host ends with a name of @no_proxy@. With @https_proxy@ set,
--- an @https@ call sends nothing and fails as 'Unreachable' (\"TLS is not
--- supported\"): warpy gives http-client no way to tunnel. No setting turns
--- proxies off: name the host in @no_proxy@, or unset the variables before
--- the transport is made.
+-- No proxy: the variables @http_proxy@, @https_proxy@ and @no_proxy@ of the
+-- environment, which http-client would read, are ignored, and every
+-- request goes straight to the host of its URL. A proxy taken from the
+-- environment would get the transport's credential in clear on @http@.
 newTransport :: TransportSettings -> Text -> IO (Either Text Transport)
 newTransport s url = case H.parseRequest (T.unpack url) of
   Left e -> return (Left ("not a URL: " <> url <> ": " <> T.pack (show' e)))
@@ -378,10 +376,8 @@ newTransport s url = case H.parseRequest (T.unpack url) of
 -- Linux, a busy listener fails the connection ('Unreachable'). Link
 -- programs that talk to Unix sockets with @-threaded@.
 --
--- A request never goes to a proxy, but with @http_proxy@ set in the
--- environment when the transport is made, http-client writes it as it would
--- for a proxy: its target is the whole URL (@GET http:\/\/localhost\/path@),
--- which a server must take (RFC 9112, section 3.2.2) and some do not.
+-- Every request goes to the socket, its target in the form of a path
+-- (@GET \/path@), whatever proxy the environment names.
 unixTransport :: TransportSettings -> FilePath -> Text -> IO (Either Text Transport)
 unixTransport s file url = case H.parseRequest (T.unpack url) of
   Left _ -> return (Left ("not a URL: " <> url))
@@ -402,8 +398,9 @@ readAuthorities s = case s.authorities of
       Right (Just store) -> Right (Just store)
 
 -- | What the managers of every transport have: a request is never sent
--- twice ('H.managerRetryableException'), and the bound on a call is set on
--- each request ('httpRequest').
+-- twice ('H.managerRetryableException'), no proxy is taken from the
+-- environment ('H.noProxy'), and the bound on a call is set on each
+-- request ('httpRequest').
 --
 -- http-client sends a request again, on a new connection, when a
 -- connection kept from an earlier call fails before any answer, whatever
@@ -413,8 +410,16 @@ readAuthorities s = case s.authorities of
 -- of a call that may have run. warpy sends once, and says what happened:
 -- the caller knows whether its call may be made twice (RFC 9110, section
 -- 9.2.2, leaves it to a client that knows).
+--
+-- http-client's default managers send requests through the proxies that
+-- @http_proxy@ and @https_proxy@ name in the environment. On plain @http@
+-- that sends the transport's credential to the proxy, a node's password
+-- included; on @https@ it fails every call, since these managers cannot
+-- tunnel; and on a Unix socket it writes requests for a proxy that is not
+-- there. warpy's transports take no proxy, for @http@ and @https@ alike.
 managerSettings :: TransportSettings -> H.ManagerSettings
-managerSettings _ = H.defaultManagerSettings {H.managerRetryableException = const False}
+managerSettings _ =
+  H.managerSetProxy H.noProxy H.defaultManagerSettings {H.managerRetryableException = const False}
 
 -- | Why a connection was not made: nothing of the request was sent.
 newtype CannotConnect = CannotConnect Text

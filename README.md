@@ -247,12 +247,10 @@ postNote =
   trusting the system's certificate authorities or a private one, with a
   bound on a call that the caller gives (none unless given), and credentials
   that never show in a log or a failure and may be read again before each
-  request (a node's cookie file). The proxies of the environment are taken
-  as http-client takes them, when a transport is made: `http_proxy` for
-  `http` (the credential then passes through the proxy, in clear), unless
-  `no_proxy` names the host; with `https_proxy` set, an `https` call fails
-  as `Unreachable`, nothing sent. No setting turns them off: name the host
-  in `no_proxy`, or unset the variables. A call sends one request; `callWith`
+  request (a node's cookie file). A transport goes straight to its server:
+  it ignores the proxies that `http_proxy` and `https_proxy` name in the
+  environment, so that its credential never goes to one. A call sends one
+  request; `callWith`
   recovers what HTTP says can be recovered: "not now" with `Retry-After`,
   redirects under safe rules, a server not reached, a request that may be
   sent twice and got no answer, a cookie that changed.

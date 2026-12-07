@@ -773,15 +773,31 @@ and the transport's other settings would be repeated. **Rejected: reading
 again only after a 401**: it saves a read of a small file and costs a
 request refused at every start of the node.
 
-**Proxies.** A transport takes the proxies of the environment as
-http-client does, when it is made: `http_proxy` for an `http` URL, unless
-`no_proxy` names its host, and the credential then goes to the proxy, in
-clear. With `https_proxy` set, an `https` call sends nothing and fails as
-`Unreachable`, since warpy gives http-client no way to tunnel through the
-proxy. A transport of a Unix socket always reaches the socket, but with
-`http_proxy` set its requests are written as for a proxy, the whole URL as
-their target. No setting turns proxies off; the tests (`ClientSpec`, "proxies
-from the environment") show each of these.
+**No proxy.** A *proxy* is a server that takes a request meant for another
+and passes it on; many programs send their requests through the one that
+the environment variables `http_proxy` and `https_proxy` name (`no_proxy`
+lists the hosts to reach directly). A warpy transport ignores them all, in
+lower and upper case, for `http`, `https` and a Unix socket alike: every
+request goes to the host of its URL, or to its socket, and is written for
+that server, its target a path. The tests (`ClientSpec`, "proxies of the
+environment") set every variable to a listener that plays a proxy, and show
+that it receives nothing.
+
+**Rejected: honouring `http_proxy` and `https_proxy`, as http-client and
+curl do.** http-client's managers do it unless told not to, and warpy's did
+until this was found, with three results. On plain `http` the request went
+to the proxy with the transport's credential in clear: for a node reached on
+127.0.0.1, its RPC password went to whatever host the variable named. On
+`https` every call failed as `Unreachable` ("TLS is not supported"), since a
+proxy for `https` needs a tunnel (the method `CONNECT`, RFC 9110, section
+9.3.6) that warpy's managers cannot open. Over a Unix socket the requests
+were written for a proxy, the whole URL as their target, which the server
+of the socket may not accept (the test server answered 404). A variable set
+for a browser or a package manager should not move a program's
+credentials. To offer a proxy on purpose later: a field of
+`TransportSettings` naming it, so that it is chosen in code and not by the
+environment, and, for `https`, a tunnel through it with `CONNECT` and TLS
+inside, as `managerTlsProxyConnection` lets http-client do.
 
 **Certificate authorities.** A server whose certificate a private
 authority signed is reached with `authorities`, a file of PEM read when the
@@ -1001,8 +1017,7 @@ that no rule acts on (a 404) ends the call without that step.
   protocol on the connection (TLS by RFC 2817, or a later HTTP);
   http-client speaks HTTP/1.1 only, and the way to TLS is an `https` URL.
 - 407 Proxy Authentication Required (15.5.8): rejected. warpy holds no
-  credential for a proxy. (A transport takes the proxies of the
-  environment, as `newTransport` says; that is a question apart.)
+  credential for a proxy, and goes through none ("No proxy", above).
 - The `RateLimit` and `RateLimit-Policy` header fields (the IETF draft
   draft-ietf-httpapi-ratelimit-headers): rejected. A draft, and they tell
   the quota left for later requests, not when to send this one, which
