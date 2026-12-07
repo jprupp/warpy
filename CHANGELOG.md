@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.0]
 
+### Changed
+
+- `call`, `callEach`, `connect` and `exchange` send one request and follow
+  no redirect. Before, http-client followed up to ten by itself: it sent the
+  request again, turned a `POST` into a `GET` after a 302 or a 303, and sent
+  the `Authorization` header to whatever host the `Location` named. A
+  redirect that the endpoint does not list is now the failure `Redirected`,
+  with its status and its `Location` (`exchange` gives it as `Answered`).
+- `connect` lets an asynchronous exception (a `cancel`) through instead of
+  making it an `Unanswered` failure.
+
 ### Added
 
 - Endpoints as values (`Endpoint i o`), described with an applicative

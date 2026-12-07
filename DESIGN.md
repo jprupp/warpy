@@ -521,6 +521,7 @@ data Failure e
   | Undecodable Status Text        -- a success whose body does not decode
   | Unreachable Text               -- nothing sent: no connection, TLS, no credentials
   | Unanswered Text                -- sent, or may have been, and no answer: it may have run
+  | Redirected Status Text         -- a 3xx that the endpoint does not list, and its Location
   | Unwritable Text Text           -- nothing sent: a parameter its codec cannot write, and why
 ```
 
@@ -735,6 +736,15 @@ client that knows; the caller is that client. **Rejected: retrying `GET`
 and the other idempotent methods once**: it would hide which attempt
 failed, for a gain (a kept connection that the server closed while idle)
 that `connectionPerCall` removes where it matters.
+
+**A redirect is an answer.** http-client follows redirects by itself unless
+told not to: up to ten, a `POST` turned into a `GET` after a 302 or a 303,
+and the `Authorization` header sent along to whatever host the `Location`
+names. So `call` used to send a request again without saying so, and a
+store's password could go to another server. warpy turns that off
+(`redirectCount` 0): `call` sends one request, and a redirect that the
+endpoint does not list comes back as the failure `Redirected`, with its
+status and its `Location`, for the caller to follow or not.
 
 **A peer that vanishes.** http-client sets no TCP keepalive, and a call to
 a machine that went off the network waits for ever: no read fails. Every

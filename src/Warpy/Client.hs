@@ -34,10 +34,11 @@
 -- 'call' gives the value or a t'Failure': an error that the server answered,
 -- in the API's type; an answer that is no answer of the endpoint; a body
 -- that does not decode; a server never reached, so that nothing was sent;
--- or a request sent that got no answer, so that the server may have done
--- it. A request is never sent twice: whether a call may be made again is
--- for the caller to know. No exception comes out of a call for anything
--- that the network or the server does.
+-- a request sent that got no answer, so that the server may have done it;
+-- or a redirect, with where it points. A call sends one request, never
+-- two, and follows no redirect: whether a call may be made again is for
+-- the caller to know. No exception comes out of a call for anything that
+-- the network or the server does.
 --
 -- = Connections
 --
@@ -129,11 +130,13 @@ import Network.HTTP.Client qualified as H
 import Network.HTTP.Client.Internal qualified as HI
 import Network.Connection qualified as NC
 import Network.HTTP.Types
-  ( Status (..),
+  ( ResponseHeaders,
+    Status (..),
     encodePathSegmentsRelative,
     hAuthorization,
     hConnection,
     hContentType,
+    hLocation,
     queryTextToQuery,
     renderQuery,
   )
@@ -476,7 +479,9 @@ newClient :: Errors e -> TransportSettings -> Text -> IO (Either Text (Client e)
 newClient errs s url = fmap (`Client` errs) <$> newTransport s url
 
 -- | The request of http-client for a rendered request of an endpoint, with
--- the value of @Authorization@ read for it ('authorizing').
+-- the value of @Authorization@ read for it ('authorizing'). http-client
+-- follows no redirect of it ('H.redirectCount' is 0): it goes once, where
+-- it was meant to go.
 httpRequest :: Transport -> Maybe ByteString -> ByteString -> Rendered -> H.Request
 httpRequest t auth m r =
   t.base
@@ -485,7 +490,8 @@ httpRequest t auth m r =
       H.queryString = renderQuery True (queryTextToQuery [(k, Just v) | (k, v) <- r.query]),
       H.requestHeaders = r.headers <> contentType <> closing <> [(hAuthorization, a) | Just a <- [auth]],
       H.requestBody = maybe (H.RequestBodyBS "") (H.RequestBodyLBS . snd) r.bodyOut,
-      H.responseTimeout = timeoutOf t.settings
+      H.responseTimeout = timeoutOf t.settings,
+      H.redirectCount = 0
     }
   where
     contentType = [(hContentType, ct) | Just (ct, _) <- [r.bodyOut]]
@@ -509,24 +515,30 @@ authorizing t = case t.settings.credential of
         | outer -> act >>= either (return . Left) (value False)
         | otherwise -> return (Left "a credential read at each request gave another to read")
 
--- | Call an endpoint.
+-- | Call an endpoint: send one request, and read its answer. A redirect is
+-- not followed: it is the failure 'Redirected', with where it points.
 call :: Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
 call c e i = writing c e i $ \req -> reaching $ do
   res <- H.httpLbs req c.transport.manager
-  return (answer c e (H.responseStatus res) (lookup hContentType (H.responseHeaders res)) (H.responseBody res))
+  return (answer c e (H.responseStatus res) (H.responseHeaders res) (H.responseBody res))
 
 -- | The value or the failure of an answer.
-answer :: Client e -> Endpoint i o -> Status -> Maybe ByteString -> L.ByteString -> Either (Failure e) o
-answer c e st ct body = case e.response.receive st ct body of
+answer :: Client e -> Endpoint i o -> Status -> ResponseHeaders -> L.ByteString -> Either (Failure e) o
+answer c e st hs body = case e.response.receive st (lookup hContentType hs) body of
   Just (Right o) -> Right o
   Just (Left why) -> Left (Undecodable st why)
-  Nothing -> Left (refusal c st body)
+  Nothing -> Left (refusal c st hs body)
 
--- | The failure of an answer that is not a success of the endpoint.
-refusal :: Client e -> Status -> L.ByteString -> Failure e
-refusal c st body = case A.decode body >>= c.apiErrors.decode st of
-  Just err -> Refused st err
-  Nothing -> Unexpected st (L.take 1000 body)
+-- | The failure of an answer that is not a success of the endpoint: a
+-- redirect, with where it points, an error of the API, or an answer that
+-- is neither.
+refusal :: Client e -> Status -> ResponseHeaders -> L.ByteString -> Failure e
+refusal c st hs body
+  | st.statusCode >= 300 && st.statusCode < 400, Just location <- lookup hLocation hs =
+      Redirected st (TE.decodeLatin1 location)
+  | otherwise = case A.decode body >>= c.apiErrors.decode st of
+      Just err -> Refused st err
+      Nothing -> Unexpected st (L.take 1000 body)
 
 -- | Run an action with the request of http-client for an input, or fail
 -- before anything is sent: with 'Unwritable' if a codec refuses a value of
@@ -592,11 +604,11 @@ callEach c e i each = case e.response.listing of
     streaming empty stream = writing c e i $ \req -> reaching $ do
       H.withResponse req c.transport.manager $ \res -> do
         let st = H.responseStatus res
-            ct = lookup hContentType (H.responseHeaders res)
+            hs = H.responseHeaders res
             readAll = L.fromChunks <$> H.brConsume (H.responseBody res)
         -- an answer that is not the list is read whole, as 'call' reads it
-        case e.response.receive st ct empty of
-          Nothing -> Left . refusal c st <$> readAll
+        case e.response.receive st (lookup hContentType hs) empty of
+          Nothing -> Left . refusal c st hs <$> readAll
           Just _ -> stream (H.responseBody res) each
 
 -- | Read JSON values one a line from a body as it comes, and hand each
@@ -721,7 +733,8 @@ scan s0 chunk = go s0 0 0 []
 --
 -- A connection that is not made, or credentials that cannot be read, fail
 -- with 'Unreachable': the server heard nothing. A handshake that the server
--- refuses fails with 'Unexpected' and its status: the websockets package
+-- refuses fails with 'Unexpected' and its status, or 'Redirected' and its
+-- location for a redirect, which is not followed: the websockets package
 -- reads the head of such an answer, never its body. A connection that ends
 -- after the request of the handshake was sent fails with 'Unanswered'.
 connect :: Client e -> SocketEndpoint i up down -> i -> (Channel up down -> IO a) -> IO (Either (Failure e) a)
@@ -746,6 +759,8 @@ connect c e i act = case renderRequest e.request i of
       _ -> connectTcp host port >>= socketStream
     handshake stream path hs = do
       r <- try (WS.runClientWithStream stream host path WS.defaultConnectionOptions hs app) `finally` WSS.close stream
+      -- another thread stops this one: the call ends, not as a failure
+      mapM_ (\(e' :: SomeAsyncException) -> throwIO e') (either fromException (const Nothing) r)
       return $ case r of
         Right x -> Right x
         Left ex
@@ -763,7 +778,11 @@ connect c e i act = case renderRequest e.request i of
           <> renderQuery True (queryTextToQuery [(k, Just v) | (k, v) <- rendered.query])
     headers rendered auth = rendered.headers <> [(hAuthorization, a) | Just a <- [auth]]
     app conn = act (channelOf e.up e.down conn)
-    refusedHandshake rh = Unexpected (Status (WS.responseCode rh) (WS.responseMessage rh)) ""
+    refusedHandshake rh =
+      let st = Status (WS.responseCode rh) (WS.responseMessage rh)
+       in case lookup hLocation (WS.responseHeaders rh) of
+            Just location | st.statusCode >= 300 && st.statusCode < 400 -> Redirected st (TE.decodeLatin1 location)
+            _ -> Unexpected st ""
 
 -- | A socket as a stream of the websockets package, which closes it at the
 -- end.

@@ -188,6 +188,11 @@ data Failure e
     -- and why: the connection ended, the bound on the call passed. The
     -- server may have done what was asked
     Unanswered !Text
+  | -- | the server redirected the call (a status 3xx that the endpoint
+    -- does not list, with a @Location@), and where to, as it wrote it: a
+    -- URL, or a reference relative to the URL of the request. 'Warpy.Client.call' does
+    -- not follow it
+    Redirected !Status !Text
   | -- | nothing sent: a value of the input that its codec cannot write
     -- ('Warpy.Codec.refuse'), the name of its parameter (@body@ for the
     -- body) and why

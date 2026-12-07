@@ -29,13 +29,18 @@ module TestServer
     withBusyUnixServer,
     withSocketServer,
     withRawServer,
+    Scripted (..),
+    Script (..),
+    newScript,
+    withScriptServer,
+    withLateServer,
     Handled (..),
     endpoints,
   )
 where
 
 import Control.Concurrent (forkIO)
-import Control.Concurrent.Async (withAsync)
+import Control.Concurrent.Async (async, cancel, withAsync)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (IOException, bracket, finally, handle, try)
 import Control.Monad (forever, void)
@@ -46,6 +51,7 @@ import Data.ByteString.Char8 qualified as C
 import Data.CaseInsensitive (CI)
 import Data.CaseInsensitive qualified as CI
 import Data.ByteString.Lazy qualified as L
+import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import Data.Text (Text)
 import Network.HTTP.Types (Status (..), decodePathSegments, parseQueryText)
 import Network.Socket qualified as S
@@ -169,6 +175,71 @@ withRawServer each act =
       S.listen sock 16
       return sock
 
+-- | What a scripted server does with a request.
+data Scripted
+  = -- | answer it
+    Reply !Resp
+  | -- | read it and close the connection without an answer: the request
+    -- reached the server, which may have run it
+    HangUp
+
+-- | Answers given in order, one a request, and a record of the requests in
+-- the order they came: what each carried, so that a test of the client
+-- sees its method, path, headers and body. A request that comes after the
+-- last answer gets a 500 that says so, so that a client that sends too
+-- many fails its test.
+data Script = Script
+  { -- | answer a request with the next answer
+    serve :: Req -> IO (Maybe Resp),
+    -- | the requests so far
+    received :: IO [Req],
+    -- | put answers after those left, for a test that must know the port
+    -- of a server before it can write an answer (a @Location@ to another)
+    append :: [Scripted] -> IO ()
+  }
+
+-- | A script of answers.
+newScript :: [Scripted] -> IO Script
+newScript first = do
+  state <- newIORef (first, [])
+  let serve' req = atomicModifyIORef' state $ \(answers, seen) -> case answers of
+        Reply r : more -> ((more, req : seen), Just r)
+        HangUp : more -> ((more, req : seen), Nothing)
+        [] -> (([], req : seen), Just (respond 500 "text/plain" "the script has no more answers"))
+  return
+    Script
+      { serve = serve',
+        received = reverse . snd <$> readIORef state,
+        append = \more -> atomicModifyIORef' state (\(answers, seen) -> ((answers <> more, seen), ()))
+      }
+
+-- | Run a server on a port of the loopback that answers as a script says,
+-- and an action with the port.
+withScriptServer :: Script -> (Int -> IO a) -> IO a
+withScriptServer script = withRawServer (serveOrHangUp script.serve)
+
+-- | Run an action with a port of the loopback that refuses connections, as
+-- a port where nothing listens, and an action that makes a script's
+-- server listen there: for a server that comes up while a client tries.
+-- The socket is bound, so that no other test takes the port, and does not
+-- listen, so that the kernel refuses a connection.
+withLateServer :: Script -> (Int -> IO () -> IO a) -> IO a
+withLateServer script act = do
+  loop <- newIORef Nothing
+  let stop = readIORef loop >>= mapM_ cancel
+  bracket open (\sock -> stop >> S.close sock) $ \sock -> do
+    port <- S.socketPort sock
+    let start = do
+          S.listen sock 16
+          a <- async (acceptLoop sock (serveOrHangUp script.serve))
+          atomicModifyIORef' loop (const (Just a, ()))
+    act (fromIntegral port) start
+  where
+    open = do
+      sock <- S.socket S.AF_INET S.Stream S.defaultProtocol
+      S.bind sock (S.SockAddrInet 0 (S.tupleToHostAddress (127, 0, 0, 1)))
+      return sock
+
 -- | Accept connections, each in a thread of its own, closed after. A
 -- client that hangs up early, as one that stops reading a list does, is no
 -- failure of the server.
@@ -182,7 +253,17 @@ acceptLoop sock each = forever $ do
 
 -- | Read one request, answer it, and let the connection be closed.
 serveHttp :: (Req -> IO Resp) -> S.Socket -> IO ()
-serveHttp handler conn = do
+serveHttp handler = serveOrHangUp (fmap Just . handler)
+
+-- | Read one request, answer it or not ('Nothing': close without an
+-- answer), and let the connection be closed.
+serveOrHangUp :: (Req -> IO (Maybe Resp)) -> S.Socket -> IO ()
+serveOrHangUp handler conn = serveOver (SB.recv conn 4096) (SB.sendAll conn) handler
+
+-- | Read one request with a function that gives the next bytes (none at
+-- the end), and answer it or not with a function that sends bytes.
+serveOver :: IO ByteString -> (ByteString -> IO ()) -> (Req -> IO (Maybe Resp)) -> IO ()
+serveOver recv sendAll handler = do
   (headBytes, rest) <- readHead ""
   let ls = C.lines (C.filter (/= '\r') headBytes)
   case ls of
@@ -197,25 +278,26 @@ serveHttp handler conn = do
             ]
           len = maybe 0 (maybe 0 fst . C.readInt) (lookup "Content-Length" hs)
       b <- readBody len rest
-      r <- handler (Req m target' hs b)
+      handler (Req m target' hs b) >>= mapM_ answer
+    [] -> return ()
+  where
+    answer r = do
       let total = sum (map BS.length r.pieces)
           headLines =
             ["HTTP/1.1 " <> C.pack (show r.status) <> " " <> r.reason]
               <> [k <> ": " <> v | (k, v) <- r.headers]
               <> ["Content-Length: " <> C.pack (show total), "Connection: close", "", ""]
-      SB.sendAll conn (BS.intercalate "\r\n" headLines)
-      mapM_ (SB.sendAll conn) r.pieces
-    [] -> return ()
-  where
+      sendAll (BS.intercalate "\r\n" headLines)
+      mapM_ sendAll r.pieces
     readHead acc = case BS.breakSubstring "\r\n\r\n" acc of
       (h, t) | not (BS.null t) -> return (h, BS.drop 4 t)
       _ -> do
-        chunk <- SB.recv conn 4096
+        chunk <- recv
         if BS.null chunk then return (acc, "") else readHead (acc <> chunk)
     readBody len acc
       | BS.length acc >= len = return (BS.take len acc)
       | otherwise = do
-          chunk <- SB.recv conn 4096
+          chunk <- recv
           if BS.null chunk then return acc else readBody len (acc <> chunk)
 
 -- | An endpoint with its handler, which answers a value or an error of the

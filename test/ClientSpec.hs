@@ -271,6 +271,11 @@ spec = do
           ch.send (Subscribe ["a", "b"])
           sequence [ch.receive, ch.receive, ch.receive]
         r `shouldBe` Right [Message (Event "/events:a" 1), Message (Event "/events:b" 2), Closed 1000 "done"]
+    it "lets the caller's timeout end it, not as a failure" $ do
+      -- a server that says nothing: the action waits for a message
+      withSocketServer (\_ conn -> void (WS.receiveDataMessage conn)) $ \port -> do
+        c <- clientOf port
+        timeout 200000 (connect c events () (\ch -> ch.receive)) >>= (`shouldSatisfy` null)
     it "gives a message that does not decode as garbled" $ do
       let server _ conn = WS.sendTextData conn ("{\"topic\":" :: Text) >> WS.sendClose conn ("" :: Text)
       withSocketServer server $ \port -> do

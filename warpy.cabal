@@ -95,6 +95,7 @@ test-suite spec
       CodecSpec
       EndpointSpec
       OpenApiSpec
+      RecoverySpec
       RpcSpec
       SchemaSpec
       TestServer

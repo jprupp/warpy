@@ -139,8 +139,10 @@ server that was never reached, so that nothing was sent (`Unreachable`), a
 request that was sent and got no answer, so that the server may have done
 it (`Unanswered`), and a value that a codec cannot write, found before
 anything is sent (`Unwritable`, with the name of the parameter and why: an
-address that the network has no text for). warpy never sends a request
-twice: whether a call may be made again is the caller's to know.
+address that the network has no text for), and a redirect, which `call`
+does not follow (`Redirected`, with its status and its `Location`). `call`
+sends one request, never two: whether a call may be made again is the
+caller's to know.
 
 ## Documenting an API
 
