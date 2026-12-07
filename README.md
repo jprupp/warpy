@@ -129,6 +129,9 @@ main = do
   call client greet (Greet "world" 3) >>= print
   -- => Right (Greeting {name = "world", times = 3}), with the server of
   -- warpy-server's README running; Left (Unreachable "...") without it
+  callWith defaultRecovery {maxRequests = 3, onStep = print} client greet (Greet "world" 3) >>= print
+  -- => the same, after up to two more tries when nothing was sent, each
+  -- step printed first: Repeating "..." 1000000
 ```
 
 A call never throws for what the network or the server did: it answers
@@ -143,6 +146,37 @@ address that the network has no text for), and a redirect, which `call`
 does not follow (`Redirected`, with its status and its `Location`). `call`
 sends one request, never two: whether a call may be made again is the
 caller's to know.
+
+## Calls that recover
+
+Some answers say what to do next for a call to succeed: wait and ask again
+(429, 503 with `Retry-After`), ask at another address (a redirect), ask
+again because nothing was sent. `callWith` takes those steps, by the rules
+of HTTP, within bounds that the caller sets, and gives what `call` gives:
+
+```haskell
+-- the defaults: at most 10 requests, 5 redirects and a minute of waiting
+r <- callWith defaultRecovery client greet (Greet "world" 3)
+
+-- a call that may be sent twice whatever its method (a POST that only
+-- reads), each step printed before it is taken
+r' <- callWith defaultRecovery {repeatable = True, onStep = print} client greet (Greet "world" 3)
+```
+
+It waits the `Retry-After` of a 429 or a 503 (a number of seconds or a
+date), or a backoff of 1, 2, 4 ... seconds when the server names none;
+follows 307 and 308 with the same request, 303 with a `GET`, and 301 and
+302 for the safe methods only (`GET`, `HEAD`, `OPTIONS`, `TRACE`); sends again a request that was never sent,
+and one that got no answer when sending it twice is harmless (`GET`, `PUT`,
+`DELETE` ..., or `repeatable`); and reads a cookie file again once after a
+401. The credential never goes to another origin, and never from `https`
+to `http`. A wait that the bounds do not leave room for is not waited: the
+call ends at once. When it gives up, the failure is the last request's, of
+the same type as `call`'s; the hook `onStep` is told each step and why it
+gave up. `callEachWith`, `connectWith` and, for JSON-RPC, `rpcWith` and
+`runBatchWith` do the same before a list or a channel has begun. Every rule,
+with its section of RFC 9110, and what was rejected, is in `DESIGN.md`,
+section 6.
 
 ## Documenting an API
 
@@ -211,7 +245,10 @@ postNote =
   trusting the system's certificate authorities or a private one, with a
   bound on a call that the caller gives (none unless given), and credentials
   that never show in a log or a failure and may be read again before each
-  request (a node's cookie file).
+  request (a node's cookie file). A call sends one request; `callWith`
+  recovers what HTTP says can be recovered: "not now" with `Retry-After`,
+  redirects under safe rules, a server not reached, a request that may be
+  sent twice and got no answer, a cookie that changed.
 - **JSON-RPC methods as values** (`Warpy.Rpc`), with typed parameters and
   results, batches whose calls each have their own answer, and failures that
   tell a server's error from a refusal, an answer cut short and no answer,

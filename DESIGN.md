@@ -704,6 +704,7 @@ call      :: Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
 callEach  :: Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
 connect   :: Client e -> SocketEndpoint i up down -> i -> (Channel up down -> IO a)
           -> IO (Either (Failure e) a)
+callWith  :: Recovery -> Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)  -- below
 ```
 
 On http-client, with connections that warpy opens itself: TCP with
@@ -727,15 +728,16 @@ answer" (the call may have run). `Unreachable` is the first: no connection
 (refused, no route, no address, the TLS handshake), or credentials that
 could not be read. `Unanswered` is the second: the connection ended, or the
 caller's bound passed, after the request went. An answer cut short is
-`Unanswered` too. To keep that true, warpy never sends a request twice:
+`Unanswered` too. To keep that true, `call` never sends a request twice:
 http-client sends one again on a new connection when a kept connection
 fails before any answer, whatever its method, and a call that ran on a
 server that then died would come back as a connection refused, "nothing
 sent". RFC 9110 (9.2.2) leaves a retry of a non-idempotent request to a
 client that knows; the caller is that client. **Rejected: retrying `GET`
-and the other idempotent methods once**: it would hide which attempt
-failed, for a gain (a kept connection that the server closed while idle)
-that `connectionPerCall` removes where it matters.
+and the other idempotent methods once, inside `call`**: it would hide which
+attempt failed, for a gain (a kept connection that the server closed while
+idle) that `connectionPerCall` removes where it matters. The caller who
+wants retries asks for them: `callWith`, below.
 
 **A redirect is an answer.** http-client follows redirects by itself unless
 told not to: up to ten, a `POST` turned into a `GET` after a 302 or a 303,
@@ -744,7 +746,8 @@ names. So `call` used to send a request again without saying so, and a
 store's password could go to another server. warpy turns that off
 (`redirectCount` 0): `call` sends one request, and a redirect that the
 endpoint does not list comes back as the failure `Redirected`, with its
-status and its `Location`, for the caller to follow or not.
+status and its `Location`. `callWith` follows redirects, under the rules
+below.
 
 **A peer that vanishes.** http-client sets no TCP keepalive, and a call to
 a machine that went off the network waits for ever: no read fails. Every
@@ -790,6 +793,251 @@ function of the store's client over `call`, not of warpy.
 
 **Rejected: wreq** (the present client): it brings lens and a second
 HTTP layer over http-client for what is a few calls of http-client.
+
+### Calls that recover
+
+`call` sends one request and says what came of it. Some answers say what
+to do next for the call to succeed: wait and ask again, ask at another
+address, or ask again with a credential read afresh. `callWith` takes those
+steps for the caller, by fixed rules taken from HTTP, within bounds that the
+caller sets, and gives what `call` gives: the value, or the failure of the
+last request, of the same type.
+
+```haskell
+data Recovery = Recovery
+  { maxRequests :: Int,        -- the most requests a call sends, redirects included: 10
+    maxRedirects :: Int,       -- the most redirects it follows: 5
+    maxWaiting :: Int,         -- the most microseconds it waits, all waits together: 60 s
+    backoff :: Int -> Int,     -- the wait before the nth repeat when the server names none:
+                               --   1 s, doubled at each repeat, up to 32 s
+    repeatable :: Bool,        -- the call may be sent twice whatever its method: False
+    sleep :: Int -> IO (),     -- how to wait: threadDelay
+    clock :: IO UTCTime,       -- the time now, for a Retry-After that is a date
+    onStep :: Step -> IO ()    -- told each step before it is taken, for a log: nothing
+  }
+data Step
+  = Waiting Status Int              -- "not now": the next request after so many microseconds
+  | Repeating Text Int              -- nothing sent, or no answer to a repeatable request
+  | Following Status Method Text    -- a redirect: the next request, its method and URL
+  | RereadingCredential             -- a 401: the credential read again, once
+  | GivingUp Int Text               -- the call ends after so many requests, and why
+defaultRecovery :: Recovery
+callWith     :: Recovery -> Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
+callEachWith :: Recovery -> Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
+connectWith  :: Recovery -> Client e -> SocketEndpoint i up down -> i -> (Channel up down -> IO a)
+             -> IO (Either (Failure e) a)
+exchangeWith :: Recovery -> Transport -> ByteString -> ByteString -> L.ByteString -> IO Exchanged
+rpcWith      :: Recovery -> RpcClient -> Method p r -> p -> IO (Either RpcFailure r)   -- Warpy.Rpc
+runBatchWith :: Recovery -> RpcClient -> Batch a -> IO (Either RpcFailure a)           -- Warpy.Rpc
+```
+
+The easy case is one line: `callWith defaultRecovery client endpoint input`.
+A `POST` that only reads, and a log of each step:
+`callWith defaultRecovery {repeatable = True, onStep = logStep} client search query`.
+
+**The words.** A method is *safe* when a request of it changes nothing on
+the server: `GET`, `HEAD`, `OPTIONS`, `TRACE` (RFC 9110, section 9.2.1). It
+is *idempotent* when sending it twice does what sending it once does: the
+safe ones, and `PUT` and `DELETE` (9.2.2). `POST` is neither: a `POST` sent
+twice may make two payments. The *origin* of a URL is its scheme, host and
+port (4.3.1): `https://a.example` and `https://a.example:8443` are two
+origins, and so are `http://localhost` and `http://127.0.0.1`. A
+*redirect* is an answer of status 3xx whose `Location` header names where
+to ask instead (15.4, 10.2.2). `Retry-After` is a header that says how long
+to wait before asking again: a number of seconds, or a date (10.2.3). A
+*proxy* or *gateway* is a server that passes requests on to another.
+
+**The rules.** Every rule acts only on an answer whose status the endpoint
+does not list as its own: the 503 of a health report that the endpoint
+describes is its answer, and is returned.
+
+| What came back | What `callWith` does | Why |
+|---|---|---|
+| 429 Too Many Requests (RFC 6585, section 4) | waits `Retry-After`, or the backoff, and sends again, whatever the method | the server refused to work on the request: it did nothing |
+| 503 Service Unavailable with `Retry-After` (9110, 15.6.4) | waits that long and sends again, whatever the method | the server says that it did not handle the request, and when to come back |
+| 503 without `Retry-After` | the backoff, then again, for an idempotent or repeatable request only | a proxy answers 503 when its connection to the server broke after it passed the request on (Envoy's "upstream connect error or disconnect/reset before headers"): the server may have run it. A node's "Work queue depth exceeded" is such a 503 |
+| 408 Request Timeout (15.5.9) | the backoff, then again, whatever the method | the server did not get the whole request, so did nothing; the section lets the client repeat it, on a new connection if the old one is no longer usable |
+| 413 Content Too Large with `Retry-After` (15.5.14) | waits that long and sends again | the section: the header says that the condition is temporary. Without it, 413 is the answer |
+| 502 Bad Gateway, 504 Gateway Timeout (15.6.3, 15.6.5) | `Retry-After` or the backoff, then again, for an idempotent or repeatable request only | the gateway may have passed the request on before it failed |
+| 301 Moved Permanently, 302 Found (15.4.2, 15.4.3) | followed for a safe method, which is kept; for another, the failure `Redirected`, with the location | below |
+| 303 See Other (15.4.4) | a `GET` of the location (a `HEAD` stays a `HEAD`), without a body, its answer read as the endpoint's | the section: the answer to the request is at the location, to be read with `GET` |
+| 307 Temporary Redirect, 308 Permanent Redirect (15.4.8, 15.4.9) | the same method and the same body at the location | these codes exist so that the method does not change |
+| any redirect with `Retry-After` | waits that long before it follows | 10.2.3: the least time to wait before the redirected request |
+| 401 Unauthorized (15.5.2) to a credential read at each request (`EachRequest`) | the credential read again and the request sent again, at once, once a call | a node writes a new cookie at each start, and one written between the read and the send is refused; the second read gets the new one. A fixed credential would be refused again |
+| no connection made, or no credential read (`Unreachable`) | the backoff, then again, whatever the method | nothing was sent |
+| sent, and no whole answer (`Unanswered`) | the backoff, then again, for an idempotent or repeatable request only | the server may have run it; RFC 9110 (9.2.2): a client "SHOULD NOT automatically retry a request with a non-idempotent method unless it has some means to know" that it is in fact idempotent. A kept connection that the server closed while idle ends so |
+| anything else | returned | a 404, a 500, an error of the API, a body that does not decode |
+
+A *repeatable* request is one of an idempotent method, or one of a call
+whose policy says `repeatable = True`: the caller knows that its `POST`
+only reads, as most methods of JSON-RPC do. warpy cannot know it: HTTP
+gives `POST` no such promise.
+
+**The bounds.** At most `maxRequests` requests (the first is always sent),
+`maxRedirects` redirects, and `maxWaiting` microseconds of waiting, all the
+waits of the call together. A wait that would go over what is left is not
+waited: the call ends at once with the failure that asked for it, so that a
+server that says "come back in an hour" gets an answer to the caller now,
+not an hour of silence. The time of each request is bounded apart, by the
+transport's `timeout`: the longest a call can take is `maxRequests` times
+that bound, plus `maxWaiting`. A date of `Retry-After` is read in the three
+forms that 5.6.7 makes a recipient read; a date past is no wait, a year of
+two digits is the latest that is no more than 50 years ahead, as that
+section says, and a value that is neither a number nor a date counts as
+none. The default figures: Google asks the clients of its APIs for an
+exponential backoff of 1, 2, 4, 8 ... seconds up to 32 or 64, with a random
+part; warpy's default is that without the random part, which a caller adds
+in `sleep` (upwards only, so that a wait a server asked is kept). Five
+redirects is the limit that RFC 2068 (10.3) set, and that RFC 9110 (15.4)
+notes some clients still keep. Ten requests leave room for five redirects and
+the repeats of a few "not now".
+
+**Waits.** A wait goes through `sleep`, `threadDelay` unless set: a test
+records the waits instead of sleeping, and an asynchronous exception thrown
+to the calling thread during a wait (`cancel`, `timeout`) ends the call at
+once, as it ends `threadDelay`. The wrapper catches no exception of its own:
+those of a request are already values.
+
+**Redirects, safely.** The location is resolved against the URL of the
+request, as RFC 3986 (section 5) resolves a reference, so `Location:
+../up` works. The credential of the transport (`Authorization`) goes only
+to the transport's own origin; a request that a redirect sends elsewhere
+goes without it, and without any `Authorization`, `Proxy-Authorization` or
+`Cookie` header that the endpoint itself wrote. A redirect back to the
+transport's origin carries the credential again, read again if it is read
+at each request. Refused, the call ending with `Redirected`: `https` to
+`http`, which would send the request in clear; `https` on a transport made
+for `http`, which holds no TLS settings, so that the caller who meant
+`https` gives its URL (and its authorities, if a private one signs the
+server); on a transport of a Unix socket, any other origin, since its
+connections go to the socket whatever the URL; a location with a user and
+password, which 4.2.4 tells a recipient to treat as an error (it hides the
+real host from a reader); a scheme other than `http` and `https`; a loop
+(a redirect to a URL that the call already asked with the same method);
+and a redirect past the bound. A hop to another host over `https` is
+checked against the same authorities as the first: a transport that trusts
+a private authority reaches another host only if that authority signed it.
+The hook is told why, in `GivingUp`.
+
+**Why a 301 or a 302 of a `POST` is not followed.** RFC 9110 keeps the
+method on a 301 or a 302, and lets a user agent change a `POST` into a
+`GET` "for historical reasons" (15.4.2, 15.4.3): browsers do, and servers
+that answer a form with a 302 rely on it (the form ran, and its result is
+at the location). Sending the `POST` again there might run it twice;
+sending a `GET` instead changes what the typed call means, and its answer
+is not the endpoint's. Neither is safe, so neither is done: the call gives
+`Redirected` with the location, and the caller decides. A server that
+means "the same request there" answers 307 or 308, and one that means "the
+result is there" answers 303, and both are followed. A safe method is
+followed, keeping its method: it changes nothing wherever it lands.
+
+**Lists and WebSockets.** `callEachWith` recovers only what comes before
+the first item of the list: a redirect or a 503 before any item is the case
+of `callWith`; once an item has been handed over, a failure ends the call,
+since the callback cannot be told to forget what it got. `connectWith`
+recovers only the handshake of the WebSocket: a refusal of the handshake
+(a 503, a redirect, a 401) or a connection not made; once the action has
+started, a failure ends the call. A redirect of the handshake is followed
+as a redirect of a `GET` (RFC 6455, section 4.1, leaves that to the
+client), on an `http` or `https` location.
+
+**JSON-RPC.** `rpcWith` and `runBatchWith` send their `POST` through
+`exchangeWith`, with the same rules: a 429, a 503 with `Retry-After`, a
+server not reached, a 401 to a cookie read at each request, and a 307 or a
+308 are recovered; a 503 without `Retry-After`, and a call that got no whole
+answer, only if the policy says `repeatable`. An error object of the server
+is its answer, never recovered: which codes mean "not now", as the -28 of a
+node that warms up, is the application's.
+
+**Bodies.** Every request body of warpy is in memory (a lazy `ByteString`
+that the endpoint's codec wrote), so a repeat or a 307 sends it again
+whole. No path of warpy streams a request body; one that did could not be
+sent twice, and would have to be refused a repeat.
+
+**What the caller gives up.** A caller of `callWith` does not know which
+request a failure came from, nor how many were sent: it gets the failure
+of the last one, of the same type as `call`'s, so that code that matches
+on `Failure` works unchanged. The hook says the rest: each step before it
+is taken, and, when the wrapper stops on something that it could have
+acted on (a bound, a redirect it may not follow, a request that may not be
+sent twice), a `GivingUp` with the number of requests and why. A failure
+that no rule acts on (a 404) ends the call without that step.
+
+**Built, or rejected, of what else HTTP offers.**
+
+- 202 Accepted with a status monitor (15.3.3): rejected. The request was
+  accepted; asking a monitor until the work is done is a protocol of the
+  API, with its own resource, not a recovery of this request.
+- Range requests to resume a body cut short (section 14, 206): rejected.
+  Resuming needs a representation pinned by a validator (an `ETag` with
+  `If-Range`) and a server that serves ranges, and an API computes its
+  answers per request. An answer cut short is asked again whole when the
+  request is repeatable.
+- `Expect: 100-continue` (10.1.1): rejected. It spares sending a large body
+  to a server that would refuse it; warpy's bodies are small and in memory,
+  and it would add a wait for an interim answer that some servers never
+  send.
+- Conditional requests (section 13; 304, 412): rejected. They serve caches
+  and guard against lost updates; warpy keeps no cache, and a 412 is the
+  API's answer to a precondition that the caller wrote.
+- 426 Upgrade Required (15.5.22, 7.8): rejected. It asks for another
+  protocol on the connection (TLS by RFC 2817, or a later HTTP);
+  http-client speaks HTTP/1.1 only, and the way to TLS is an `https` URL.
+- 407 Proxy Authentication Required (15.5.8): rejected. warpy holds no
+  credential for a proxy. (http-client's managers take a proxy from the
+  environment, `http_proxy`, and warpy's transports keep that default;
+  that is a question apart from this one.)
+- The `RateLimit` and `RateLimit-Policy` header fields (the IETF draft
+  draft-ietf-httpapi-ratelimit-headers): rejected. A draft, and they tell
+  the quota left for later requests, not when to send this one, which
+  `Retry-After` tells and is acted on.
+- 421 Misdirected Request (15.5.20): rejected. It answers a request sent on
+  a connection made for another origin; http-client keeps connections by
+  host, port and scheme, so a repeat would get the same answer.
+- 425 Too Early (RFC 8470, section 5.2): rejected. A server answers it only
+  to a request sent in the early data of TLS 1.3, which warpy's TLS never
+  sends; it is returned as any other status.
+- 300 Multiple Choices (15.4.1): rejected. Choosing among representations
+  is the API's; `call` gives `Redirected` when it names a `Location`.
+- 305 Use Proxy and 306 (15.4.6, 15.4.7): deprecated, and unused. Not
+  followed.
+- 500 Internal Server Error (15.6.1): rejected. A fault of the server, not
+  a passing state that HTTP names; and the nodes answer every error of
+  JSON-RPC 1.0 under 500, so a repeat would repeat every error.
+- Other schemes of authentication on a 401 (`WWW-Authenticate`, 11.6.1,
+  as Digest): rejected. The credential is the transport's (Basic, Bearer,
+  read at each request), and no server of warpy's users asks for another.
+- Cookies kept along a chain of redirects, as http-client keeps them:
+  rejected. A session is the API's; the wrapper sends what the endpoint
+  wrote.
+- `Alt-Svc` (RFC 7838): rejected. A way to reach the same server faster,
+  not a recovery.
+
+**Rejected: retries inside `call`.** `call` would no longer say what came
+of one request: `Unreachable` and `Unanswered` would describe the last of
+several, and a caller that must not send twice could not say so. The
+wrapper is beside `call`, asked for by name. **Rejected: changing a `POST`
+into a `GET` on a 301 or a 302**, as browsers and http-client do: above.
+**Rejected: following a 301 or a 302 for `PUT` and `DELETE`**, which are
+idempotent: the server may mean "the result is there", and a `PUT` at that
+address would write where it was not meant to; only a safe method changes
+nothing wherever it lands. **Rejected: a failure "gave up after n
+requests"**, a new constructor wrapping the last failure: it would change
+the type that callers match on, for what the hook says. **Rejected: a
+random part in the default backoff**: it needs a source of randomness that
+warpy does not otherwise use, and its users are few clients of one server
+each, where a herd of clients waking at once does not arise; `sleep` takes
+one. **Rejected: a bound on the whole time of a call** in place of
+`maxWaiting`: it needs the clock in the loop, and its tests would time real
+requests; each request is bounded by the transport's `timeout`, and the
+waits by `maxWaiting`. **Rejected: following `http` to `https` on a
+transport made for `http`**: it would need TLS settings that the caller did
+not give (which authorities to trust); the location comes back, and the
+caller fixes its URL. **Rejected: the application's own "not now"** (an
+error object -28, an error of the API that means busy) in the rules: they
+are HTTP's; an application wraps `callWith` or `rpcWith` for its own
+codes. **Rejected: a type class or a monad for the policy**: a record of
+plain values, changed with a record update.
 
 ## 7. OpenAPI and schemas
 
