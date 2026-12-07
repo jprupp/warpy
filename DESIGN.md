@@ -416,9 +416,12 @@ no body for a `HEAD`, as `autohead` does for the store today. `OPTIONS` and
 the CORS headers stay WAI middleware, as they are in the store (`preflight`,
 `anyOrigin`): warpy ships `Warpy.Cors` with the store's policy (any origin,
 `204` to any `OPTIONS`) because every public JSON API needs one, and the
-application composes it. Compression stays the application's middleware
-(the store uses wai-extra's `gzip`, except on `/events`): warpy does not
-depend on wai-extra, whose dependencies a client would pay for.
+application composes it. Compression is WAI middleware too, and
+warpy-server ships it as `Warpy.Compression`: zstd or gzip, as the client's
+`Accept-Encoding` asks (RFC 9110, section 12.5.3), compressed as a stream
+so that a long answer still leaves piece by piece. The application
+composes it like `Warpy.Cors` and may exempt requests (the store exempts
+`/events`). The client package does not depend on it.
 
 ## 3. Errors
 
@@ -1567,8 +1570,10 @@ all, the boot packages of GHC counted, most of them the TLS stack (tls,
 crypton and its x509 packages). warpy opens its TLS connections itself, for
 keepalive and for `wss`, and so depends on crypton-connection and tls
 directly instead of through http-client-tls, which brings the same. `warpy-server` adds async,
-file-embed, wai, wai-websockets, warp: 31 more packages, among them
-http2, wai-extra and wai-app-static, which wai-websockets brings. Not wreq,
+file-embed, streaming-commons, wai, wai-websockets, warp, zstd: 32 more
+packages, among them http2, wai-extra and wai-app-static, which
+wai-websockets brings, and zstd, which compiles the C sources of zstd that
+it carries and so needs no library of the system. Not wreq,
 not lens, not the `yaml` package (tests only), not warp-tls (TLS is the
 application's, as it is in the store).
 
@@ -1624,7 +1629,7 @@ over `Warpy.Client`. The request types of `WebCommon` (`GetBlock`,
 and `WebClient`'s `apiCall` go, after a release in which `apiCall` is
 `call` underneath. haskoin-store keeps the handlers, admission
 (`around`, with `Cost` as its metadata), fleets, health checks, and the
-middleware (gzip, logging, date). Its `Web/Router.hs`, `Web/Pieces.hs` and
+middleware (compression through `Warpy.Compression`, logging, date). Its `Web/Router.hs`, `Web/Pieces.hs` and
 `Web/Docs.hs` go, replaced by warpy-server; `swagger.yaml` goes, replaced by
 the generated file (the owner, 2026-12-05: "we move to the warpy version").
 
