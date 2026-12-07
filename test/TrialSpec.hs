@@ -149,9 +149,9 @@ spec = describe "trial requests" $ do
   it "send a parameter with its example, or with its default" $ do
     let item = [t.request | t <- trialRequests [document getItem]]
     item `shouldBe` [Right (TrialRequest ["item", "7"] [("brief", "false")] [] Nothing)]
-  it "leave a parameter of a list out when its default is the empty list" $ do
+  it "send the default of a parameter in place of its example, but an empty one" $ do
     let q = [r.query | t <- trialRequests [document (listItems limits)], Right r <- [t.request], t.method == "GET"]
-    q `shouldBe` [[("order", "ascending"), ("limit", "100"), ("offset", "0")]]
+    q `shouldBe` [[("tags", "light"), ("order", "ascending"), ("limit", "100"), ("offset", "0")]]
   it "name a required part without an example as blank" $ do
     [t.request | t <- trialRequests [document numbers]] `shouldBe` [Left ["count"]]
     [t.request | t <- trialRequests [document rawTx]] `shouldBe` [Left ["txid"]]

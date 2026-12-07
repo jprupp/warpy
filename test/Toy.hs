@@ -237,11 +237,13 @@ listItems lim =
     request =
       ListItems
         <$ segment "items"
-        <*> doc "Only items with one of these tags" (defaulted "tags" [] tagList (.tags))
+        -- an example of a parameter whose default is empty, which the file
+        -- does not show, and of one whose default wins on the page
+        <*> doc "Only items with one of these tags" (defaulted "tags" [] tags (.tags))
         <*> defaulted "order" Ascending orderCodec (.order)
-        <*> doc "How many items, at most" (defaulted "limit" 100 limitCodec (.limit))
+        <*> doc "How many items, at most" (defaulted "limit" 100 (withCodecExamples [10] limitCodec) (.limit))
         <*> defaulted "offset" 0 (bounded "Word32") (.offset)
-    tagList = separatedOrEmpty "|," textCodec
+    tags = withCodecExamples [["light"]] (separatedOrEmpty "|," textCodec)
     orderCodec = enumCodec "Order" [("ascending", Ascending), ("descending", Descending)] $ \case
       Ascending -> "ascending"
       Descending -> "descending"

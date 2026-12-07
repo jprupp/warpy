@@ -45,6 +45,12 @@ asText = \case
   A.String t -> t
   _ -> ""
 
+-- | The keys of an object, in order.
+keysAt :: A.Value -> Maybe [T.Text]
+keysAt = \case
+  A.Object o -> Just (map K.toText (KM.keys o))
+  _ -> Nothing
+
 -- | The items of an array.
 arrayAt :: A.Value -> Maybe [A.Value]
 arrayAt = \case
@@ -162,9 +168,9 @@ spec = describe "the OpenAPI file" $ do
       let items = at ["paths", "/items", "post", "requestBody"] v
           balance = at ["paths", "/compat/balance", "post", "requestBody"] v
           form = ["content", "application/x-www-form-urlencoded", "schema"]
-      (at (form <> ["properties"]) =<< items) `shouldBe` Just (A.object [])
+      (keysAt =<< at (form <> ["properties"]) =<< items) `shouldBe` Just ["limit", "tags"]
       (at ["description"] =<< items)
-        `shouldSatisfy` maybe False (\d -> all (`T.isInfixOf` asText d) ["`tags`", "`order`", "`limit`", "`offset`"])
+        `shouldSatisfy` maybe False (\d -> all (`T.isInfixOf` asText d) ["`order`", "`offset`"])
       (at (form <> ["properties", "active", "examples"]) =<< balance) `shouldBe` Just (A.toJSON [["mabc" :: T.Text]])
       (at (form <> ["required"]) =<< balance) `shouldBe` Just (A.toJSON ["active" :: T.Text])
     it "says what an error means for one endpoint, with its body" $ withFile $ \v -> do

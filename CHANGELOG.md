@@ -19,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a reader tried an operation (`limit=0`, `brief=true`).
 - The file writes what Swagger UI needs to send valid requests: the example
   of a list in one parameter as an array of its items (Swagger UI left the
-  field empty), a default above 2^53 as a string, the example `""` for a
+  field empty), no empty default (Swagger UI sent it in place of the
+  example), a default above 2^53 as a string, the example `""` for a
   body of text without one (Swagger UI sent the word `string`), and, for
   the form of an endpoint answered under `POST` too, only the required
   fields and those with an example, each with it, and the others named in

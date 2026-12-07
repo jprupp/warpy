@@ -1254,10 +1254,10 @@ hold `trialRequests` to):
 
 | In the file | What the page sends |
 | --- | --- |
-| `examples` of a parameter | the first, required or not |
+| `default` of the schema of a parameter | the default, required or not, even with an example; `""` is not sent |
+| a required parameter of an `enum` without a default | its first word, even with an example |
+| `examples` of another parameter | the first, required or not |
 | `examples` of the schema of a parameter | nothing: ignored |
-| `default` of the schema of a parameter | the default, required or not |
-| a parameter of an `enum` | its default, else if required its first word (whatever its example), else its example |
 | a list (`style: form`) whose example is a string | nothing: the field stays empty |
 | a list whose example is an array | the items, joined with commas |
 | a required parameter with none of these | nothing: the operation is not sent |
@@ -1271,7 +1271,9 @@ hold `trialRequests` to):
 | an integer above 2^53 | the number as JavaScript rounds it |
 
 The generator writes the file to match: the example of a list is an array
-of its items; a default above 2^53 is a string; a body of text without an
+of its items; an empty default is not written, since it says no more than
+leaving the parameter out and would take the place of the example; a
+default above 2^53 is a string; a body of text without an
 example has the example `""`, which the page leaves blank. A form, whose
 fields Swagger UI always sends and fills with samples, lists only the
 required fields and those with an example, and its description names the

@@ -72,7 +72,6 @@ module Warpy.OpenApi
   )
 where
 
-import Control.Applicative ((<|>))
 import Data.Aeson (Value)
 import Data.Aeson qualified as A
 import Data.ByteString (ByteString)
@@ -436,7 +435,9 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
     paramSchema p =
       let base = schemaTree (if p.isRepeated then p.schema {shape = SArray p.schema} else p.schema)
        in case (base, p.defaultText) of
-            (TObject kvs, Just d) -> TObject (kvs <> [("default", defaultOf p.schema d)])
+            -- an empty default says no more than leaving the parameter out,
+            -- and Swagger UI would send it in place of the example
+            (TObject kvs, Just d) | not (T.null d) -> TObject (kvs <> [("default", defaultOf p.schema d)])
             _ -> base
     bodyTree o b =
       TObject
@@ -606,11 +607,11 @@ data TrialRequest = TrialRequest
 -- that Swagger UI follows to fill the fields of a trial, as warpy's tests
 -- observed them in the page (@scripts\/swagger-trials.js@):
 --
--- * a parameter of a fixed set of words ('Warpy.Schema.enum') is sent with
---   its default if it has one, with the first word if it is required, and
---   with its first example otherwise;
--- * another parameter is sent with its first example, or its default, and
---   left out when it has neither; an empty text is not sent;
+-- * a parameter is sent with its default if the file shows one, even if it
+--   has an example (the file shows no empty default); else, if it is of a
+--   fixed set of words ('Warpy.Schema.enum') and required, with the first
+--   word, even if it has an example; else with its first example; and it is
+--   left out when it has none;
 -- * the body is its first example ('Warpy.Endpoint.exampleRequests'); a
 --   body without one is blank;
 -- * the operation under @POST@ of an endpoint answered under @POST@ too
@@ -666,14 +667,11 @@ trialRequests ds = concat [trials o | DescribedHttp o <- ds]
 -- | What the page sends for a parameter when the reader types nothing: see
 -- 'trialRequests'.
 pageValue :: ParamDoc -> Maybe Text
-pageValue p = case p.schema.shape of
-  SEnum ws
-    | Just d <- p.defaultText -> nonEmpty d
-    | p.isRequired -> listToMaybe ws
-    | otherwise -> listToMaybe p.exampleTexts
-  _ -> listToMaybe p.exampleTexts <|> (nonEmpty =<< p.defaultText)
-  where
-    nonEmpty t = if T.null t then Nothing else Just t
+pageValue p = case p.defaultText of
+  Just d | not (T.null d) -> Just d
+  _ -> case p.schema.shape of
+    SEnum ws | p.isRequired -> listToMaybe ws
+    _ -> listToMaybe p.exampleTexts
 
 -- | The target of a trial request, its path and its query encoded as an
 -- HTTP request line has them: @\/block\/0000...?notx=false@.
