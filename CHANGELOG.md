@@ -107,6 +107,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and on Linux such a socket fails at once with EAGAIN in that case. On the
   non-threaded runtime, and off Linux, the connection is made as before and
   fails (`unixTransport` says why).
+- `openUnix`, beside `connectTcp`: a socket connected to a Unix path, with
+  the wait for room that `unixTransport` has when the listener's queue is
+  full, for a client of another protocol (a ZeroMQ subscriber) that would
+  otherwise fail at once with EAGAIN. Fails with `CannotConnect`.
 - `EachRequest` credentials, read before each request, and `basicFile`
   for a file of `user:password` such as a node's cookie file.
 - WebSocket over TLS (`wss`) in `connect`, for a base URL of `https`.

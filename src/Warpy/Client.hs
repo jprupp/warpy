@@ -51,8 +51,9 @@
 -- invents no timer. A Unix socket whose listener is busy, its queue of
 -- waiting connections full, makes the connection wait until the listener
 -- accepts, as a blocking socket does, and that bound or the cancellation of
--- the call ends the wait ('unixTransport'). A credential may be read again before each request
--- ('EachRequest'), as a node's cookie file must be. No failure holds the
+-- the call ends the wait ('unixTransport'); 'openUnix' gives a client of
+-- another protocol the same connection. A credential may be read again
+-- before each request ('EachRequest'), as a node's cookie file must be. No failure holds the
 -- credentials: the errors of http-client are described by what went wrong,
 -- never by the request, whose headers hold them.
 --
@@ -138,6 +139,7 @@ module Warpy.Client
     unixTransport,
     withTimeout,
     connectTcp,
+    openUnix,
     CannotConnect (..),
 
     -- * Clients
@@ -460,14 +462,26 @@ connectTcp host port = opening $ do
         S.connect sock (S.addrAddress a)
         return sock
 
--- | A connection to a Unix socket. Fails with t'CannotConnect'.
+-- | A connection to a Unix socket, the one that 'unixTransport' makes for
+-- each of its connections. Fails with t'CannotConnect'; the caller closes
+-- the socket.
+--
+-- It is exported for a client of another protocol over a Unix socket (a
+-- subscriber of ZeroMQ, say), which would otherwise call @connect@ of the
+-- package network and fail at once whenever the listener is busy. It makes
+-- the socket itself rather than taking one, so that the caller cannot
+-- hand it a socket of another family or type, and so that a failure closes
+-- what it made.
 --
 -- A listener whose queue of waiting connections is full makes the client
 -- wait for room, as it would with any blocking socket: until the server
 -- accepts, or the caller's bound on the call passes ('timeout'), or the
--- calling thread is cancelled. It does not fail at once. See 'connectUnix'
--- for how, and for where it cannot (the non-threaded runtime, and systems
--- other than Linux: there a busy listener fails the connection).
+-- calling thread is cancelled. It does not fail at once, as a socket of
+-- the package network, non-blocking, does on Linux with EAGAIN: the one
+-- call of @connect@ is made blocking, an interruptible foreign call that an
+-- asynchronous exception ends. Where that cannot be done, on the
+-- non-threaded runtime and on systems other than Linux, a busy listener
+-- fails the connection; link with @-threaded@.
 openUnix :: FilePath -> IO S.Socket
 openUnix file = opening $
   bracketOnError (S.socket S.AF_UNIX S.Stream S.defaultProtocol) S.close $ \sock -> do

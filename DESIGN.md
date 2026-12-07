@@ -711,7 +711,8 @@ On http-client, with connections that warpy opens itself: TCP with
 keepalive, TLS (crypton-connection, over that socket, checked against the
 certificates of the system, loaded for `https` only: megabytes that a
 client of a local node does not need), or a Unix socket (a busy listener makes
-the connection wait for room, not fail). A call renders the request from the
+the connection wait for room, not fail; `openUnix` exports that
+connection, beside `connectTcp`, for clients of other protocols). A call renders the request from the
 endpoint and the input, sends it, and reads the answer with the response
 codec, or with the error codec when the status is not one that the response
 lists. Every failure is a value; no exception leaves `call` for anything the

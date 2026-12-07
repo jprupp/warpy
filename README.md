@@ -243,7 +243,8 @@ postNote =
   (`withFields`), and the JSON codecs `nullableJson` and `booleanJson`.
 - **The client** over TCP with keepalive, TLS or a Unix socket (a listener
   that is busy makes a connection wait for room, as a blocking socket does,
-  until the call's bound or its cancellation), WebSocket over TLS included,
+  until the call's bound or its cancellation; `openUnix` gives such a
+  connection to a client of another protocol), WebSocket over TLS included,
   trusting the system's certificate authorities or a private one, with a
   bound on a call that the caller gives (none unless given), and credentials
   that never show in a log or a failure and may be read again before each

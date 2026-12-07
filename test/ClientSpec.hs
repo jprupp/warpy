@@ -2,7 +2,7 @@ module ClientSpec (spec) where
 
 import Control.Concurrent (yield)
 import Control.Concurrent.Async (Async, async, asyncThreadId, cancel, poll, wait)
-import Control.Exception (bracket, finally)
+import Control.Exception (bracket, finally, try)
 import Control.Monad (replicateM, unless, void)
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString qualified as BS
@@ -315,6 +315,26 @@ spec = do
             accepting
             mapM wait calls `shouldReturn` replicate 8 (Right 100))
           `finally` mapM_ cancel calls
+    it "opens a socket for another protocol that waits for room too (openUnix)" $ do
+      handlers <- toyHandlers
+      withBusyUnixServer (endpoints toyErrors handlers) $ \file accepting -> do
+        opened <- async (openUnix file)
+        (do
+            settled [opened]
+            poll opened >>= (`shouldSatisfy` null)
+            accepting
+            sock <- wait opened
+            (do
+                SB.sendAll sock "GET /compat/q/getblockcount HTTP/1.1\r\nHost: localhost\r\n\r\n"
+                BS.take 12 <$> SB.recv sock 4096 `shouldReturn` "HTTP/1.1 200")
+              `finally` S.close sock)
+          `finally` cancel opened
+    it "says that a Unix socket that is not there cannot be connected to (openUnix)" $ do
+      tmp <- getTemporaryDirectory
+      r <- try (openUnix (tmp <> "/warpy-test-absent.sock"))
+      r `shouldSatisfy` \case
+        Left (CannotConnect why) -> "does not exist" `T.isInfixOf` why
+        Right _ -> False
     it "ends a wait for room when the caller's bound passes" $ do
       handlers <- toyHandlers
       withBusyUnixServer (endpoints toyErrors handlers) $ \file _ -> do
