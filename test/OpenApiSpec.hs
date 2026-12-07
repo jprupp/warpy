@@ -39,6 +39,12 @@ at _ _ = Nothing
 everyError :: [ToyError]
 everyError = [NotFound, UserError "x", ServerError, TooLarge, Conflict ["a"], WrongMethod ["GET"], Busy]
 
+-- | The text of a JSON string, or nothing.
+asText :: A.Value -> T.Text
+asText = \case
+  A.String t -> t
+  _ -> ""
+
 -- | The items of an array.
 arrayAt :: A.Value -> Maybe [A.Value]
 arrayAt = \case
@@ -131,9 +137,36 @@ spec = describe "the OpenAPI file" $ do
     it "shows the body of an example request as the client renders it" $ withFile $ \v ->
       at ["paths", "/notes", "post", "requestBody", "content", "text/plain", "examples", "example1", "value"] v
         `shouldBe` Just "0102ff"
-    it "shows the example given where a parameter is used" $ withFile $ \v -> do
+    it "shows the example given where a parameter is used, and none where none is given" $ withFile $ \v -> do
       let params = arrayAt =<< at ["paths", "/item/{id}", "get", "parameters"] v
-      (map (at ["examples", "example1", "value"]) <$> params) `shouldBe` Just [Just "7", Just "true"]
+      (map (at ["examples", "example1", "value"]) <$> params) `shouldBe` Just [Just "7", Nothing]
+    it "shows an example of a parameter only if its codec reads it back, and none in its schema" $ do
+      let picky =
+            Codec "Word" (withExamples ["in the schema"] string) (\t -> if t == "ok" then Right t else Left "no") id
+              (const Nothing) ["ok", "bad"]
+          e = get "A word" (segment "word" *> required "w" picky id) (text textCodec)
+          param = at ["paths", "/word", "get", "parameters"] =<< either (const Nothing) (Just . toValue)
+            (openApi toyInfo toyErrors [document e])
+      (map (at ["examples"]) <$> (arrayAt =<< param))
+        `shouldBe` Just [Just (A.object [("example1", A.object [("value", "ok")])])]
+      (map (at ["schema", "examples"]) <$> (arrayAt =<< param)) `shouldBe` Just [Nothing]
+    it "shows an example of a list in one parameter as an array of its items" $ withFile $ \v -> do
+      let params = arrayAt =<< at ["paths", "/compat/balance", "get", "parameters"] v
+      (map (at ["examples", "example1", "value"]) <$> params) `shouldBe` Just [Just (A.toJSON ["mabc" :: T.Text])]
+    it "shows an empty example for a body of text that has none, which Swagger UI leaves blank" $ do
+      let e = post "A note" (segment "note" *> body (textBody "text/plain" 100 hex) id) (text textCodec)
+          content = at ["paths", "/note", "post", "requestBody", "content", "text/plain"]
+            =<< either (const Nothing) (Just . toValue) (openApi toyInfo toyErrors [document e])
+      (at ["example"] =<< content) `shouldBe` Just ""
+    it "lists in the form of a POST the fields with an example or required, and names the others" $ withFile $ \v -> do
+      let items = at ["paths", "/items", "post", "requestBody"] v
+          balance = at ["paths", "/compat/balance", "post", "requestBody"] v
+          form = ["content", "application/x-www-form-urlencoded", "schema"]
+      (at (form <> ["properties"]) =<< items) `shouldBe` Just (A.object [])
+      (at ["description"] =<< items)
+        `shouldSatisfy` maybe False (\d -> all (`T.isInfixOf` asText d) ["`tags`", "`order`", "`limit`", "`offset`"])
+      (at (form <> ["properties", "active", "examples"]) =<< balance) `shouldBe` Just (A.toJSON [["mabc" :: T.Text]])
+      (at (form <> ["required"]) =<< balance) `shouldBe` Just (A.toJSON ["active" :: T.Text])
     it "says what an error means for one endpoint, with its body" $ withFile $ \v -> do
       let notFound = at ["paths", "/item/{id}", "get", "responses", "404"] v
       (at ["description"] =<< notFound) `shouldBe` Just "No item has this number."

@@ -203,7 +203,22 @@ postNote =
 ```
 
 - A parameter's example is given where it is used, to its codec
-  (`withCodecExamples`), and rendered by it.
+  (`withCodecExamples`), and rendered by it; the codecs of warpy have none.
+  Swagger UI's "Try it out" sends the first example, so give only values
+  that the server answers, or none: the reader then types one.
+- `trialRequests` gives, for each operation, the request that the page of
+  the reference sends when a reader tries it without typing, or the names
+  of its blank parts. A server's test sends each to its own handlers and
+  demands success, which proves every example of its file:
+
+  ```haskell
+  forM_ [r | t <- trialRequests api, Right r <- [t.request]] $ \r ->
+    -- trialTarget r is the path and query, encoded; r.body the body
+    send r >>= (`shouldSatisfy` statusIsSuccessful)
+  ```
+
+  `DESIGN.md`, section 7, has what Swagger UI fills, as observed by
+  `scripts/swagger-trials.js` in the page.
 - A header that some errors carry, as `Retry-After` on a 503, is an
   `ErrorHeader` of the API's `Errors`: the server sends the value that it
   gives for an error, and the documentation shows it at its statuses.

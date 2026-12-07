@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- An example of a parameter is shown only if its codec writes it and reads
+  it back, and only as the parameter's own example: the schema of a
+  parameter has no examples, and `withCodecExamples` no longer adds them
+  there. The codecs of warpy (`natural`, `bounded`, `bool`, `hex`,
+  `enumCodec`, and so `flag`) have no examples, which Swagger UI sent when
+  a reader tried an operation (`limit=0`, `brief=true`).
+- The file writes what Swagger UI needs to send valid requests: the example
+  of a list in one parameter as an array of its items (Swagger UI left the
+  field empty), a default above 2^53 as a string, the example `""` for a
+  body of text without one (Swagger UI sent the word `string`), and, for
+  the form of an endpoint answered under `POST` too, only the required
+  fields and those with an example, each with it, and the others named in
+  its description (Swagger UI filled and sent every field).
+
 - `call`, `callEach`, `connect` and `exchange` send one request and follow
   no redirect. Before, http-client followed up to ten by itself: it sent the
   request again, turned a `POST` into a `GET` after a 302 or a 303, and sent
@@ -29,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `trialRequests` and `trialTarget`: the request that the page of the
+  reference sends for each operation when a reader tries it without typing,
+  or its blank parts, for a server's test that every example of its file
+  is answered. `scripts/swagger-trials.js` observes what Swagger UI sends.
 - `callWith`, `callEachWith`, `connectWith`, `exchangeWith`, and in
   `Warpy.Rpc` `rpcWith` and `runBatchWith`: calls that recover by the rules
   of HTTP, with a policy (`Recovery`, `defaultRecovery`) that bounds the

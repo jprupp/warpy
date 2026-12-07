@@ -110,7 +110,7 @@ import Network.HTTP.Types (HeaderName, RequestHeaders)
 import Warpy.Codec (Codec (..), bool)
 import Warpy.Error (ParamError (..), Place (..))
 import Warpy.Json (Json (..), decodeJson, encodeJson)
-import Warpy.Schema (Schema)
+import Warpy.Schema (Field (Field), Schema (Schema), Shape (..))
 
 -- | The description of a request, which builds an @a@ out of a request of
 -- an endpoint whose input is @i@.
@@ -156,7 +156,9 @@ data ParamDoc = ParamDoc
     defaultText :: !(Maybe Text),
     -- | whether it may come several times
     isRepeated :: !Bool,
-    -- | examples, rendered
+    -- | examples, rendered by the codec: only those that it writes and
+    -- reads back, in the order given. The schema has none: an example of a
+    -- parameter is in this list or nowhere ('Warpy.OpenApi.trialRequests')
     exampleTexts :: ![Text]
   }
 
@@ -182,19 +184,33 @@ data Incoming = Incoming
     bodyBytes :: !(Maybe L.ByteString)
   }
 
--- | The documentation of a parameter of a codec.
+-- | The documentation of a parameter of a codec. Its examples are those of
+-- the codec that it writes and reads back, rendered; the examples of its
+-- schema are dropped, so that no text reaches the documentation of a
+-- parameter without passing through the codec's own parser.
 paramDoc :: Text -> Codec a -> Bool -> ParamDoc
 paramDoc n c req =
   ParamDoc
     { name = n,
       description = Nothing,
       codecName = c.name,
-      schema = c.schema,
+      schema = withoutExamples c.schema,
       isRequired = req,
       defaultText = Nothing,
       isRepeated = False,
-      exampleTexts = [c.render x | x <- c.examples, Nothing <- [c.refuse x]]
+      exampleTexts = [t | x <- c.examples, Nothing <- [c.refuse x], let t = c.render x, isRight (c.parse t)]
     }
+
+-- | A schema without examples, at any depth.
+withoutExamples :: Schema -> Schema
+withoutExamples (Schema n d _ sh) = Schema n d [] (inner sh)
+  where
+    inner = \case
+      SArray i -> SArray (withoutExamples i)
+      SObject fs extra -> SObject [Field k (withoutExamples f) r | Field k f r <- fs] extra
+      SMap i -> SMap (withoutExamples i)
+      SAnyOf ss -> SAnyOf (map withoutExamples ss)
+      other -> other
 
 -- | The text of a value, or why the codec cannot write it.
 written :: Codec a -> a -> Either Text Text

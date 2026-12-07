@@ -1,0 +1,13 @@
+{"method":"GET","path":"/item/{id}","sent":{"method":"GET","target":"/item/7?brief=false","contentType":null,"body":""}}
+{"method":"GET","path":"/item/best","sent":{"method":"GET","target":"/item/best","contentType":null,"body":""}}
+{"method":"GET","path":"/items","sent":{"method":"GET","target":"/items?order=ascending&limit=100&offset=0","contentType":null,"body":""}}
+{"method":"POST","path":"/items","sent":{"method":"POST","target":"/items","contentType":"application/x-www-form-urlencoded","body":""}}
+{"method":"POST","path":"/notes","sent":{"method":"POST","target":"/notes","contentType":"text/plain","body":"0102ff"}}
+{"method":"GET","path":"/numbers","invalid":["count"]}
+{"method":"GET","path":"/ticks","sent":{"method":"GET","target":"/ticks","contentType":null,"body":""}}
+{"method":"GET","path":"/health","sent":{"method":"GET","target":"/health","contentType":null,"body":""}}
+{"method":"GET","path":"/dbstats","sent":{"method":"GET","target":"/dbstats","contentType":null,"body":""}}
+{"method":"GET","path":"/compat/balance","sent":{"method":"GET","target":"/compat/balance?active=mabc","contentType":null,"body":""}}
+{"method":"POST","path":"/compat/balance","sent":{"method":"POST","target":"/compat/balance","contentType":"application/x-www-form-urlencoded","body":"active=mabc"}}
+{"method":"GET","path":"/compat/q/getblockcount","sent":{"method":"GET","target":"/compat/q/getblockcount","contentType":null,"body":""}}
+{"method":"GET","path":"/compat/rawtx/{txid}","invalid":["txid"]}

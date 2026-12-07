@@ -64,7 +64,6 @@ module Warpy.Codec
 where
 
 import Control.Applicative ((<|>))
-import Data.Aeson (Value (..))
 import Data.Bits (shiftL, (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -78,7 +77,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Numeric.Natural (Natural)
-import Warpy.Schema (Schema, array, described, enum, hexString, integerBetween, string, withExamples)
+import Warpy.Schema (Schema, array, described, enum, hexString, integerBetween, string)
 
 -- | How a value is written as text, and read back.
 data Codec a = Codec
@@ -97,7 +96,9 @@ data Codec a = Codec
     -- never given a value that this refuses. The server never asks: what it
     -- reads, it has.
     refuse :: !(a -> Maybe Text),
-    -- | examples, which the documentation shows rendered
+    -- | examples, which the documentation of a parameter shows rendered,
+    -- and the page of the reference sends when a reader tries the
+    -- operation: none unless given ('withCodecExamples')
     examples :: ![a]
   }
 
@@ -124,7 +125,7 @@ natural =
       parse = digits,
       render = T.pack . show,
       refuse = const Nothing,
-      examples = [0, 10]
+      examples = []
     }
 
 -- | The decimal digits of a natural number.
@@ -151,7 +152,7 @@ bounded n =
       ,
       render = T.pack . show,
       refuse = const Nothing,
-      examples = [0]
+      examples = []
     }
 
 -- | @true@ or @false@, and nothing else.
@@ -166,7 +167,7 @@ bool =
         _ -> Left "neither true nor false",
       render = \b -> if b then "true" else "false",
       refuse = const Nothing,
-      examples = [True, False]
+      examples = []
     }
 
 -- | Bytes in lowercase hexadecimal. Uppercase digits are read too; they are
@@ -179,7 +180,7 @@ hex =
       parse = maybe (Left "not hexadecimal of whole bytes") Right . decodeHex,
       render = encodeHex,
       refuse = const Nothing,
-      examples = ["00ff"]
+      examples = []
     }
 
 -- | One of a fixed set of words.
@@ -191,7 +192,7 @@ enumCodec n table write =
       parse = \t -> maybe (Left ("not one of " <> T.intercalate ", " (map fst table))) Right (lookup t table),
       render = write,
       refuse = const Nothing,
-      examples = map snd (take 1 table)
+      examples = []
     }
 
 -- | A list in one parameter, split on any of the characters given, written
@@ -223,7 +224,7 @@ separatedOrEmpty seps c =
       parse = mapM c.parse . filter (not . T.null) . T.split (`elem` seps),
       render = T.intercalate (T.pack (take 1 seps)) . map c.render,
       refuse = firstRefusal c,
-      examples = [take 1 c.examples]
+      examples = [take 1 c.examples | not (null c.examples)]
     }
 
 -- | Why the first item of a list that a codec refuses cannot be written.
@@ -261,10 +262,18 @@ refusing check c = c {refuse = \x -> check x <|> c.refuse x}
 describedCodec :: Text -> Codec a -> Codec a
 describedCodec d c = c {schema = described d c.schema}
 
--- | Give a codec examples, shown in the documentation.
+-- | Give a codec examples, in place of those it has: the documentation of
+-- a parameter of the codec shows them, rendered by it, and the page of the
+-- reference sends the first when a reader tries the operation
+-- ('Warpy.OpenApi.trialRequests'). An example that the codec refuses to
+-- write, or does not read back, is not shown.
+--
+-- Give them where the parameter is used, and only values that the server
+-- answers: the codecs of this module have none, since a library cannot
+-- know which number or which word a server takes for a trial (@0@ for a
+-- limit may ask for every item).
 withCodecExamples :: [a] -> Codec a -> Codec a
-withCodecExamples xs c =
-  c {examples = xs, schema = withExamples [String (c.render x) | x <- xs, Nothing <- [c.refuse x]] c.schema}
+withCodecExamples xs c = c {examples = xs}
 
 -- | Bytes in lowercase hexadecimal.
 encodeHex :: ByteString -> Text

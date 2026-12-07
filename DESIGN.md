@@ -1202,8 +1202,8 @@ that writes the real thing writes it, so that it cannot disagree with the
 wire:
 
 - **Of a type.** A `Json a` carries example values, which every endpoint
-  that answers the type shows; a parameter codec carries examples, rendered
-  by it.
+  that answers the type shows. A parameter codec may carry examples too,
+  rendered by it, but those of warpy carry none: see below.
 - **Of one endpoint's answer**: `exampleAnswers :: [o] -> Endpoint i o ->
   Endpoint i o`. The generator runs the response's own `send` on each, and
   shows the body under the status and content type it is sent with: the
@@ -1221,6 +1221,72 @@ wire:
 **Rejected: examples as JSON or text in the description** (what the
 hand-written file holds): nothing checks them against the encoder, and
 they drift from it as the code changes.
+
+**Examples of parameters are tried.** Swagger UI's "Try it out" fills the
+fields of an operation from its file, and "Execute" sends them: an example
+of a parameter is not an illustration but the request that a reader sends
+first. So an example of a parameter, or of a request body, is valid on the
+server that serves the file, or absent; a required part without one is a
+blank field that the reader fills. warpy holds its side of that rule:
+
+- The example of a parameter is a value given to its codec where the
+  parameter is used (`withCodecExamples`), rendered by the codec, and shown
+  only if the codec writes it (`refuse`) and reads the text back (`parse`).
+  It is the only way in: the documentation of a parameter drops the
+  examples of its codec's schema, at any depth, so that no text reaches it
+  without passing through the parser.
+- The codecs of warpy (`natural`, `bounded`, `bool`, `hex`, `enumCodec`)
+  carry no example. A library cannot know which value a server answers: a
+  limit of `0` may ask for every item, and `true` for a flag asks for
+  another answer than the plain call.
+- `trialRequests` gives, for each operation of the file, what the page
+  sends when a reader presses "Try it out" and "Execute" without typing:
+  the method, the path, the query, the headers and the body, or the names
+  of the blank parts. It reads the values that the generator writes, by the
+  rules that Swagger UI follows, so the two cannot drift; `trialTarget`
+  encodes its path and query. A server's test fires each at its own
+  handlers and demands success: that proves every example of its file.
+
+What Swagger UI 5.36.0 fills, observed in the page by
+`scripts/swagger-trials.js` (headless Chrome, puppeteer) on files made for
+it, and on the toy API's (`test/data/toy-trials.jsonl`, which the tests
+hold `trialRequests` to):
+
+| In the file | What the page sends |
+| --- | --- |
+| `examples` of a parameter | the first, required or not |
+| `examples` of the schema of a parameter | nothing: ignored |
+| `default` of the schema of a parameter | the default, required or not |
+| a parameter of an `enum` | its default, else if required its first word (whatever its example), else its example |
+| a list (`style: form`) whose example is a string | nothing: the field stays empty |
+| a list whose example is an array | the items, joined with commas |
+| a required parameter with none of these | nothing: the operation is not sent |
+| a field of a form | always a value: its schema's first example, else its default, else a sample (below) |
+| an example of the media type of a form | nothing: ignored |
+| (a sample of a schema) | `string`, `0`, the first word of an enum, a random text of its pattern |
+| a body of text without an example | a sample of its schema: `string` |
+| a body of text whose example is `""` | nothing: the operation is not sent |
+| a body of JSON without an example | a sample of its schema; `""` or `null` are sent as JSON |
+| a body that is a file (`application/octet-stream`) | nothing until a file is chosen |
+| an integer above 2^53 | the number as JavaScript rounds it |
+
+The generator writes the file to match: the example of a list is an array
+of its items; a default above 2^53 is a string; a body of text without an
+example has the example `""`, which the page leaves blank. A form, whose
+fields Swagger UI always sends and fills with samples, lists only the
+required fields and those with an example, and its description names the
+others, which a reader may add; a required field without an example has
+the example `""`, which the page leaves blank. One difference is left: a
+body of JSON without an example is filled by the page with a sample of its
+schema, which `trialRequests` calls blank, since no value of the API is
+there.
+
+**Rejected: a form that lists every parameter.** Swagger UI would send each
+one with a sample of its schema (`limit=0`, `height=0`, `derive=legacy`), and
+no file can leave an optional field out. **Rejected: trying the operations
+in a browser in the tests**: the tests would need Node.js and Chrome; the
+rules observed once are checked against the file of the toy API at every
+run instead, and the script observes them again when Swagger UI moves.
 `examplesConform` validates every JSON example of an API against its
 schema. Since the examples come from the encoders, a failure there is a
 schema that refuses what the server sends: the helper proves the schemas,
@@ -1298,7 +1364,7 @@ long as it needs), the contact, the licence, the servers, and the tags
 with their descriptions in the order the page shows them. What belongs to
 one endpoint is in its value: the summary, the description, the tags, the
 operation id, the description of each parameter (`doc`), the examples of
-each codec or of the parameter, the statuses of its errors, examples of
+each parameter (section 7), the statuses of its errors, examples of
 its answers and request bodies, and its own words for an error (section
 7); section 13 says where each part of the store's file goes.
 

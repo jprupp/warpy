@@ -63,29 +63,46 @@ module Warpy.OpenApi
     Sample (..),
     openApiYaml,
     undocumentedTypes,
+
+    -- * Trying the operations
+    Trial (..),
+    TrialRequest (..),
+    trialRequests,
+    trialTarget,
   )
 where
 
+import Control.Applicative ((<|>))
 import Data.Aeson (Value)
 import Data.Aeson qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as L
 import Data.CaseInsensitive qualified as CI
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (listToMaybe)
 import Data.Scientific (Scientific)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Read qualified as TR
-import Network.HTTP.Types (Method, Status (..), hContentType, methodPost)
+import Network.HTTP.Types
+  ( HeaderName,
+    Method,
+    Status (..),
+    encodePathSegments,
+    hContentType,
+    methodPost,
+    renderSimpleQuery,
+  )
 import Warpy.Endpoint (Endpoint (..), ErrorSample (..), Posted (..))
 import Warpy.Error (ErrorHeader (..), Errors (..))
 import Warpy.Json (Json (..))
 import Warpy.Request
 import Warpy.Response (Outcome (..), Outgoing (..), Response (..), mediaType, sameType)
-import Warpy.Schema (Problem (..), Schema (..), Shape (..), components, field, object, schemaTree, validate)
+import Warpy.Schema (Problem (..), Schema (..), Shape (..), components, schemaTree, validate)
 import Warpy.Socket (SocketEndpoint (..))
 import Warpy.Tree
 
@@ -275,17 +292,9 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
           (m, name, opTree) <- [(o.method, idOf o, operationTree)] <> posted o
         ]
           <> [("x-warpy-websocket", socketTree s) | s <- sockets, s.template == t]
-    posted o = [(methodPost, n, formOperationTree) | Just n <- [postedId o]]
-    postedId o = case o.alsoPosted of
-      Nothing -> Nothing
-      Just PostedLikeGet -> Just (idOf o <> "_post")
-      Just (PostedAs n _ _) -> Just n
-    idOf o = maybe (defaultId o) id o.operationId
-    defaultId o =
-      T.toLower (TE.decodeLatin1 o.method)
-        <> "_"
-        <> T.intercalate "_" [T.filter (`notElem` ['{', '}']) s | s <- T.splitOn "/" o.template, not (T.null s)]
-    ids = concat [idOf o : maybe [] pure (postedId o) | o <- ops]
+    posted o = [(methodPost, n, formOperationTree) | Just n <- [postedName o]]
+    idOf = operationName
+    ids = concat [idOf o : maybe [] pure (postedName o) | o <- ops]
     errs = apiErrors.documented
     errorHeaders = [(h.name, h.description, h.schema, h.statuses) | h <- apiErrors.headers]
     problems =
@@ -326,7 +335,7 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
             _ -> (o.summary, o.description)
         )
         [paramTree p | p@(place, _) <- o.params, place /= "query"]
-        [formTree [p | (place, p) <- o.params, place == "query"]]
+        [formTree o [p | (place, p) <- o.params, place == "query"]]
     operationWith name o (summary', description') ps bs =
       TObject $
         [("summary", TString summary')]
@@ -423,7 +432,7 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
             (_, True) -> [("style", TString "form"), ("explode", TBool True)]
             (SArray _, False) -> [("style", TString "form"), ("explode", TBool False)]
             _ -> []
-          <> examplesTree (map TString p.exampleTexts)
+          <> examplesTree (exampleValues p)
     paramSchema p =
       let base = schemaTree (if p.isRepeated then p.schema {shape = SArray p.schema} else p.schema)
        in case (base, p.defaultText) of
@@ -437,26 +446,54 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
               [ ( TE.decodeLatin1 b.contentType,
                   TObject $
                     [("schema", schemaTree b.schema)]
-                      <> examplesTree
-                        [ t
-                        | (ct, bytes) <- o.requestSamples,
-                          sameType ct b.contentType,
-                          Right t <- [sampleTree ct bytes]
-                        ]
+                      <> case bodySamples o b of
+                        -- an empty example is the empty field of a body of
+                        -- text, which Swagger UI would fill with a sample of
+                        -- the schema, the word "string"
+                        [] | isText b.contentType -> [("example", TString "")]
+                        own -> examplesTree own
                 )
               ]
           )
         ]
-    formTree ps =
-      TObject
-        [ ( "content",
-            TObject
-              [ ( "application/x-www-form-urlencoded",
-                  TObject [("schema", schemaTree (object [field p.name p.schema | p <- ps]))]
-                )
-              ]
-          )
+    formTree o ps =
+      let (listed, left) = formFields ps
+       in TObject $
+            [ ( "description",
+                TString . T.unwords $
+                  [ "The query parameters of the operation under",
+                    TE.decodeLatin1 o.method <> ",",
+                    "in a form. The optional ones without an example are not listed below, so that a trial",
+                    "of the page leaves them out, as Swagger UI cannot: they may be added to the form as",
+                    "well:",
+                    T.intercalate ", " ["`" <> p.name <> "`" | p <- left] <> "."
+                  ]
+              )
+            | not (null left)
+            ]
+              <> [ ( "content",
+                     TObject
+                       [ ( "application/x-www-form-urlencoded",
+                           TObject [("schema", formSchema listed)]
+                         )
+                       ]
+                   )
+                 ]
+    -- the schema of a form whose fields each show their example, which
+    -- Swagger UI fills the field with; an empty one for a required field
+    -- without, which Swagger UI would fill with a sample of its schema
+    formSchema ps =
+      TObject $
+        [ ("type", TString "object"),
+          ("properties", TObject [(p.name, withExamples' (formExamples p) (schemaTree p.schema)) | p <- ps])
         ]
+          <> [("required", TArray [TString p.name | p <- ps, p.isRequired]) | any (.isRequired) ps]
+    formExamples p = case exampleValues p of
+      [] -> [TString ""]
+      xs -> xs
+    withExamples' xs = \case
+      TObject kvs -> TObject (filter ((/= "examples") . fst) kvs <> [("examples", TArray xs)])
+      other -> other
     socketTree s =
       TObject $
         [("summary", TString s.summary)]
@@ -476,17 +513,177 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
     lowerMethod = T.toLower . TE.decodeLatin1
 
 -- | The default of a parameter as its schema has it: a number for a schema
--- of numbers, a string otherwise.
+-- of numbers, an array of the items of a list, a string otherwise. A whole
+-- number that a double cannot hold exactly is a string: Swagger UI reads
+-- numbers as JavaScript does, and would send another number.
 defaultOf :: Schema -> Text -> Tree
 defaultOf s d = case s.shape of
   SInteger _ _ | Just n <- number d -> TNumber n
   SNumber | Just n <- number d -> TNumber n
+  SArray _ -> TArray [TString x | x <- T.splitOn "," d, not (T.null x)]
   _ -> TString d
   where
     number :: Text -> Maybe Scientific
     number t = case TR.signed TR.decimal t of
-      Right (n, rest) | T.null rest -> Just (fromInteger n)
+      Right (n, rest) | T.null rest, abs n <= 2 ^ (53 :: Int) -> Just (fromInteger n)
       _ -> Nothing
+
+-- | The examples of a parameter as the file writes them. Those of a list in
+-- one parameter are arrays of its items, which Swagger UI joins with commas
+-- as the style @form@ says, and those of a repeated parameter arrays of one
+-- item, which it sends once: Swagger UI leaves empty the field of a list
+-- whose example is a string. Other examples are strings.
+exampleValues :: ParamDoc -> [Tree]
+exampleValues p
+  | p.isRepeated = [TArray [TString t] | t <- p.exampleTexts]
+  | SArray _ <- p.schema.shape = [TArray (map TString (T.splitOn "," t)) | t <- p.exampleTexts]
+  | otherwise = map TString p.exampleTexts
+
+-- | The name of an operation in the file: its own, or made of its method
+-- and its path.
+operationName :: Operation -> Text
+operationName o = maybe defaultId id o.operationId
+  where
+    defaultId =
+      T.toLower (TE.decodeLatin1 o.method)
+        <> "_"
+        <> T.intercalate "_" [T.filter (`notElem` ['{', '}']) s | s <- T.splitOn "/" o.template, not (T.null s)]
+
+-- | The name of the operation under @POST@ of an endpoint answered under
+-- @POST@ too, if it is.
+postedName :: Operation -> Maybe Text
+postedName o = case o.alsoPosted of
+  Nothing -> Nothing
+  Just PostedLikeGet -> Just (operationName o <> "_post")
+  Just (PostedAs n _ _) -> Just n
+
+-- | The examples of a body of an operation, as the file shows them.
+bodySamples :: Operation -> BodyDoc -> [Tree]
+bodySamples o b =
+  [t | (ct, bytes) <- o.requestSamples, sameType ct b.contentType, Right t <- [sampleTree ct bytes]]
+
+-- | The fields of the form of an operation answered under @POST@ too, of
+-- its parameters of the query: those that the form lists, the required
+-- ones and those with an example, and those that it leaves out.
+formFields :: [ParamDoc] -> ([ParamDoc], [ParamDoc])
+formFields ps = ([p | p <- ps, listed p], [p | p <- ps, not (listed p)])
+  where
+    listed p = p.isRequired || not (null p.exampleTexts)
+
+-- | Whether a content type is text, whose body Swagger UI shows in a field.
+isText :: ByteString -> Bool
+isText ct = "text/" `BS.isPrefixOf` mediaType ct
+
+-- | What the page of the reference sends for an operation of the file when
+-- a reader presses __Try it out__ and __Execute__, typing nothing.
+data Trial = Trial
+  { -- | the name of the operation in the file
+    operationId :: !Text,
+    method :: !Method,
+    -- | its path, as the file writes it: @\/block\/{hash}@
+    template :: !Text,
+    -- | the request, or the names of the parts that the page leaves blank
+    -- and that the reader must fill (@body@ for the body): the page sends
+    -- nothing until they are
+    request :: !(Either [Text] TrialRequest)
+  }
+  deriving stock (Eq, Show)
+
+-- | A request that the page sends, its texts as they are before encoding.
+data TrialRequest = TrialRequest
+  { -- | the segments of the path
+    path :: ![Text],
+    query :: ![(Text, Text)],
+    headers :: ![(HeaderName, Text)],
+    -- | the content type and the bytes of the body, if there is one
+    body :: !(Maybe (ByteString, L.ByteString))
+  }
+  deriving stock (Eq, Show)
+
+-- | The trial requests of an API: for each operation of its file, what the
+-- page of the reference sends when a reader tries it without typing
+-- anything. It is made from the values that 'openApi' writes, by the rules
+-- that Swagger UI follows to fill the fields of a trial, as warpy's tests
+-- observed them in the page (@scripts\/swagger-trials.js@):
+--
+-- * a parameter of a fixed set of words ('Warpy.Schema.enum') is sent with
+--   its default if it has one, with the first word if it is required, and
+--   with its first example otherwise;
+-- * another parameter is sent with its first example, or its default, and
+--   left out when it has neither; an empty text is not sent;
+-- * the body is its first example ('Warpy.Endpoint.exampleRequests'); a
+--   body without one is blank;
+-- * the operation under @POST@ of an endpoint answered under @POST@ too
+--   sends a form of the fields that it lists, each with its first example
+--   (the required ones and those with an example), and its other parameters as the operation under
+--   @GET@.
+--
+-- A required part that gets no value is blank. A server that tests each
+-- request against its own handlers, and demands success, holds every
+-- example of its reference to be valid on it; the operations with a blank
+-- part are those whose reader must type a value.
+--
+-- One difference with the page is known: it fills the body of JSON that
+-- has no example with a sample made from its schema, which no API chose,
+-- where this says that the body is blank.
+trialRequests :: [Described] -> [Trial]
+trialRequests ds = concat [trials o | DescribedHttp o <- ds]
+  where
+    trials o =
+      Trial (operationName o) o.method o.template (requestOf o [(pl, p, pageValue p) | (pl, p) <- o.params] bodyPart)
+        : [ Trial n methodPost o.template (requestOf o (outside <> fields) (Just (formBody fields)))
+          | Just n <- [postedName o],
+            let outside = [(pl, p, pageValue p) | (pl, p) <- o.params, pl /= "query"]
+                fields = [("form", p, listToMaybe p.exampleTexts) | p <- fst (formFields (queryOf o))]
+          ]
+      where
+        bodyPart = case o.bodies of
+          [] -> Nothing
+          b : _ -> Just $ case [(ct, bytes) | (ct, bytes) <- o.requestSamples, sameType ct b.contentType] of
+            x : _ -> Right x
+            [] -> Left "body"
+    queryOf o = [p | ("query", p) <- o.params]
+    formBody fields =
+      Right
+        ( "application/x-www-form-urlencoded",
+          L.fromStrict (renderSimpleQuery False [(TE.encodeUtf8 p.name, TE.encodeUtf8 v) | (_, p, Just v) <- fields])
+        )
+    requestOf o values bodyPart =
+      case [p.name | (_, p, Nothing) <- values, p.isRequired] <> [n | Just (Left n) <- [bodyPart]] of
+        [] ->
+          Right
+            TrialRequest
+              { path = map (segmentOf values) (filter (not . T.null) (T.splitOn "/" o.template)),
+                query = [(p.name, v) | ("query", p, Just v) <- values],
+                headers = [(CI.mk (TE.encodeUtf8 p.name), v) | ("header", p, Just v) <- values],
+                body = either (const Nothing) Just =<< bodyPart
+              }
+        blank -> Left blank
+    segmentOf values s = case T.stripSuffix "}" =<< T.stripPrefix "{" s of
+      Just n | v : _ <- [v | ("path", p, Just v) <- values, p.name == n] -> v
+      _ -> s
+
+-- | What the page sends for a parameter when the reader types nothing: see
+-- 'trialRequests'.
+pageValue :: ParamDoc -> Maybe Text
+pageValue p = case p.schema.shape of
+  SEnum ws
+    | Just d <- p.defaultText -> nonEmpty d
+    | p.isRequired -> listToMaybe ws
+    | otherwise -> listToMaybe p.exampleTexts
+  _ -> listToMaybe p.exampleTexts <|> (nonEmpty =<< p.defaultText)
+  where
+    nonEmpty t = if T.null t then Nothing else Just t
+
+-- | The target of a trial request, its path and its query encoded as an
+-- HTTP request line has them: @\/block\/0000...?notx=false@.
+trialTarget :: TrialRequest -> ByteString
+trialTarget r =
+  L.toStrict . B.toLazyByteString $
+    encodePathSegments r.path
+      <> (if null r.query then mempty else B.byteString (renderSimpleQuery True [(enc k, enc v) | (k, v) <- r.query]))
+  where
+    enc = TE.encodeUtf8
 
 -- | An example body as the file shows it: the JSON value of a JSON body,
 -- the text of any other.
