@@ -28,6 +28,8 @@ extra-source-files:
   - scripts/*
   # the official schemas of OpenAPI 3.1, which the tests check the file against
   - test/data/*.json
+  # the authority and the certificate of the server of the tests over TLS
+  - test/data/*.pem
 ghc-options:
   - -Wall
   - -Wcompat
@@ -52,8 +54,10 @@ library:
     - http-client >= 0.7.17
     - http-types >= 0.12.4
     - network >= 3.1
+    - network-uri >= 2.6
     - scientific >= 0.3.7
     - text >= 2.0
+    - time >= 1.12
     - tls >= 2.1
     - vector >= 0.13
     - websockets >= 0.13
@@ -79,5 +83,7 @@ tests:
       - process
       - QuickCheck >= 2.14
       - text
+      - time
+      - tls
       - websockets
       - yaml >= 0.11

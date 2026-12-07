@@ -35,10 +35,11 @@
 -- in the API's type; an answer that is no answer of the endpoint; a body
 -- that does not decode; a server never reached, so that nothing was sent;
 -- a request sent that got no answer, so that the server may have done it;
--- or a redirect, with where it points. A call sends one request, never
--- two, and follows no redirect: whether a call may be made again is for
--- the caller to know. No exception comes out of a call for anything that
--- the network or the server does.
+-- or a redirect, with where it points. 'call' sends one request, never two,
+-- and follows no redirect: whether a call may be made again is for the
+-- caller to know, or for 'callWith' to decide by the rules below. No
+-- exception comes out of a call for anything that the network or the
+-- server does.
 --
 -- = Connections
 --
@@ -60,6 +61,68 @@
 -- than one. It splits the array at the commas of its top level, skipping
 -- those inside strings and nested values, and decodes each item with the
 -- codec of the endpoint's 'Warpy.Response.jsonList'.
+--
+-- = Calls that recover
+--
+-- 'call' sends one request and says what came of it. Some answers say what
+-- to do next for the call to succeed: wait and ask again, ask at another
+-- address, ask again with a credential read afresh. 'callWith' takes those
+-- steps, by the rules of HTTP (RFC 9110), within the bounds of a
+-- t'Recovery' ('defaultRecovery': at most 10 requests, 5 redirects and a
+-- minute of waiting), and gives what 'call' gives: the value, or the
+-- failure of the last request, of the same type. The easy case is one
+-- line:
+--
+-- @
+-- r <- callWith defaultRecovery client endpoint input
+-- @
+--
+-- Use 'call' when the caller decides itself what to do after a failure, or
+-- must know what came of each request; use 'callWith' to get an answer
+-- where HTTP says one can be had. The trade-off: a caller of 'callWith'
+-- does not know which request a failure came from, nor how many went. The
+-- hook 'onStep' is told each t'Step' before it is taken, and 'GivingUp',
+-- with the number of requests and why, when a bound or a rule stops a call
+-- that could have gone on.
+--
+-- The rules act only on an answer whose status the endpoint does not list
+-- as its own (a health report answered 503 is an answer). A request is
+-- /repeatable/ when its method is idempotent (RFC 9110, section 9.2.2:
+-- @GET@, @HEAD@, @PUT@, @DELETE@, @OPTIONS@, @TRACE@), or when the policy
+-- says so ('repeatable'), for a @POST@ that only reads.
+--
+-- * 429 (RFC 6585, section 4), 503 with @Retry-After@ (15.6.4), 408
+--   (15.5.9) and 413 with @Retry-After@ (15.5.14): the server did not do
+--   the request. Wait the @Retry-After@ (seconds, or a date: 10.2.3), or
+--   the backoff, and send it again.
+-- * 503 without @Retry-After@, 502 and 504 (15.6.3, 15.6.5): a proxy or a
+--   gateway may have passed the request on. Send it again after the wait
+--   only if it is repeatable.
+-- * A connection not made, or a credential not read ('Unreachable'):
+--   nothing was sent; send it again after the backoff. No whole answer
+--   ('Unanswered'): send it again only if it is repeatable.
+-- * 307 and 308 (15.4.8, 15.4.9): the same request at the location. 303
+--   (15.4.4): a @GET@ of the location, without a body (a @HEAD@ stays one),
+--   its answer read as the endpoint's. 301 and 302 (15.4.2, 15.4.3): for a
+--   safe method only (9.2.1), kept; for another, which a browser would
+--   turn into a @GET@, the failure 'Redirected'. A @Retry-After@ of a
+--   redirect is waited before it is followed.
+-- * A 401 (15.5.2) to a credential read at each request ('EachRequest'):
+--   read it again and send again, at once, once a call: a node that
+--   started again between the read and the send has a new cookie.
+--
+-- The credential goes only to the transport's own origin (scheme, host and
+-- port); a redirect elsewhere goes without it. Never followed: @https@ to
+-- @http@, @https@ on a transport made for @http@, another origin on a
+-- transport of a Unix socket, a location with a user and password, a
+-- loop, a redirect past the bound. A wait that the bound on waiting does
+-- not leave room for is not waited: the call ends at once with the failure
+-- that asked for it. A wait goes through 'sleep', so that a test records
+-- it and an asynchronous exception ends it. 'callEachWith' recovers only
+-- what comes before the first item of a list, 'connectWith' only the
+-- handshake of a WebSocket, and 'exchangeWith' (with "Warpy.Rpc"'s
+-- @rpcWith@) a request of another protocol, as a @POST@. DESIGN.md,
+-- section 6, gives the reason for each rule, and what was rejected.
 module Warpy.Client
   ( -- * Transport
     Transport,
@@ -82,16 +145,26 @@ module Warpy.Client
     callEach,
     connect,
 
+    -- * Calls that recover
+    Recovery (..),
+    Step (..),
+    defaultRecovery,
+    callWith,
+    callEachWith,
+    connectWith,
+
     -- * WebSocket channels
     channelOf,
 
     -- * Other protocols over HTTP
     Exchanged (..),
     exchange,
+    exchangeWith,
   )
 where
 
-import Control.Concurrent (rtsSupportsBoundThreads)
+import Control.Applicative ((<|>))
+import Control.Concurrent (rtsSupportsBoundThreads, threadDelay)
 import Control.Exception
   ( Exception,
     IOException,
@@ -114,11 +187,14 @@ import Data.ByteString.Base64 qualified as B64
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
+import Data.Char (isDigit, toLower)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Word (Word16)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Time (UTCTime (..), diffUTCTime, fromGregorianValid, getCurrentTime, toGregorian)
+import Data.Time.Format (defaultTimeLocale, parseTimeM)
 import Data.X509.CertificateStore (CertificateStore, readCertificateStore)
 import Foreign.C.Error (eINTR, getErrno, throwErrnoPath)
 import Foreign.C.Types (CInt (..))
@@ -130,13 +206,23 @@ import Network.HTTP.Client qualified as H
 import Network.HTTP.Client.Internal qualified as HI
 import Network.Connection qualified as NC
 import Network.HTTP.Types
-  ( ResponseHeaders,
+  ( Method,
+    ResponseHeaders,
     Status (..),
     encodePathSegmentsRelative,
     hAuthorization,
     hConnection,
     hContentType,
+    hCookie,
     hLocation,
+    hProxyAuthorization,
+    hRetryAfter,
+    methodDelete,
+    methodGet,
+    methodHead,
+    methodOptions,
+    methodPut,
+    methodTrace,
     queryTextToQuery,
     renderQuery,
   )
@@ -144,6 +230,7 @@ import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
 import Network.TLS (defaultSupported)
 import Network.TLS qualified as TLS
+import Network.URI (URI (..), URIAuth (..), escapeURIString, isAllowedInURI, parseURIReference, relativeTo)
 import Network.WebSockets qualified as WS
 import Network.WebSockets.Stream qualified as WSS
 import System.Info (os)
@@ -478,17 +565,19 @@ data Client e = Client
 newClient :: Errors e -> TransportSettings -> Text -> IO (Either Text (Client e))
 newClient errs s url = fmap (`Client` errs) <$> newTransport s url
 
--- | The request of http-client for a rendered request of an endpoint, with
--- the value of @Authorization@ read for it ('authorizing'). http-client
--- follows no redirect of it ('H.redirectCount' is 0): it goes once, where
--- it was meant to go.
-httpRequest :: Transport -> Maybe ByteString -> ByteString -> Rendered -> H.Request
-httpRequest t auth m r =
+-- | The request of http-client for a rendered request of an endpoint,
+-- without the credential, which is added as it is sent ('authorized'), so
+-- that a request that a redirect sends to another origin goes without it.
+-- http-client follows no redirect of it ('H.redirectCount' is 0): it goes
+-- once, where it was meant to go. Its body is in memory, so that the
+-- wrapper of 'callWith' may send it again.
+httpRequest :: Transport -> ByteString -> Rendered -> H.Request
+httpRequest t m r =
   t.base
     { H.method = m,
       H.path = basePath t <> L.toStrict (B.toLazyByteString (encodePathSegmentsRelative r.segments)),
       H.queryString = renderQuery True (queryTextToQuery [(k, Just v) | (k, v) <- r.query]),
-      H.requestHeaders = r.headers <> contentType <> closing <> [(hAuthorization, a) | Just a <- [auth]],
+      H.requestHeaders = r.headers <> contentType <> closing,
       H.requestBody = maybe (H.RequestBodyBS "") (H.RequestBodyLBS . snd) r.bodyOut,
       H.responseTimeout = timeoutOf t.settings,
       H.redirectCount = 0
@@ -496,6 +585,10 @@ httpRequest t auth m r =
   where
     contentType = [(hContentType, ct) | Just (ct, _) <- [r.bodyOut]]
     closing = [(hConnection, "close") | t.settings.connectionPerCall]
+
+-- | A request with the value of @Authorization@, if there is one.
+authorized :: Maybe ByteString -> H.Request -> H.Request
+authorized auth req = req {H.requestHeaders = H.requestHeaders req <> [(hAuthorization, a) | Just a <- [auth]]}
 
 -- | The path of the base URL, ending in a slash.
 basePath :: Transport -> ByteString
@@ -517,10 +610,35 @@ authorizing t = case t.settings.credential of
 
 -- | Call an endpoint: send one request, and read its answer. A redirect is
 -- not followed: it is the failure 'Redirected', with where it points.
+-- 'callWith' follows redirects, and sends again what the server or the
+-- network says may be sent again.
 call :: Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
-call c e i = writing c e i $ \req -> reaching $ do
-  res <- H.httpLbs req c.transport.manager
-  return (answer c e (H.responseStatus res) (H.responseHeaders res) (H.responseBody res))
+call c e i = either (return . Left) (once c.transport noCredential (attemptCall c e)) (requestOf c e i)
+
+-- | The request of an input, without the credential, or the failure of a
+-- value that a codec cannot write ('Unwritable'): nothing is sent.
+requestOf :: Client e -> Endpoint i o -> i -> Either (Failure e) H.Request
+requestOf c e i = case renderRequest e.request i of
+  Left r -> Left (Unwritable r.parameter r.reason)
+  Right rendered -> Right (httpRequest c.transport e.method rendered)
+
+-- | The failure of a credential that cannot be read: nothing is sent.
+noCredential :: Text -> Either (Failure e) a
+noCredential why = Left (Unreachable ("no credentials: " <> why))
+
+-- | Send the request of a call, and read the whole answer.
+attemptCall :: Client e -> Endpoint i o -> H.Request -> IO (Either (Failure e) o, Seen)
+attemptCall c e req =
+  reaching (Right <$> H.httpLbs req c.transport.manager) >>= \case
+    Left failure -> return (Left failure, seenOf failure)
+    Right res -> do
+      let st = H.responseStatus res
+          hs = H.responseHeaders res
+      return $ case answer c e st hs (H.responseBody res) of
+        Right o -> (Right o, Final)
+        -- an answer of the endpoint's own status, which does not decode
+        Left failure@(Undecodable _ _) -> (Left failure, Final)
+        Left failure -> (Left failure, AnswerOf st hs)
 
 -- | The value or the failure of an answer.
 answer :: Client e -> Endpoint i o -> Status -> ResponseHeaders -> L.ByteString -> Either (Failure e) o
@@ -539,17 +657,6 @@ refusal c st hs body
   | otherwise = case A.decode body >>= c.apiErrors.decode st of
       Just err -> Refused st err
       Nothing -> Unexpected st (L.take 1000 body)
-
--- | Run an action with the request of http-client for an input, or fail
--- before anything is sent: with 'Unwritable' if a codec refuses a value of
--- it, with 'Unreachable' if the credential cannot be read.
-writing :: Client e -> Endpoint i o -> i -> (H.Request -> IO (Either (Failure e) a)) -> IO (Either (Failure e) a)
-writing c e i act = case renderRequest e.request i of
-  Left r -> return (Left (Unwritable r.parameter r.reason))
-  Right rendered ->
-    authorizing c.transport >>= \case
-      Left why -> return (Left (Unreachable ("no credentials: " <> why)))
-      Right auth -> act (httpRequest c.transport auth e.method rendered)
 
 -- | An action of http-client, its exceptions made failures: 'Unreachable'
 -- when no connection was made, so that nothing was sent, and 'Unanswered'
@@ -594,22 +701,41 @@ instance Exception Stop
 -- closed. What the callback keeps between items is its own: a fold is an
 -- 'Data.IORef.IORef' that it updates.
 callEach :: Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
-callEach c e i each = case e.response.listing of
-  NotAList -> return (Left (Unreachable "the response of this endpoint is not a list of jsonList or jsonLines"))
-  AList item -> streaming "[]" (streamItems item)
-  ALines item -> streaming "" (streamLines item)
+callEach c e i each = listCall c e i each (once c.transport noCredential)
+
+-- | A call of a list, its request sent by a function: once ('callEach'), or
+-- by the wrapper ('callEachWith'), which acts only on what comes before the
+-- first item.
+listCall ::
+  Client e ->
+  Endpoint i [a] ->
+  i ->
+  (a -> IO Bool) ->
+  ((H.Request -> IO (Either (Failure e) (), Seen)) -> H.Request -> IO (Either (Failure e) ())) ->
+  IO (Either (Failure e) ())
+listCall c e i each sending = case (e.response.listing, requestOf c e i) of
+  (NotAList, _) -> return (Left (Unreachable "the response of this endpoint is not a list of jsonList or jsonLines"))
+  (_, Left failure) -> return (Left failure)
+  (AList item, Right req) -> sending (streaming "[]" (streamItems item)) req
+  (ALines item, Right req) -> sending (streaming "" (streamLines item)) req
   where
     -- the empty list in the form of the response, to ask it whether an
     -- answer is its own without reading the body
-    streaming empty stream = writing c e i $ \req -> reaching $ do
-      H.withResponse req c.transport.manager $ \res -> do
+    streaming empty stream req = do
+      begun <- newIORef False
+      r <- reaching $ H.withResponse req c.transport.manager $ \res -> do
         let st = H.responseStatus res
             hs = H.responseHeaders res
             readAll = L.fromChunks <$> H.brConsume (H.responseBody res)
         -- an answer that is not the list is read whole, as 'call' reads it
         case e.response.receive st (lookup hContentType hs) empty of
-          Nothing -> Left . refusal c st hs <$> readAll
-          Just _ -> stream (H.responseBody res) each
+          Nothing -> (\body -> Right (Left (refusal c st hs body), AnswerOf st hs)) <$> readAll
+          Just _ -> writeIORef begun True >> (\r -> Right (r, Final)) <$> stream (H.responseBody res) each
+      started <- readIORef begun
+      return $ case r of
+        Right outcome -> outcome
+        -- items may have been handed over: the list is not asked again
+        Left failure -> (Left failure, if started then Final else seenOf failure)
 
 -- | Read JSON values one a line from a body as it comes, and hand each
 -- over. A last line without its newline is read too; lines of white space
@@ -734,55 +860,78 @@ scan s0 chunk = go s0 0 0 []
 -- A connection that is not made, or credentials that cannot be read, fail
 -- with 'Unreachable': the server heard nothing. A handshake that the server
 -- refuses fails with 'Unexpected' and its status, or 'Redirected' and its
--- location for a redirect, which is not followed: the websockets package
--- reads the head of such an answer, never its body. A connection that ends
+-- location for a redirect, which is not followed ('connectWith' follows
+-- it): the websockets package reads the head of such an answer, never its
+-- body. A connection that ends
 -- after the request of the handshake was sent fails with 'Unanswered'.
 connect :: Client e -> SocketEndpoint i up down -> i -> (Channel up down -> IO a) -> IO (Either (Failure e) a)
-connect c e i act = case renderRequest e.request i of
+connect c e i act = socketCall c e i act (once c.transport noCredential)
+
+-- | A connection to a WebSocket endpoint, its handshake sent by a function:
+-- once ('connect'), or by the wrapper ('connectWith'), which acts only on
+-- what comes before the action starts.
+socketCall ::
+  Client e ->
+  SocketEndpoint i up down ->
+  i ->
+  (Channel up down -> IO a) ->
+  ((H.Request -> IO (Either (Failure e) a, Seen)) -> H.Request -> IO (Either (Failure e) a)) ->
+  IO (Either (Failure e) a)
+socketCall c e i act sending = case renderRequest e.request i of
   Left r -> return (Left (Unwritable r.parameter r.reason))
-  Right rendered ->
-    authorizing t >>= \case
-      Left why -> return (Left (Unreachable ("no credentials: " <> why)))
-      Right auth -> do
-        opened <- try open
-        case opened of
-          Left (CannotConnect why) -> return (Left (Unreachable why))
-          Right stream -> handshake stream (target rendered) (headers rendered auth)
+  Right rendered -> sending attempt (handshakeRequest rendered)
   where
     t = c.transport
-    host = C.unpack (H.host t.base)
-    port = H.port t.base
-    -- the connection, as a stream of the websockets package
-    open = case (t.unixPath, t.tlsContext) of
-      (Just file, _) -> openUnix file >>= socketStream
-      (Nothing, Just ctx) | H.secure t.base -> tlsConnection ctx t.authorityStore host port >>= tlsStream
-      _ -> connectTcp host port >>= socketStream
-    handshake stream path hs = do
-      r <- try (WS.runClientWithStream stream host path WS.defaultConnectionOptions hs app) `finally` WSS.close stream
-      -- another thread stops this one: the call ends, not as a failure
-      mapM_ (\(e' :: SomeAsyncException) -> throwIO e') (either fromException (const Nothing) r)
-      return $ case r of
-        Right x -> Right x
-        Left ex
-          | Just (WS.RequestRejected _ rh) <- fromException ex -> Left (refusedHandshake rh)
-          | Just (WS.MalformedResponse rh _) <- fromException ex, WS.responseCode rh /= 101 ->
-              Left (refusedHandshake rh)
-          | Just (he :: WS.HandshakeException) <- fromException ex -> Left (Unanswered (T.pack (show he)))
-          | Just (ce :: WS.ConnectionException) <- fromException ex -> Left (Unanswered (T.pack (show ce)))
-          | Just (ie :: IOError) <- fromException ex -> Left (Unanswered (T.pack (show ie)))
-          | otherwise -> Left (Unanswered (T.pack (show ex)))
-    target rendered =
-      C.unpack $
-        basePath t
-          <> L.toStrict (B.toLazyByteString (encodePathSegmentsRelative rendered.segments))
-          <> renderQuery True (queryTextToQuery [(k, Just v) | (k, v) <- rendered.query])
-    headers rendered auth = rendered.headers <> [(hAuthorization, a) | Just a <- [auth]]
-    app conn = act (channelOf e.up e.down conn)
+    -- the handshake as a request of http-client, which the wrapper can
+    -- send elsewhere as it sends any other
+    handshakeRequest rendered =
+      t.base
+        { H.path = basePath t <> L.toStrict (B.toLazyByteString (encodePathSegmentsRelative rendered.segments)),
+          H.queryString = renderQuery True (queryTextToQuery [(k, Just v) | (k, v) <- rendered.query]),
+          H.requestHeaders = rendered.headers,
+          H.redirectCount = 0
+        }
+    attempt req = do
+      let host = C.unpack (H.host req)
+          port = H.port req
+          -- the connection, as a stream of the websockets package
+          open = case (t.unixPath, t.tlsContext) of
+            (Just file, _) -> openUnix file >>= socketStream
+            (Nothing, Just ctx) | H.secure req -> tlsConnection ctx t.authorityStore host port >>= tlsStream
+            _ -> connectTcp host port >>= socketStream
+      opened <- try open
+      case opened of
+        Left (CannotConnect why) -> return (Left (Unreachable why), NotSent why)
+        Right stream -> do
+          started <- newIORef False
+          let path = C.unpack (H.path req <> H.queryString req)
+              app conn = writeIORef started True >> act (channelOf e.up e.down conn)
+          r <- try (WS.runClientWithStream stream host path WS.defaultConnectionOptions (H.requestHeaders req) app)
+            `finally` WSS.close stream
+          begun <- readIORef started
+          case r of
+            Right x -> return (Right x, Final)
+            Left ex
+              -- another thread stops this one: the call ends, not as a failure
+              | Just (_ :: SomeAsyncException) <- fromException ex -> throwIO ex
+              | Just (WS.RequestRejected _ rh) <- fromException ex -> return (refusedHandshake rh)
+              | Just (WS.MalformedResponse rh _) <- fromException ex, WS.responseCode rh /= 101 ->
+                  return (refusedHandshake rh)
+              | otherwise ->
+                  let why = described ex
+                   in return (Left (Unanswered why), if begun then Final else MaybeSent why)
+    described ex
+      | Just (he :: WS.HandshakeException) <- fromException ex = T.pack (show he)
+      | Just (ce :: WS.ConnectionException) <- fromException ex = T.pack (show ce)
+      | Just (ie :: IOError) <- fromException ex = T.pack (show ie)
+      | otherwise = T.pack (show ex)
     refusedHandshake rh =
       let st = Status (WS.responseCode rh) (WS.responseMessage rh)
-       in case lookup hLocation (WS.responseHeaders rh) of
+          hs = WS.responseHeaders rh
+          failure = case lookup hLocation hs of
             Just location | st.statusCode >= 300 && st.statusCode < 400 -> Redirected st (TE.decodeLatin1 location)
             _ -> Unexpected st ""
+       in (Left failure, AnswerOf st hs)
 
 -- | A socket as a stream of the websockets package, which closes it at the
 -- end.
@@ -839,18 +988,365 @@ data Exchanged
 -- protocol of the application over HTTP, such as JSON-RPC
 -- ("Warpy.Rpc"). Exceptions of http-client are values, without the
 -- request, whose headers hold the credentials.
+--
+-- The request is sent once, and a redirect is not followed: it is an
+-- answer like any other. 'exchangeWith' sends it with the wrapper.
 exchange :: Transport -> ByteString -> ByteString -> L.ByteString -> IO Exchanged
-exchange t m ct bytes =
-  authorizing t >>= \case
-    Left why -> return (NotConnected ("no credentials: " <> why))
-    Right auth ->
-      (answer' auth `catch` \(ex :: H.HttpException) -> return (exchangeFailure ex))
-        `catch` \(CannotConnect why) -> return (NotConnected why)
+exchange t m ct bytes = once t notConnected (attemptExchange t) (exchangeRequest t m ct bytes)
+
+-- | The request of 'exchange'.
+exchangeRequest :: Transport -> ByteString -> ByteString -> L.ByteString -> H.Request
+exchangeRequest t m ct bytes = httpRequest t m (Rendered [] [] [] (Just (ct, bytes)))
+
+-- | What 'exchange' gives when the credential cannot be read.
+notConnected :: Text -> Exchanged
+notConnected why = NotConnected ("no credentials: " <> why)
+
+-- | Send a request of 'exchange', and read the whole answer.
+attemptExchange :: Transport -> H.Request -> IO (Exchanged, Seen)
+attemptExchange t req =
+  (answer' `catch` \(ex :: H.HttpException) -> return (exchangeFailure ex))
+    `catch` \(CannotConnect why) -> return (NotConnected why, NotSent why)
   where
-    rendered = Rendered [] [] [] (Just (ct, bytes))
-    answer' auth = do
-      res <- H.httpLbs (httpRequest t auth m rendered) t.manager
-      return (Answered (H.responseStatus res) (lookup hContentType (H.responseHeaders res)) (H.responseBody res))
+    answer' = do
+      res <- H.httpLbs req t.manager
+      let st = H.responseStatus res
+          hs = H.responseHeaders res
+      return (Answered st (lookup hContentType hs) (H.responseBody res), AnswerOf st hs)
     exchangeFailure = \case
-      H.HttpExceptionRequest _ (H.ResponseBodyTooShort _ _) -> CutShort
-      ex -> either NotConnected NoAnswer (classify ex)
+      H.HttpExceptionRequest _ (H.ResponseBodyTooShort _ _) ->
+        (CutShort, MaybeSent "the answer ended before the length it announced")
+      ex -> either (\why -> (NotConnected why, NotSent why)) (\why -> (NoAnswer why, MaybeSent why)) (classify ex)
+
+-- | What one request came to, as the wrapper of 'callWith' reads it.
+data Seen
+  = -- | nothing to act on: an answer that the endpoint takes, a value that
+    -- cannot be written, a list or a channel already begun
+    Final
+  | -- | an answer that the endpoint does not take: its status and headers
+    AnswerOf !Status !ResponseHeaders
+  | -- | nothing was sent, and why
+    NotSent !Text
+  | -- | the request was sent, or may have been, and no whole answer came,
+    -- and why
+    MaybeSent !Text
+
+-- | What a failure says of its request.
+seenOf :: Failure e -> Seen
+seenOf = \case
+  Unreachable why -> NotSent why
+  Unanswered why -> MaybeSent why
+  _ -> Final
+
+-- | Send a request once, with the transport's credential read for it: what
+-- 'call' does. The first function gives the result of a credential that
+-- cannot be read.
+once :: Transport -> (Text -> a) -> (H.Request -> IO (a, Seen)) -> H.Request -> IO a
+once t unreadable attempt req =
+  authorizing t >>= \case
+    Left why -> return (unreadable why)
+    Right auth -> fst <$> attempt (authorized auth req)
+
+-- | How 'callWith' and the other wrappers recover a call: their bounds, the
+-- waits they choose, how they wait, and whom they tell. 'defaultRecovery'
+-- gives every field; change those that a call needs, as in
+-- @defaultRecovery {repeatable = True}@.
+data Recovery = Recovery
+  { -- | the most requests that one call may send, the first, the repeats
+    -- and the redirects included; the first is always sent
+    maxRequests :: !Int,
+    -- | the most redirects that one call may follow
+    maxRedirects :: !Int,
+    -- | the most time that one call may spend waiting between its
+    -- requests, in microseconds, all its waits together. A wait that would
+    -- go over it is not waited: the call ends at once with the failure
+    -- that asked for it. The time of each request is bounded apart, by the
+    -- transport's 'timeout'
+    maxWaiting :: !Int,
+    -- | the wait before the @n@th repeat (1 for the first), in
+    -- microseconds, when the server named none (no @Retry-After@)
+    backoff :: Int -> Int,
+    -- | whether the call may be sent twice whatever its method: a @POST@
+    -- that only reads, as most methods of JSON-RPC do. A request of an
+    -- idempotent method (@GET@, @HEAD@, @PUT@, @DELETE@, @OPTIONS@,
+    -- @TRACE@) may be sent twice without it
+    repeatable :: !Bool,
+    -- | how to wait a number of microseconds. A test records the waits
+    -- here instead of sleeping. An asynchronous exception thrown to the
+    -- calling thread during the wait ends the call, as it ends
+    -- 'threadDelay'
+    sleep :: Int -> IO (),
+    -- | the time now, to read a @Retry-After@ that is a date
+    clock :: IO UTCTime,
+    -- | told each step before it is taken, for a log
+    onStep :: Step -> IO ()
+  }
+
+-- | What the wrapper of 'callWith' does next, and why: what its hook
+-- ('onStep') is told before each step.
+data Step
+  = -- | an answer said "not now" with this status (408, 413, 429, 502,
+    -- 503, 504), or a redirect asked for a wait (@Retry-After@): the next
+    -- request goes after this many microseconds
+    Waiting !Status !Int
+  | -- | nothing was sent, or no whole answer came to a request that may be
+    -- sent twice, and why: the same request goes again after this many
+    -- microseconds
+    Repeating !Text !Int
+  | -- | an answer redirected the call with this status: the next request
+    -- goes to this URL with this method
+    Following !Status !Method !Text
+  | -- | an answer refused the credential (401), which is read at each
+    -- request ('EachRequest'): the request goes again at once, with the
+    -- credential read again. Once a call
+    RereadingCredential
+  | -- | the call ends after this many requests, with the failure of the
+    -- last, and why: a bound was reached, a redirect may not be followed,
+    -- or a request may not be sent twice. A failure that no rule acts on
+    -- (a 404) ends the call with no such step
+    GivingUp !Int !Text
+  deriving stock (Eq, Show)
+
+-- | At most 10 requests a call, 5 redirects and a minute of waiting; a
+-- wait of 1 second before the first repeat when the server names none,
+-- doubled at each repeat up to 32 seconds; a request repeated only when its
+-- method is idempotent; 'threadDelay', the system's clock, and no hook.
+--
+-- The waits are those of the exponential backoff that Google's APIs ask
+-- of their clients (1, 2, 4, 8 ... seconds, up to 32 or 64), without the
+-- random part, which a caller may add in 'sleep', upwards only, so that a
+-- wait that a server asked is kept. Five redirects is the limit that RFC
+-- 2068 (section 10.3) set and that RFC 9110 notes clients still keep.
+defaultRecovery :: Recovery
+defaultRecovery =
+  Recovery
+    { maxRequests = 10,
+      maxRedirects = 5,
+      maxWaiting = 60000000,
+      backoff = \n -> 1000000 * 2 ^ min 5 (max 0 (n - 1)),
+      repeatable = False,
+      sleep = threadDelay,
+      clock = getCurrentTime,
+      onStep = \_ -> return ()
+    }
+
+-- | Call an endpoint as 'call' does, and recover from what HTTP says can be
+-- recovered: wait and send again when the server says "not now" (429,
+-- 503), follow a redirect, send again when nothing was sent, or when no
+-- whole answer came to a request that may be sent twice, and read the
+-- credential again once after a 401. The rules are in the header of this
+-- module. When it gives up, the failure is that of the last request.
+callWith :: Recovery -> Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
+callWith p c e i = either (return . Left) (recovering p c.transport noCredential (attemptCall c e)) (requestOf c e i)
+
+-- | 'callEach' with the wrapper of 'callWith', which acts only on what
+-- comes before the first item: once an item is handed over, a failure ends
+-- the call, since the callback cannot be told to forget what it got.
+callEachWith :: Recovery -> Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
+callEachWith p c e i each = listCall c e i each (recovering p c.transport noCredential)
+
+-- | 'connect' with the wrapper of 'callWith', which acts only on the
+-- handshake: once the action has started, a failure ends the call.
+connectWith ::
+  Recovery -> Client e -> SocketEndpoint i up down -> i -> (Channel up down -> IO a) -> IO (Either (Failure e) a)
+connectWith p c e i act = socketCall c e i act (recovering p c.transport noCredential)
+
+-- | 'exchange' with the wrapper of 'callWith': for a protocol over HTTP,
+-- such as JSON-RPC ("Warpy.Rpc"), whose requests are @POST@s, sent again
+-- after "no whole answer" only when the policy says that they are
+-- 'repeatable'.
+exchangeWith :: Recovery -> Transport -> ByteString -> ByteString -> L.ByteString -> IO Exchanged
+exchangeWith p t m ct bytes = recovering p t notConnected (attemptExchange t) (exchangeRequest t m ct bytes)
+
+-- | Where the wrapper stands in a call.
+data Tally = Tally
+  { -- | the requests sent, the one being read included
+    sent :: !Int,
+    -- | the redirects followed
+    hops :: !Int,
+    -- | the requests sent again after a failure or a "not now"
+    repeats :: !Int,
+    -- | the microseconds waited
+    waited :: !Integer,
+    -- | whether a 401 had the credential read again
+    reread :: !Bool,
+    -- | the method and URL of each request of the call, for loops
+    visited :: ![(Method, String)]
+  }
+
+-- | Send a request, and recover from its outcome by the rules of
+-- 'callWith', until a result is final or a rule or bound says to stop.
+-- The credential is read at each request that goes to the origin of the
+-- transport, and to no other.
+recovering :: Recovery -> Transport -> (Text -> a) -> (H.Request -> IO (a, Seen)) -> H.Request -> IO a
+recovering p t unreadable attempt first = go (Tally 1 0 0 0 False [key first]) first
+  where
+    go n req = do
+      (result, seen) <- send req
+      let stop why = p.onStep (GivingUp n.sent why) >> return result
+          -- the same request again, after a wait
+          again wait step
+            | n.sent >= p.maxRequests = stop (boundOfRequests n)
+            | n.waited + wait > toInteger p.maxWaiting = stop (tooLong wait n)
+            | otherwise = do
+                let w = fromInteger wait
+                p.onStep (step w)
+                p.sleep w
+                go n {sent = n.sent + 1, repeats = n.repeats + 1, waited = n.waited + wait} req
+          backoff' = toInteger (p.backoff (n.repeats + 1))
+          mayRepeat = p.repeatable || H.method req `elem` idempotent
+          once' = "a " <> TE.decodeLatin1 (H.method req) <> " that is not stated repeatable"
+      case seen of
+        Final -> return result
+        NotSent why -> again backoff' (Repeating why)
+        MaybeSent why
+          | mayRepeat -> again backoff' (Repeating why)
+          | otherwise -> stop ("no whole answer came to " <> once' <> ", which may have run: " <> why)
+        AnswerOf st hs -> do
+          asked <- maybe (return Nothing) (retryAfter p.clock) (lookup hRetryAfter hs)
+          let notNow = again (maybe backoff' id asked) (Waiting st)
+          case st.statusCode of
+            code
+              | code `elem` [301, 302, 303, 307, 308], Just location <- lookup hLocation hs ->
+                  redirect n req st location asked stop
+            401
+              | not eachRequest || not (sameOrigin req t.base) -> return result
+              | n.reread -> stop "the credential was refused again after it was read again"
+              | n.sent >= p.maxRequests -> stop (boundOfRequests n)
+              | otherwise -> do
+                  p.onStep RereadingCredential
+                  go n {sent = n.sent + 1, reread = True} req
+            429 -> notNow
+            503
+              | Just _ <- asked -> notNow
+              | mayRepeat -> notNow
+              | otherwise -> stop ("a 503 without Retry-After to " <> once' <> ": it may come from a proxy")
+            413 | Just _ <- asked -> notNow
+            408 -> notNow
+            code
+              | code == 502 || code == 504 ->
+                  if mayRepeat then notNow else stop ("a gateway failed " <> once' <> ", which may have run")
+            _ -> return result
+    -- follow a redirect, after the wait that it asked, if any
+    redirect n req st location asked stop = case follow t req st location of
+      Left why -> stop why
+      Right next
+        | key next `elem` n.visited -> stop ("a loop of redirects, back to " <> T.pack (snd (key next)))
+        | n.hops >= p.maxRedirects -> stop ("the bound of " <> T.pack (show p.maxRedirects) <> " redirects")
+        | n.sent >= p.maxRequests -> stop (boundOfRequests n)
+        | Just wait <- asked, n.waited + wait > toInteger p.maxWaiting -> stop (tooLong wait n)
+        | otherwise -> do
+            let wait = maybe 0 id asked
+            mapM_ (\w -> p.onStep (Waiting st (fromInteger w)) >> p.sleep (fromInteger w)) asked
+            p.onStep (Following st (H.method next) (T.pack (snd (key next))))
+            go
+              n {sent = n.sent + 1, hops = n.hops + 1, waited = n.waited + wait, visited = key next : n.visited}
+              next
+    -- a request, with the credential if it goes to the transport's origin
+    send req
+      | sameOrigin req t.base =
+          authorizing t >>= \case
+            Left why -> return (unreadable why, NotSent ("no credentials: " <> why))
+            Right auth -> attempt (authorized auth req)
+      | otherwise = attempt req
+    eachRequest = case t.settings.credential of
+      Just (EachRequest _) -> True
+      _ -> False
+    key req = (H.method req, show (H.getUri req))
+    boundOfRequests n = "the bound of " <> T.pack (show n.sent) <> " requests"
+    tooLong wait n =
+      "a wait of " <> seconds wait <> " is more than the bound leaves, " <> seconds (toInteger p.maxWaiting - n.waited)
+    seconds us = T.pack (show (fromInteger us / 1000000 :: Double)) <> " s"
+
+-- | The methods that RFC 9110 defines as idempotent (section 9.2.2): a
+-- request of one of them may be sent twice with the effect of once.
+idempotent :: [Method]
+idempotent = [methodGet, methodHead, methodPut, methodDelete, methodOptions, methodTrace]
+
+-- | The methods that RFC 9110 defines as safe (section 9.2.1): a request of
+-- one of them changes nothing on the server.
+safe :: [Method]
+safe = [methodGet, methodHead, methodOptions, methodTrace]
+
+-- | Whether two requests go to the same origin: the same scheme, host and
+-- port (RFC 9110, section 4.3.1).
+sameOrigin :: H.Request -> H.Request -> Bool
+sameOrigin a b = H.secure a == H.secure b && lower (H.host a) == lower (H.host b) && H.port a == H.port b
+  where
+    lower = C.map toLower
+
+-- | The request that a redirect of a request leads to, or why it is not
+-- followed. 307 and 308 send the same request, body included, there; 303
+-- sends a @GET@ (a @HEAD@ stays one) without a body; 301 and 302 are
+-- followed for the safe methods only, which they keep. The location is
+-- resolved against the URL of the request (RFC 3986, section 5). A request
+-- to another origin goes without the credentials that the request carried
+-- (@Authorization@, @Proxy-Authorization@, @Cookie@). Refused: a location
+-- with a user and password (RFC 9110, section 4.2.4), a scheme other than
+-- @http@ and @https@, @https@ to @http@, another origin on a transport of
+-- a Unix socket, which reaches its own server whatever the URL, and
+-- @https@ on a transport made for @http@, which holds no TLS.
+follow :: Transport -> H.Request -> Status -> ByteString -> Either Text H.Request
+follow t req st location = do
+  method' <- case st.statusCode of
+    303 -> Right (if H.method req == methodHead then methodHead else methodGet)
+    code
+      | code == 307 || code == 308 || H.method req `elem` safe -> Right (H.method req)
+      | otherwise ->
+          Left $
+            "a " <> T.pack (show code) <> " to a " <> TE.decodeLatin1 (H.method req)
+              <> " is not followed: it may mean the same method there, or a GET as browsers send"
+  ref <- maybe (Left ("a Location that is no URL: " <> where')) Right (parseURIReference escaped)
+  let target = ref `relativeTo` H.getUri req
+  case uriAuthority target of
+    Just authority | not (null authority.uriUserInfo) -> Left ("a Location with a user and password: " <> where')
+    _ -> Right ()
+  next <- either (\why -> Left (T.pack why <> ": " <> where')) Right (HI.setUriEither req target)
+  reachable next
+  let crossed = not (sameOrigin next t.base)
+      credentials = [hAuthorization, hProxyAuthorization, hCookie]
+      kept (h, _) = not (crossed && h `elem` credentials) && not (st.statusCode == 303 && h == hContentType)
+  Right
+    next
+      { H.method = method',
+        H.requestHeaders = filter kept (H.requestHeaders req),
+        H.requestBody = if st.statusCode == 303 then H.RequestBodyBS "" else H.requestBody req
+      }
+  where
+    escaped = escapeURIString isAllowedInURI (C.unpack location)
+    where' = TE.decodeLatin1 location
+    reachable next
+      | H.secure req && not (H.secure next) = Left ("a redirect from https to http: " <> where')
+      | Just _ <- t.unixPath, not (sameOrigin next t.base) =
+          Left ("a redirect elsewhere than the server of the Unix socket: " <> where')
+      | H.secure next, Nothing <- t.tlsContext = Left ("a redirect to https on a transport made for http: " <> where')
+      | otherwise = Right ()
+
+-- | The wait that a value of @Retry-After@ asks, in microseconds: a number
+-- of seconds, or a date, a date past being no wait (RFC 9110, section
+-- 10.2.3); 'Nothing' for a value that is neither, which counts as none.
+retryAfter :: IO UTCTime -> ByteString -> IO (Maybe Integer)
+retryAfter clock value
+  | not (BS.null v) && C.all isDigit v = return (Just (read (C.unpack v) * 1000000))
+  | otherwise = do
+      now <- clock
+      return ((\d -> max 0 (ceiling (diffUTCTime d now * 1000000))) <$> httpDate now (C.unpack v))
+  where
+    v = C.strip value
+
+-- | A date of HTTP in any of its three forms (RFC 9110, section 5.6.7): the
+-- one of today, and the two obsolete ones that a recipient must still
+-- read. A year of two digits is the latest year that ends with them and is
+-- no more than 50 years after now, as that section says.
+httpDate :: UTCTime -> String -> Maybe UTCTime
+httpDate now s =
+  parse "%a, %d %b %Y %H:%M:%S GMT"
+    <|> parse "%a %b %e %H:%M:%S %Y"
+    <|> (parse "%A, %d-%b-%y %H:%M:%S GMT" >>= century)
+  where
+    parse format = parseTimeM False defaultTimeLocale format s
+    century d =
+      let (y, m, day) = toGregorian (utctDay d)
+          (thisYear, _, _) = toGregorian (utctDay now)
+          limit = thisYear + 50
+       in (\day' -> d {utctDay = day'}) <$> fromGregorianValid (limit - (limit - y) `mod` 100) m day

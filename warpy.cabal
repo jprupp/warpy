@@ -37,6 +37,9 @@ extra-source-files:
     test/data/oas-3.1-meta-base.json
     test/data/oas-3.1-schema-base.json
     test/data/oas-3.1-schema.json
+    test/data/test-ca.pem
+    test/data/test-server-key.pem
+    test/data/test-server.pem
 
 source-repository head
   type: git
@@ -80,8 +83,10 @@ library
     , http-client >=0.7.17
     , http-types >=0.12.4
     , network >=3.1
+    , network-uri >=2.6
     , scientific >=0.3.7
     , text >=2.0
+    , time >=1.12
     , tls >=2.1
     , vector >=0.13
     , websockets >=0.13
@@ -125,6 +130,8 @@ test-suite spec
     , network
     , process
     , text
+    , time
+    , tls
     , warpy
     , websockets
     , yaml >=0.11

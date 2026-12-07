@@ -59,11 +59,13 @@ module Warpy.Rpc
     RpcError (..),
     RpcFailure (..),
     rpc,
+    rpcWith,
 
     -- * Batches
     Batch,
     one,
     runBatch,
+    runBatchWith,
   )
 where
 
@@ -77,7 +79,7 @@ import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Network.HTTP.Types (Status (..), methodPost)
-import Warpy.Client (Exchanged (..), Transport, exchange)
+import Warpy.Client (Exchanged (..), Recovery, Transport, exchange, exchangeWith)
 import Warpy.Json (Json (..), decodeJsonValue)
 import Warpy.Schema (Schema)
 
@@ -230,10 +232,22 @@ readAnswer = either (Left . T.pack) Right . parseEither (A.withObject "answer" p
         _ -> Answer i . Right . maybe Null id <$> o .:? "result"
     errorObject = A.withObject "error" $ \o -> RpcError <$> o .: "code" <*> o .: "message" <*> o .:? "data"
 
+-- | How a request goes: once ('exchange'), or with the wrapper of
+-- 'Warpy.Client.callWith' ('exchangeWith').
+type Sending = Transport -> L.ByteString -> IO Exchanged
+
+-- | Send a request once.
+sendOnce :: Sending
+sendOnce t = exchange t methodPost "application/json"
+
+-- | Send a request with the wrapper of 'Warpy.Client.callWith'.
+sendWith :: Recovery -> Sending
+sendWith p t = exchangeWith p t methodPost "application/json"
+
 -- | Send a request object or a batch, and read the JSON of the answer.
-send :: RpcClient -> E.Encoding -> IO (Either RpcFailure Value)
-send c request =
-  exchange c.transport methodPost "application/json" (E.encodingToLazyByteString request) >>= \case
+send :: Sending -> RpcClient -> E.Encoding -> IO (Either RpcFailure Value)
+send sending c request =
+  sending c.transport (E.encodingToLazyByteString request) >>= \case
     CutShort -> return (Left RpcCutShort)
     NoAnswer why -> return (Left (RpcNoAnswer why))
     NotConnected why -> return (Left (RpcUnreachable why))
@@ -248,10 +262,26 @@ send c request =
             | st.statusCode == 200 -> Left (RpcMalformed (T.pack why))
             | otherwise -> Left (RpcRefused st (L.take 1000 body))
 
--- | Call a method.
+-- | Call a method: one request, sent once, as 'Warpy.Client.call' sends
+-- one.
 rpc :: RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
-rpc c m p =
-  send c (requestObject c.envelope 0 m.name (positional m.params p)) >>= \case
+rpc = rpcBy sendOnce
+
+-- | Call a method with the wrapper of 'Warpy.Client.callWith': a 503 or a
+-- 429 with @Retry-After@, a server not reached, a 401 to a credential read
+-- at each request, and a 307 or 308, are recovered; a 503 without
+-- @Retry-After@, and a call that got no whole answer, only if the policy
+-- says that the call is 'Warpy.Client.repeatable', since a request of
+-- JSON-RPC is a @POST@. An error object of the server is an answer, never
+-- recovered: which codes mean "not now", as the -28 of a node that warms
+-- up, is the application's.
+rpcWith :: Recovery -> RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
+rpcWith p = rpcBy (sendWith p)
+
+-- | Call a method, its request sent by a function.
+rpcBy :: Sending -> RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
+rpcBy sending c m p =
+  send sending c (requestObject c.envelope 0 m.name (positional m.params p)) >>= \case
     Left failure -> return (Left failure)
     Right v -> return $ case readAnswer v of
       Left why -> Left (RpcMalformed why)
@@ -288,10 +318,19 @@ one m p = Batch [(m.name, positional m.params p)] $ \case
 -- | Send a batch. The answers are matched to the calls by their ids, in
 -- whatever order they come.
 runBatch :: RpcClient -> Batch a -> IO (Either RpcFailure a)
-runBatch c b
+runBatch = runBatchBy sendOnce
+
+-- | Send a batch with the wrapper of 'Warpy.Client.callWith', as 'rpcWith'
+-- sends a call.
+runBatchWith :: Recovery -> RpcClient -> Batch a -> IO (Either RpcFailure a)
+runBatchWith p = runBatchBy (sendWith p)
+
+-- | Send a batch by a function.
+runBatchBy :: Sending -> RpcClient -> Batch a -> IO (Either RpcFailure a)
+runBatchBy sending c b
   | null b.calls = either (return . Left . RpcMalformed) (return . Right . fst) (b.finish [])
   | otherwise =
-      send c (E.list id [requestObject c.envelope i n ps | (i, (n, ps)) <- zip [0 ..] b.calls]) >>= \case
+      send sending c (E.list id [requestObject c.envelope i n ps | (i, (n, ps)) <- zip [0 ..] b.calls]) >>= \case
         Left failure -> return (Left failure)
         -- a server that refuses the batch whole may answer one error object
         Right v@(Object _) -> return $ case readAnswer v of

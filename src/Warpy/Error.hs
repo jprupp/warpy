@@ -191,7 +191,8 @@ data Failure e
   | -- | the server redirected the call (a status 3xx that the endpoint
     -- does not list, with a @Location@), and where to, as it wrote it: a
     -- URL, or a reference relative to the URL of the request. 'Warpy.Client.call' does
-    -- not follow it
+    -- not follow it; 'Warpy.Client.callWith' does, under its rules, and
+    -- gives this when a rule or a bound stops it
     Redirected !Status !Text
   | -- | nothing sent: a value of the input that its codec cannot write
     -- ('Warpy.Codec.refuse'), the name of its parameter (@body@ for the

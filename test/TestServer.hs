@@ -33,6 +33,7 @@ module TestServer
     Script (..),
     newScript,
     withScriptServer,
+    withTlsServer,
     withLateServer,
     Handled (..),
     endpoints,
@@ -42,7 +43,7 @@ where
 import Control.Concurrent (forkIO)
 import Control.Concurrent.Async (async, cancel, withAsync)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
-import Control.Exception (IOException, bracket, finally, handle, try)
+import Control.Exception (IOException, SomeException, bracket, finally, handle, try)
 import Control.Monad (forever, void)
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString (ByteString)
@@ -56,6 +57,7 @@ import Data.Text (Text)
 import Network.HTTP.Types (Status (..), decodePathSegments, parseQueryText)
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
+import Network.TLS qualified as TLS
 import Network.WebSockets qualified as WS
 import System.Directory (getTemporaryDirectory, removeFile)
 import Warpy
@@ -217,6 +219,25 @@ newScript first = do
 -- and an action with the port.
 withScriptServer :: Script -> (Int -> IO a) -> IO a
 withScriptServer script = withRawServer (serveOrHangUp script.serve)
+
+-- | Run a server of HTTP over TLS on a port of the loopback that answers as
+-- a script says, and an action with the port. Its certificate, for
+-- @localhost@, is signed by the authority of @test\/data\/test-ca.pem@, the
+-- fixtures of warpy-server's tests.
+withTlsServer :: Script -> (Int -> IO a) -> IO a
+withTlsServer script act = do
+  credential <-
+    TLS.credentialLoadX509 "test/data/test-server.pem" "test/data/test-server-key.pem" >>= either fail return
+  let shared = (TLS.serverShared TLS.defaultParamsServer) {TLS.sharedCredentials = TLS.Credentials [credential]}
+      params = TLS.defaultParamsServer {TLS.serverShared = shared}
+      -- a client that refuses the certificate ends the handshake: no
+      -- failure of the server
+      each conn = handle (\(_ :: SomeException) -> return ()) $ do
+        ctx <- TLS.contextNew conn params
+        TLS.handshake ctx
+        serveOver (TLS.recvData ctx) (TLS.sendData ctx . L.fromStrict) script.serve
+        TLS.bye ctx
+  withRawServer each act
 
 -- | Run an action with a port of the loopback that refuses connections, as
 -- a port where nothing listens, and an action that makes a script's

@@ -22,6 +22,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `callWith`, `callEachWith`, `connectWith`, `exchangeWith`, and in
+  `Warpy.Rpc` `rpcWith` and `runBatchWith`: calls that recover by the rules
+  of HTTP, with a policy (`Recovery`, `defaultRecovery`) that bounds the
+  requests, the redirects and the waiting, and a hook told each `Step`.
+  They wait the `Retry-After` of a 429 or a 503 (seconds or a date) or a
+  backoff, send again after a 408, a 413 with `Retry-After`, a connection not
+  made, and, for a request that may be sent twice, a 502, a 504, a 503
+  without `Retry-After` or no answer; follow 301, 302 (safe methods), 303
+  and 307/308 without sending the credential to another origin or going
+  from `https` to `http`; and read a credential of `EachRequest` again once
+  after a 401. `DESIGN.md`, section 6, has the rules and what was rejected.
+
 - Endpoints as values (`Endpoint i o`), described with an applicative
   request (`Request i a`) of path segments, captures, query parameters,
   headers and a body, each read with a codec (`Codec a`) that the server
