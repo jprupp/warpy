@@ -773,6 +773,16 @@ and the transport's other settings would be repeated. **Rejected: reading
 again only after a 401**: it saves a read of a small file and costs a
 request refused at every start of the node.
 
+**Proxies.** A transport takes the proxies of the environment as
+http-client does, when it is made: `http_proxy` for an `http` URL, unless
+`no_proxy` names its host, and the credential then goes to the proxy, in
+clear. With `https_proxy` set, an `https` call sends nothing and fails as
+`Unreachable`, since warpy gives http-client no way to tunnel through the
+proxy. A transport of a Unix socket always reaches the socket, but with
+`http_proxy` set its requests are written as for a proxy, the whole URL as
+their target. No setting turns proxies off; the tests (`ClientSpec`, "proxies
+from the environment") show each of these.
+
 **Certificate authorities.** A server whose certificate a private
 authority signed is reached with `authorities`, a file of PEM read when the
 transport is made, which replaces the system's authorities for that
@@ -900,12 +910,19 @@ those of a request are already values.
 
 **Redirects, safely.** The location is resolved against the URL of the
 request, as RFC 3986 (section 5) resolves a reference, so `Location:
-../up` works. The credential of the transport (`Authorization`) goes only
-to the transport's own origin; a request that a redirect sends elsewhere
-goes without it, and without any `Authorization`, `Proxy-Authorization` or
-`Cookie` header that the endpoint itself wrote. A redirect back to the
-transport's origin carries the credential again, read again if it is read
-at each request. Refused, the call ending with `Redirected`: `https` to
+../up` works. A request that a redirect sends to the transport's own
+origin carries every header of the first request, and the credential of
+the transport (`Authorization`), read again if it is read at each request.
+A request to another origin carries only what says what is sent and what
+is wanted back: `Accept`, and `Content-Type` with the body of a 307 or a
+308; the transport's `Connection` goes along, and http-client writes `Host`
+for the new origin. No other header that the endpoint or the caller wrote
+goes there, and no credential: in a typed API a header parameter is as
+likely to be a key or a token (`X-Api-Key`) as anything else, and warpy
+cannot tell. An API that redirects to another origin and needs its own
+headers there is rare; its caller makes that call itself, from
+`Redirected`. A redirect back to the transport's origin carries them all
+again. Refused, the call ending with `Redirected`: `https` to
 `http`, which would send the request in clear; `https` on a transport made
 for `http`, which holds no TLS settings, so that the caller who meant
 `https` gives its URL (and its authorities, if a private one signs the
@@ -984,9 +1001,8 @@ that no rule acts on (a 404) ends the call without that step.
   protocol on the connection (TLS by RFC 2817, or a later HTTP);
   http-client speaks HTTP/1.1 only, and the way to TLS is an `https` URL.
 - 407 Proxy Authentication Required (15.5.8): rejected. warpy holds no
-  credential for a proxy. (http-client's managers take a proxy from the
-  environment, `http_proxy`, and warpy's transports keep that default;
-  that is a question apart from this one.)
+  credential for a proxy. (A transport takes the proxies of the
+  environment, as `newTransport` says; that is a question apart.)
 - The `RateLimit` and `RateLimit-Policy` header fields (the IETF draft
   draft-ietf-httpapi-ratelimit-headers): rejected. A draft, and they tell
   the quota left for later requests, not when to send this one, which
@@ -1013,6 +1029,11 @@ that no rule acts on (a 404) ends the call without that step.
 - `Alt-Svc` (RFC 7838): rejected. A way to reach the same server faster,
   not a recovery.
 
+**Rejected: stripping only `Authorization`, `Proxy-Authorization` and
+`Cookie` on a redirect to another origin**, as curl and the browsers do:
+they know those are the credentials of a request, and know no others;
+warpy's endpoints carry keys in header parameters of their own names, and
+warpy cannot tell them from harmless ones. When in doubt, nothing goes.
 **Rejected: retries inside `call`.** `call` would no longer say what came
 of one request: `Unreachable` and `Unanswered` would describe the last of
 several, and a caller that must not send twice could not say so. The

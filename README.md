@@ -169,8 +169,10 @@ follows 307 and 308 with the same request, 303 with a `GET`, and 301 and
 302 for the safe methods only (`GET`, `HEAD`, `OPTIONS`, `TRACE`); sends again a request that was never sent,
 and one that got no answer when sending it twice is harmless (`GET`, `PUT`,
 `DELETE` ..., or `repeatable`); and reads a cookie file again once after a
-401. The credential never goes to another origin, and never from `https`
-to `http`. A wait that the bounds do not leave room for is not waited: the
+401. Nothing that the endpoint or the transport wrote goes to another
+origin but `Accept` and the `Content-Type` of a body (no credential, no
+header parameter, which may be a key), and nothing goes from `https` to
+`http`. A wait that the bounds do not leave room for is not waited: the
 call ends at once. When it gives up, the failure is the last request's, of
 the same type as `call`'s; the hook `onStep` is told each step and why it
 gave up. `callEachWith`, `connectWith` and, for JSON-RPC, `rpcWith` and
@@ -245,7 +247,12 @@ postNote =
   trusting the system's certificate authorities or a private one, with a
   bound on a call that the caller gives (none unless given), and credentials
   that never show in a log or a failure and may be read again before each
-  request (a node's cookie file). A call sends one request; `callWith`
+  request (a node's cookie file). The proxies of the environment are taken
+  as http-client takes them, when a transport is made: `http_proxy` for
+  `http` (the credential then passes through the proxy, in clear), unless
+  `no_proxy` names the host; with `https_proxy` set, an `https` call fails
+  as `Unreachable`, nothing sent. No setting turns them off: name the host
+  in `no_proxy`, or unset the variables. A call sends one request; `callWith`
   recovers what HTTP says can be recovered: "not now" with `Retry-After`,
   redirects under safe rules, a server not reached, a request that may be
   sent twice and got no answer, a cookie that changed.

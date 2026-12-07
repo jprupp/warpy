@@ -28,6 +28,7 @@ import Network.HTTP.Types
   )
 import Network.Socket.ByteString qualified as SB
 import Network.WebSockets qualified as WS
+import Numeric.Natural (Natural)
 import System.Timeout (timeout)
 import Test.Hspec
 import TestServer
@@ -123,6 +124,10 @@ inTurn values = do
   return $ EachRequest $ do
     v <- atomicModifyIORef' left (\vs -> case vs of [x] -> ([x], x); x : xs -> (xs, x); [] -> ([], Left "none"))
     return (Bearer <$> v)
+
+-- | @GET \/keyed@, with a key in a header of its own: the height, as text.
+keyed :: Endpoint Text Natural
+keyed = get "The height, for a key" (segment "keyed" *> header "X-Api-Key" textCodec id) (text natural)
 
 -- | @echo@ of JSON-RPC.
 echo :: Method Text Text
@@ -373,6 +378,24 @@ spec = do
           callWith rec.policy c height () `shouldReturn` Right 100
           map (lookup "Authorization" . (.headers)) <$> own.received `shouldReturn` replicate 2 (Just "Bearer s3cret")
           map (lookup "Authorization" . (.headers)) <$> other.received `shouldReturn` [Nothing]
+    it "sends no header of the endpoint to another origin, but the type of the body, and all to its own" $ do
+      rec <- recorded
+      other <- newScript []
+      withScriptServer other $ \otherPort -> do
+        own <- newScript []
+        withScriptServer own $ \ownPort -> do
+          let there = "http://localhost:" <> C.pack (show otherPort)
+          own.append [moved 307 (there <> "/there"), heightOk, moved 307 (there <> "/note"), noteOk]
+          other.append [moved 307 ("http://127.0.0.1:" <> C.pack (show ownPort) <> "/back"), noteOk]
+          c <- clientAt defaultTransportSettings (local ownPort)
+          callWith rec.policy c keyed "k3y" `shouldReturn` Right 100
+          callWith rec.policy c postNote note `shouldReturn` Right (False, "0102ff")
+          map (lookup "X-Api-Key" . (.headers)) <$> own.received `shouldReturn` [Just "k3y", Just "k3y", Nothing]
+          others <- other.received
+          map (lookup "X-Api-Key" . (.headers)) others `shouldBe` [Nothing, Nothing]
+          -- the body of a 307 goes along, with its type
+          [(seen q, lookup "Content-Type" q.headers) | q <- drop 1 others]
+            `shouldBe` [(("POST", "/note", "0102ff"), Just "text/plain")]
     it "does not follow a redirect to https on a transport made for http" $ do
       rec <- recorded
       (r, reqs) <- scripted [moved 301 "https://127.0.0.1:1/", heightOk] (\c -> callWith rec.policy c height ())

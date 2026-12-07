@@ -30,9 +30,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   backoff, send again after a 408, a 413 with `Retry-After`, a connection not
   made, and, for a request that may be sent twice, a 502, a 504, a 503
   without `Retry-After` or no answer; follow 301, 302 (safe methods), 303
-  and 307/308 without sending the credential to another origin or going
-  from `https` to `http`; and read a credential of `EachRequest` again once
-  after a 401. `DESIGN.md`, section 6, has the rules and what was rejected.
+  and 307/308, sending to another origin no credential and no header that
+  the endpoint wrote but `Accept` and the `Content-Type` of a body, and
+  never going from `https` to `http`; and read a credential of
+  `EachRequest` again once after a 401. `DESIGN.md`, section 6, has the
+  rules and what was rejected.
+- The proxies of the environment, which the transports take as http-client
+  does, are documented and tested (`newTransport`, `unixTransport`): no
+  behaviour changed.
 
 - Endpoints as values (`Endpoint i o`), described with an applicative
   request (`Request i a`) of path segments, captures, query parameters,

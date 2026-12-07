@@ -17,6 +17,7 @@ import Network.HTTP.Types (Status, status404, status409, status503)
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
 import System.Directory (getTemporaryDirectory, removeFile)
+import System.Environment (lookupEnv, setEnv, unsetEnv)
 import System.Timeout (timeout)
 import Network.WebSockets qualified as WS
 import Test.Hspec
@@ -105,6 +106,17 @@ cut = go
 -- | Numbers with arbitrary fields, for the list that is cut.
 numbersOf :: Gen [Number]
 numbersOf = listOf (Number <$> arbitrary <*> arbitrary)
+
+-- | Run an action with these variables of proxies set, and the others that
+-- http-client reads unset (in either case), as they were after it.
+withProxyEnv :: [(String, String)] -> IO a -> IO a
+withProxyEnv vars act = bracket (mapM (\n -> (n,) <$> lookupEnv n) names) restore $ \_ -> do
+  mapM_ unsetEnv names
+  mapM_ (uncurry setEnv) vars
+  act
+  where
+    names = ["http_proxy", "https_proxy", "no_proxy", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"]
+    restore = mapM_ (\(n, v) -> maybe (unsetEnv n) (setEnv n) v)
 
 -- | Read a connection until the client closes it, and never answer.
 silent :: S.Socket -> IO ()
@@ -346,6 +358,77 @@ spec = do
         Right c <- newClient toyErrors defaultTransportSettings ("http://127.0.0.1:" <> T.pack (show port) <> "/api/")
         call c height () `shouldReturn` Right 1
         readIORef seen `shouldReturn` "/api/compat/q/getblockcount"
+  describe "proxies from the environment" $ do
+    -- a proxy of the tests: a script that answers what reaches it, and
+    -- keeps the request, whose target names the server it was meant for
+    let viaProxy vars url settings act = do
+          proxy <- newScript [Reply (respond 200 "text/plain; charset=utf-8" "100")]
+          withScriptServer proxy $ \proxyPort -> do
+            let at = "http://127.0.0.1:" <> show proxyPort
+            made <- withProxyEnv [(n, if v == "PROXY" then at else v) | (n, v) <- vars] (url >>= newTransport settings)
+            t <- either (fail . T.unpack) return made
+            r <- act t
+            (r,) <$> proxy.received
+        bearer = defaultTransportSettings {credential = Just (Bearer "s3cret")}
+    it "sends a call to a loopback address through http_proxy, its credential included" $ do
+      direct <- newScript [Reply (respond 200 "text/plain; charset=utf-8" "1")]
+      withScriptServer direct $ \port -> do
+        let url = "http://127.0.0.1:" <> T.pack (show port) <> "/"
+        (r, seen) <- viaProxy [("http_proxy", "PROXY")] (return url) bearer $ \t -> call (Client t toyErrors) height ()
+        r `shouldBe` Right 100
+        [(q.target, lookup "Authorization" q.headers) | q <- seen]
+          `shouldBe` [(TE.encodeUtf8 url <> "compat/q/getblockcount", Just "Bearer s3cret")]
+        length <$> direct.received `shouldReturn` 0
+    it "sends a call to another host through http_proxy" $ do
+      (r, seen) <-
+        viaProxy [("http_proxy", "PROXY")] (return "http://warpy.invalid/") bearer $ \t ->
+          call (Client t toyErrors) height ()
+      r `shouldBe` Right 100
+      map (.target) seen `shouldBe` ["http://warpy.invalid/compat/q/getblockcount"]
+    it "sends a call straight to a host that no_proxy names" $ do
+      direct <- newScript [Reply (respond 200 "text/plain; charset=utf-8" "1")]
+      withScriptServer direct $ \port -> do
+        let url = "http://127.0.0.1:" <> T.pack (show port) <> "/"
+        (r, seen) <-
+          viaProxy [("http_proxy", "PROXY"), ("no_proxy", "localhost,127.0.0.1")] (return url) bearer $ \t ->
+            call (Client t toyErrors) height ()
+        r `shouldBe` Right 1
+        seen `shouldSatisfy` null
+    it "reads the proxy when the transport is made, not at each call" $ do
+      direct <- newScript [Reply (respond 200 "text/plain; charset=utf-8" "1")]
+      withScriptServer direct $ \port -> do
+        let url = "http://127.0.0.1:" <> T.pack (show port) <> "/"
+        Right t <- withProxyEnv [] (newTransport bearer url)
+        (r, seen) <- viaProxy [("http_proxy", "PROXY")] (return url) bearer $ \_ -> call (Client t toyErrors) height ()
+        r `shouldBe` Right 1
+        seen `shouldSatisfy` null
+    it "sends a call of a Unix socket to the socket, not the proxy, but in the form for a proxy" $ do
+      proxy <- newScript []
+      withScriptServer proxy $ \proxyPort -> do
+        handlers <- toyHandlers
+        seen <- newIORef []
+        let recording q = modifyIORef' seen (q.target :) >> endpoints toyErrors handlers q
+        withUnixServer recording $ \file -> do
+          let at = "http://127.0.0.1:" <> show proxyPort
+          Right t <-
+            withProxyEnv [("http_proxy", at)] (unixTransport defaultTransportSettings file "http://localhost/")
+          -- the target is the whole URL, which a server must take (RFC
+          -- 9112, section 3.2.2) and the toy server does not: a 404
+          call (Client t toyErrors) height () `shouldReturn` Left (Refused status404 NotFound)
+          readIORef seen `shouldReturn` ["http://localhost/compat/q/getblockcount"]
+          length <$> proxy.received `shouldReturn` 0
+    it "does not reach an https server when https_proxy is set" $ do
+      server <- newScript [Reply (respond 200 "text/plain; charset=utf-8" "1")]
+      withTlsServer server $ \port -> do
+        let url = "https://localhost:" <> T.pack (show port) <> "/"
+            trusting = defaultTransportSettings {authorities = Just "test/data/test-ca.pem"}
+        (r, seen) <-
+          viaProxy [("https_proxy", "PROXY")] (return url) trusting $ \t -> call (Client t toyErrors) height ()
+        -- http-client would tunnel through the proxy with a manager that
+        -- warpy's transports do not give it: nothing is sent
+        r `shouldBe` Left (Unreachable "TLS is not supported")
+        seen `shouldSatisfy` null
+        length <$> server.received `shouldReturn` 0
   where
     freePort = bracket (S.socket S.AF_INET S.Stream S.defaultProtocol) S.close $ \sock -> do
       S.bind sock (S.SockAddrInet 0 (S.tupleToHostAddress (127, 0, 0, 1)))

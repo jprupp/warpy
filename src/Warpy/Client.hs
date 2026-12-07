@@ -112,7 +112,9 @@
 --   started again between the read and the send has a new cookie.
 --
 -- The credential goes only to the transport's own origin (scheme, host and
--- port); a redirect elsewhere goes without it. Never followed: @https@ to
+-- port). A redirect elsewhere goes without it, and without any header that
+-- the endpoint wrote but @Accept@ and the @Content-Type@ of its body: warpy
+-- cannot tell a header that is a key from one that is not. Never followed: @https@ to
 -- @http@, @https@ on a transport made for @http@, another origin on a
 -- transport of a Unix socket, a location with a user and password, a
 -- loop, a redirect past the bound. A wait that the bound on waiting does
@@ -207,15 +209,15 @@ import Network.HTTP.Client.Internal qualified as HI
 import Network.Connection qualified as NC
 import Network.HTTP.Types
   ( Method,
+    RequestHeaders,
     ResponseHeaders,
     Status (..),
     encodePathSegmentsRelative,
+    hAccept,
     hAuthorization,
     hConnection,
     hContentType,
-    hCookie,
     hLocation,
-    hProxyAuthorization,
     hRetryAfter,
     methodDelete,
     methodGet,
@@ -330,6 +332,15 @@ withTimeout bound t = Transport t.manager t.base t.settings {timeout = bound} t.
 -- | A transport to a base URL, @http:\/\/@ or @https:\/\/@, or why the URL is
 -- none or the file of 'authorities' holds none. Connections are TCP with
 -- keepalive ('connectTcp'), in TLS for @https@.
+--
+-- Proxies: the transport takes the proxies of the environment as
+-- http-client does, read when it is made: @http_proxy@ for an @http@ URL
+-- (its credential then goes to the proxy, in clear, with the request),
+-- unless its host ends with a name of @no_proxy@. With @https_proxy@ set,
+-- an @https@ call sends nothing and fails as 'Unreachable' (\"TLS is not
+-- supported\"): warpy gives http-client no way to tunnel. No setting turns
+-- proxies off: name the host in @no_proxy@, or unset the variables before
+-- the transport is made.
 newTransport :: TransportSettings -> Text -> IO (Either Text Transport)
 newTransport s url = case H.parseRequest (T.unpack url) of
   Left e -> return (Left ("not a URL: " <> url <> ": " <> T.pack (show' e)))
@@ -366,6 +377,11 @@ newTransport s url = case H.parseRequest (T.unpack url) of
 -- runtime can wait: on the non-threaded one, and on systems other than
 -- Linux, a busy listener fails the connection ('Unreachable'). Link
 -- programs that talk to Unix sockets with @-threaded@.
+--
+-- A request never goes to a proxy, but with @http_proxy@ set in the
+-- environment when the transport is made, http-client writes it as it would
+-- for a proxy: its target is the whole URL (@GET http:\/\/localhost\/path@),
+-- which a server must take (RFC 9112, section 3.2.2) and some do not.
 unixTransport :: TransportSettings -> FilePath -> Text -> IO (Either Text Transport)
 unixTransport s file url = case H.parseRequest (T.unpack url) of
   Left _ -> return (Left ("not a URL: " <> url))
@@ -1228,7 +1244,7 @@ recovering p t unreadable attempt first = go (Tally 1 0 0 0 False [key first]) f
                   if mayRepeat then notNow else stop ("a gateway failed " <> once' <> ", which may have run")
             _ -> return result
     -- follow a redirect, after the wait that it asked, if any
-    redirect n req st location asked stop = case follow t req st location of
+    redirect n req st location asked stop = case follow t (H.requestHeaders first) req st location of
       Left why -> stop why
       Right next
         | key next `elem` n.visited -> stop ("a loop of redirects, back to " <> T.pack (snd (key next)))
@@ -1279,15 +1295,25 @@ sameOrigin a b = H.secure a == H.secure b && lower (H.host a) == lower (H.host b
 -- followed. 307 and 308 send the same request, body included, there; 303
 -- sends a @GET@ (a @HEAD@ stays one) without a body; 301 and 302 are
 -- followed for the safe methods only, which they keep. The location is
--- resolved against the URL of the request (RFC 3986, section 5). A request
--- to another origin goes without the credentials that the request carried
--- (@Authorization@, @Proxy-Authorization@, @Cookie@). Refused: a location
+-- resolved against the URL of the request (RFC 3986, section 5).
+--
+-- The headers are those of the first request of the call, given, to a
+-- location of the transport's origin, all of them. To another origin go
+-- only @Accept@, @Content-Type@ with a body that goes along (307, 308),
+-- and the transport's @Connection@; http-client writes @Host@ for the new
+-- origin. Every other header that the endpoint wrote is left out, and so
+-- is the credential of the transport: a header parameter of a typed API
+-- is as likely to be a key (@X-Api-Key@) as anything else, and warpy
+-- cannot tell which. A caller whose API needs them at another origin
+-- makes that call itself, from 'Redirected'.
+--
+-- Refused: a location
 -- with a user and password (RFC 9110, section 4.2.4), a scheme other than
 -- @http@ and @https@, @https@ to @http@, another origin on a transport of
 -- a Unix socket, which reaches its own server whatever the URL, and
 -- @https@ on a transport made for @http@, which holds no TLS.
-follow :: Transport -> H.Request -> Status -> ByteString -> Either Text H.Request
-follow t req st location = do
+follow :: Transport -> RequestHeaders -> H.Request -> Status -> ByteString -> Either Text H.Request
+follow t original req st location = do
   method' <- case st.statusCode of
     303 -> Right (if H.method req == methodHead then methodHead else methodGet)
     code
@@ -1304,12 +1330,16 @@ follow t req st location = do
   next <- either (\why -> Left (T.pack why <> ": " <> where')) Right (HI.setUriEither req target)
   reachable next
   let crossed = not (sameOrigin next t.base)
-      credentials = [hAuthorization, hProxyAuthorization, hCookie]
-      kept (h, _) = not (crossed && h `elem` credentials) && not (st.statusCode == 303 && h == hContentType)
+      -- a request has a content type when it has a body, and only then
+      carries = st.statusCode /= 303 && any ((== hContentType) . fst) (H.requestHeaders req)
+      kept (h, _)
+        | h == hContentType = carries
+        | crossed = h == hAccept || h == hConnection
+        | otherwise = True
   Right
     next
       { H.method = method',
-        H.requestHeaders = filter kept (H.requestHeaders req),
+        H.requestHeaders = filter kept original,
         H.requestBody = if st.statusCode == 303 then H.RequestBodyBS "" else H.requestBody req
       }
   where
