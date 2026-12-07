@@ -204,8 +204,11 @@ postNote =
 
 - A parameter's example is given where it is used, to its codec
   (`withCodecExamples`), and rendered by it; the codecs of warpy have none.
-  Swagger UI's "Try it out" sends the first example, so give only values
-  that the server answers, or none: the reader then types one.
+  Swagger UI's "Try it out" fills the field with it and sends it, even
+  over a default, so give only values that the server answers, or none:
+  the reader then types one. One example is written in the parameter's
+  schema, and the page shows the field filled and nothing more; several are
+  a choice, each named by its value.
 - `trialRequests` gives, for each operation, the request that the page of
   the reference sends when a reader tries it without typing, or the names
   of its blank parts. A server's test sends each to its own handlers and

@@ -5,6 +5,8 @@ import Data.Aeson.Encoding qualified as E
 import Data.Aeson.Key qualified as K
 import Data.Aeson.KeyMap qualified as KM
 import Data.ByteString.Lazy qualified as L
+import Control.Monad ((<=<))
+import Data.List (sort)
 import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Yaml qualified as Y
@@ -78,7 +80,7 @@ spec = describe "the OpenAPI file" $ do
   it "shows a stream of JSON lines with the schema of one line and examples of lines" $ withFile $ \v -> do
     let media = at ["paths", "/ticks", "get", "responses", "200", "content", "application/x-ndjson"] v
     (media >>= at ["schema", "$ref"]) `shouldBe` Just (A.String "#/components/schemas/Number")
-    (media >>= at ["examples", "example1", "value"])
+    (media >>= at ["example"])
       `shouldBe` Just (A.String "{\"n\":1,\"square\":1}\n{\"n\":2,\"square\":4}\n")
   it "checks the examples of a stream of lines line by line" $ do
     let wrong =
@@ -135,30 +137,41 @@ spec = describe "the OpenAPI file" $ do
             A.object
               [("id", A.Number 7), ("name", "lamp"), ("tags", A.toJSON ["light" :: T.Text]), ("price", A.Number 1200)]
           content = at ["paths", "/item/{id}", "get", "responses", "200", "content", "application/json"] v
-      (at ["examples", "example1", "value"] =<< content) `shouldBe` Just item
+      (at ["example"] =<< content) `shouldBe` Just item
     it "shows each example under the status it is answered with" $ withFile $ \v -> do
-      let okAt st = at ["paths", "/health", "get", "responses", st, "content", "application/json", "examples"] v
-          okOf = (=<<) (at ["example1", "value", "ok"])
+      let okAt st = at ["paths", "/health", "get", "responses", st, "content", "application/json", "example"] v
+          okOf = (=<<) (at ["ok"])
       (okOf (okAt "200"), okOf (okAt "503")) `shouldBe` (Just (A.Bool True), Just (A.Bool False))
     it "shows the body of an example request as the client renders it" $ withFile $ \v ->
-      at ["paths", "/notes", "post", "requestBody", "content", "text/plain", "examples", "example1", "value"] v
+      at ["paths", "/notes", "post", "requestBody", "content", "text/plain", "example"] v
         `shouldBe` Just "0102ff"
-    it "shows the example given where a parameter is used, and none where none is given" $ withFile $ \v -> do
+    it "shows the one example of a parameter in its schema, and none where none is given" $ withFile $ \v -> do
       let params = arrayAt =<< at ["paths", "/item/{id}", "get", "parameters"] v
-      (map (at ["examples", "example1", "value"]) <$> params) `shouldBe` Just [Just "7", Nothing]
-    it "shows an example of a parameter only if its codec reads it back, and none in its schema" $ do
+      (map (at ["schema", "example"]) <$> params) `shouldBe` Just [Just "7", Nothing]
+      -- no choice of one example, which Swagger UI would show as a list
+      (map (at ["examples"]) <$> params) `shouldBe` Just [Nothing, Nothing]
+    it "shows an example of a parameter only if its codec reads it back, and not the schema's own" $ do
       let picky =
             Codec "Word" (withExamples ["in the schema"] string) (\t -> if t == "ok" then Right t else Left "no") id
               (const Nothing) ["ok", "bad"]
           e = get "A word" (segment "word" *> required "w" picky id) (text textCodec)
           param = at ["paths", "/word", "get", "parameters"] =<< either (const Nothing) (Just . toValue)
             (openApi toyInfo toyErrors [document e])
-      (map (at ["examples"]) <$> (arrayAt =<< param))
-        `shouldBe` Just [Just (A.object [("example1", A.object [("value", "ok")])])]
+      (map (at ["schema", "example"]) <$> (arrayAt =<< param)) `shouldBe` Just [Just "ok"]
       (map (at ["schema", "examples"]) <$> (arrayAt =<< param)) `shouldBe` Just [Nothing]
+    it "shows several examples of a parameter as a choice named by their values" $ do
+      let long = T.replicate 50 "a"
+          words' = withCodecExamples ["one", long] textCodec
+          e = get "A word" (segment "word" *> required "w" words' id) (text textCodec)
+          param = at ["paths", "/word", "get", "parameters"] =<< either (const Nothing) (Just . toValue)
+            (openApi toyInfo toyErrors [document e])
+      (map (fmap sort . keysAt <=< at ["examples"]) <$> (arrayAt =<< param))
+        `shouldBe` Just [Just [T.replicate 39 "a" <> "\x2026", "one"]]
+      (map (at ["schema", "example"]) <$> (arrayAt =<< param)) `shouldBe` Just [Nothing]
+      [r.query | t <- trialRequests [document e], Right r <- [t.request]] `shouldBe` [[("w", "one")]]
     it "shows an example of a list in one parameter as an array of its items" $ withFile $ \v -> do
       let params = arrayAt =<< at ["paths", "/compat/balance", "get", "parameters"] v
-      (map (at ["examples", "example1", "value"]) <$> params) `shouldBe` Just [Just (A.toJSON ["mabc" :: T.Text])]
+      (map (at ["schema", "example"]) <$> params) `shouldBe` Just [Just (A.toJSON ["mabc" :: T.Text])]
     it "shows an empty example for a body of text that has none, which Swagger UI leaves blank" $ do
       let e = post "A note" (segment "note" *> body (textBody "text/plain" 100 hex) id) (text textCodec)
           content = at ["paths", "/note", "post", "requestBody", "content", "text/plain"]
@@ -176,12 +189,12 @@ spec = describe "the OpenAPI file" $ do
     it "says what an error means for one endpoint, with its body" $ withFile $ \v -> do
       let notFound = at ["paths", "/item/{id}", "get", "responses", "404"] v
       (at ["description"] =<< notFound) `shouldBe` Just "No item has this number."
-      (at ["content", "application/json", "examples", "example1", "value", "error"] =<< notFound)
+      (at ["content", "application/json", "example", "error"] =<< notFound)
         `shouldBe` Just "not-found-or-invalid-arg"
     it "documents the header of an error once, where the API's errors describe it" $ withFile $ \v -> do
       let busy = at ["paths", "/items", "get", "responses", "503"] v
       (at ["headers", "Retry-After", "schema", "type"] =<< busy) `shouldBe` Just "integer"
-      (at ["content", "application/json", "examples", "example1", "value", "error"] =<< busy)
+      (at ["content", "application/json", "example", "error"] =<< busy)
         `shouldBe` Just "server-busy"
       let errorHeaders e = let (_, hs, _) = errorAnswer toyErrors e in hs
       errorHeaders Busy `shouldBe` [("Retry-After", "1")]

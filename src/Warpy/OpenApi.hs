@@ -415,10 +415,12 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
     headerName = TE.decodeLatin1 . CI.original
     typedHeaderTree d sch = TObject [("description", TString d), ("schema", schemaTree sch)]
     headerTree d = TObject [("description", TString d), ("schema", TObject [("type", TString "string")])]
-    examplesTree xs =
-      [ ("examples", TObject [("example" <> T.pack (show i), TObject [("value", x)]) | (i, x) <- zip [1 :: Int ..] xs])
-      | not (null xs)
-      ]
+    -- one example is the value that Swagger UI shows and fills, alone;
+    -- several are a choice, each named by its value
+    examplesTree = \case
+      [] -> []
+      [x] -> [("example", x)]
+      xs -> [examplesMap xs]
     paramTree (place, p) =
       TObject $
         [ ("name", TString p.name),
@@ -431,13 +433,23 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
             (_, True) -> [("style", TString "form"), ("explode", TBool True)]
             (SArray _, False) -> [("style", TString "form"), ("explode", TBool False)]
             _ -> []
-          <> examplesTree (exampleValues p)
+          <> case exampleValues p of
+            -- one example is in the schema ('paramSchema')
+            xs@(_ : _ : _) -> [examplesMap xs]
+            _ -> []
+    -- the schema of a parameter, with its one example: Swagger UI fills the
+    -- field with it, even over a default, and shows no list of examples to
+    -- choose from, nor a line that repeats it, as the parameter's own
+    -- example or examples would
     paramSchema p =
       let base = schemaTree (if p.isRepeated then p.schema {shape = SArray p.schema} else p.schema)
-       in case (base, p.defaultText) of
-            -- an empty default says no more than leaving the parameter out,
-            -- and Swagger UI would send it in place of the example
-            (TObject kvs, Just d) | not (T.null d) -> TObject (kvs <> [("default", defaultOf p.schema d)])
+          one = case exampleValues p of
+            [x] -> [("example", x)]
+            _ -> []
+          -- an empty default says no more than leaving the parameter out
+          dflt = [("default", defaultOf p.schema d) | Just d <- [p.defaultText], not (T.null d)]
+       in case base of
+            TObject kvs -> TObject (kvs <> dflt <> one)
             _ -> base
     bodyTree o b =
       TObject
@@ -540,6 +552,22 @@ exampleValues p
   | SArray _ <- p.schema.shape = [TArray (map TString (T.splitOn "," t)) | t <- p.exampleTexts]
   | otherwise = map TString p.exampleTexts
 
+-- | Several examples, as a choice whose entries are named by their values,
+-- shortened, so that the list that Swagger UI shows says what each is.
+examplesMap :: [Tree] -> (Text, Tree)
+examplesMap xs =
+  ("examples", TObject [(n, TObject [("value", x)]) | (n, x) <- zip (unique (map nameOf xs)) xs])
+  where
+    nameOf = \case
+      TString t -> short t
+      x -> short (TE.decodeUtf8 (L.toStrict (A.encode (toValue x))))
+    short t = if T.length t > 40 then T.take 39 t <> "\x2026" else t
+    -- a name that an earlier example has is told apart by its place
+    unique ns =
+      [ if n `elem` take i ns then n <> " (" <> T.pack (show (i + 1)) <> ")" else n
+      | (i, n) <- zip [0 :: Int ..] ns
+      ]
+
 -- | The name of an operation in the file: its own, or made of its method
 -- and its path.
 operationName :: Operation -> Text
@@ -607,11 +635,14 @@ data TrialRequest = TrialRequest
 -- that Swagger UI follows to fill the fields of a trial, as warpy's tests
 -- observed them in the page (@scripts\/swagger-trials.js@):
 --
--- * a parameter is sent with its default if the file shows one, even if it
---   has an example (the file shows no empty default); else, if it is of a
---   fixed set of words ('Warpy.Schema.enum') and required, with the first
---   word, even if it has an example; else with its first example; and it is
---   left out when it has none;
+-- * a parameter with one example, which the file writes in its schema, is
+--   sent with it, even if it has a default;
+-- * a parameter with several, which the file writes as a choice, is sent
+--   with its default if the file shows one (it shows no empty default);
+--   else, if it is of a fixed set of words ('Warpy.Schema.enum') and
+--   required, with the first word; else with its first example;
+-- * a parameter without one is sent with its default, or the first word if
+--   it is a required one of a fixed set, and left out otherwise;
 -- * the body is its first example ('Warpy.Endpoint.exampleRequests'); a
 --   body without one is blank;
 -- * the operation under @POST@ of an endpoint answered under @POST@ too
@@ -667,8 +698,9 @@ trialRequests ds = concat [trials o | DescribedHttp o <- ds]
 -- | What the page sends for a parameter when the reader types nothing: see
 -- 'trialRequests'.
 pageValue :: ParamDoc -> Maybe Text
-pageValue p = case p.defaultText of
-  Just d | not (T.null d) -> Just d
+pageValue p = case (p.exampleTexts, p.defaultText) of
+  ([x], _) -> Just x
+  (_, Just d) | not (T.null d) -> Just d
   _ -> case p.schema.shape of
     SEnum ws | p.isRequired -> listToMaybe ws
     _ -> listToMaybe p.exampleTexts

@@ -1254,25 +1254,39 @@ hold `trialRequests` to):
 
 | In the file | What the page sends |
 | --- | --- |
-| `default` of the schema of a parameter | the default, required or not, even with an example; `""` is not sent |
-| a required parameter of an `enum` without a default | its first word, even with an example |
-| `examples` of another parameter | the first, required or not |
+| `example` of the schema of a parameter | the example, even over a default or an `enum`'s first word (1) |
+| `example` of a parameter | the same, with a line "Example : value" under the description |
+| `examples` of a parameter (named) | a list of their names to choose from, and the field (2) |
 | `examples` of the schema of a parameter | nothing: ignored |
+| `default` of the schema of a parameter without an example | the default, required or not; `""` is not sent |
+| a required parameter of an `enum` without a default nor an example | its first word |
 | a list (`style: form`) whose example is a string | nothing: the field stays empty |
 | a list whose example is an array | the items, joined with commas |
 | a required parameter with none of these | nothing: the operation is not sent |
 | a field of a form | always a value: its schema's first example, else its default, else a sample (below) |
 | an example of the media type of a form | nothing: ignored |
 | (a sample of a schema) | `string`, `0`, the first word of an enum, a random text of its pattern |
+| `examples` of a body or an answer (a map) | the same list to choose from, above the example |
+| `example` of a body or an answer | the example alone |
 | a body of text without an example | a sample of its schema: `string` |
 | a body of text whose example is `""` | nothing: the operation is not sent |
 | a body of JSON without an example | a sample of its schema; `""` or `null` are sent as JSON |
 | a body that is a file (`application/octet-stream`) | nothing until a file is chosen |
 | an integer above 2^53 | the number as JavaScript rounds it |
 
-The generator writes the file to match: the example of a list is an array
-of its items; an empty default is not written, since it says no more than
-leaving the parameter out and would take the place of the example; a
+(1) Required or not; a list sends its items joined with commas; the page
+shows the field filled, and neither a list of examples nor a line that
+repeats the value. Observed for a text, a number, a list, a path, a
+header, an `enum` with and without a default, and a schema beside `$ref`
+or `anyOf`. (2) The list shows the names (`example1`); the default wins
+over the first example, and so does the first word of a required `enum`.
+
+The generator writes the file to match: one example, of a parameter, a
+body or an answer, is written as `example` (in the schema of a parameter),
+which the page shows alone, and several as a map whose names are their
+values, shortened, since the page shows them as a list to choose from; the
+example of a list is an array of its items; an empty default is not
+written, since it says no more than leaving the parameter out; a
 default above 2^53 is a string; a body of text without an
 example has the example `""`, which the page leaves blank. A form, whose
 fields Swagger UI always sends and fills with samples, lists only the

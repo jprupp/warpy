@@ -1,6 +1,6 @@
 {"method":"GET","path":"/item/{id}","sent":{"method":"GET","target":"/item/7?brief=false","contentType":null,"body":""}}
 {"method":"GET","path":"/item/best","sent":{"method":"GET","target":"/item/best","contentType":null,"body":""}}
-{"method":"GET","path":"/items","sent":{"method":"GET","target":"/items?tags=light&order=ascending&limit=100&offset=0","contentType":null,"body":""}}
+{"method":"GET","path":"/items","sent":{"method":"GET","target":"/items?tags=light&order=ascending&limit=10&offset=0","contentType":null,"body":""}}
 {"method":"POST","path":"/items","sent":{"method":"POST","target":"/items","contentType":"application/x-www-form-urlencoded","body":"tags=light&limit=10"}}
 {"method":"POST","path":"/notes","sent":{"method":"POST","target":"/notes","contentType":"text/plain","body":"0102ff"}}
 {"method":"GET","path":"/numbers","invalid":["count"]}
