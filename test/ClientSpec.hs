@@ -13,7 +13,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GHC.Conc (BlockReason (..), ThreadStatus (..), threadStatus)
-import Network.HTTP.Types (Status, status404, status409, status503)
+import Network.HTTP.Types (Status, status409, status503)
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
 import System.Directory (getTemporaryDirectory, removeFile)
@@ -146,12 +146,6 @@ spec = do
     it "sends a capture and a flag, and reads the answer" $ withToy $ \c -> do
       call c getItem (GetItem (ItemId 7) False) `shouldReturn` Right (Item (ItemId 7) "lamp" ["light"] (Just 1200))
       call c getItem (GetItem (ItemId 7) True) `shouldReturn` Right (Item (ItemId 7) "lamp" [] (Just 1200))
-    it "gives the API's error as a value" $ withToy $ \c ->
-      call c getItem (GetItem (ItemId 8) False) `shouldReturn` Left (Refused status404 NotFound)
-    it "sends query parameters and a list" $ withToy $ \c -> do
-      Right xs <- call c (listItems limits) (ListItems ["a", "b"] Descending 2 5)
-      map (.id) xs `shouldBe` [ItemId 5, ItemId 6]
-      map (.tags) xs `shouldBe` [["a", "b"], ["a", "b"]]
     it "posts hexadecimal text, and tells 202 from 200" $ withToy $ \c -> do
       call c postNote (BS.pack [1, 2, 255]) `shouldReturn` Right (True, "0102ff")
       call c postNote (BS.pack [1, 2, 255]) `shouldReturn` Right (False, "0102ff")
@@ -164,8 +158,6 @@ spec = do
     it "reads JSON or hexadecimal, as a parameter chooses" $ withToy $ \c -> do
       call c rawTx (RawTx (BS.pack [0xab]) AsJson) `shouldReturn` Right (Left (TxJson "ab" 250))
       call c rawTx (RawTx (BS.pack [0xab]) AsHex) `shouldReturn` Right (Right "0100ab")
-    it "reads null for what is not known" $ withToy $ \c ->
-      fmap (.cache) <$> call c dbStats () `shouldReturn` Right (Cache (Just 1073741824) Nothing)
   describe "a failure" $ do
     it "is undecodable when a success does not decode" $
       withServer (\_ -> return (respond 200 "application/json" "{\"id\":")) $ \c ->

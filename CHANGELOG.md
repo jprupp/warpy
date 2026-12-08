@@ -147,7 +147,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`--qc-max-success` sets a longer run), and the edges that random cases
   meet by chance only are examples: the largest number and the empty text
   of each codec, a list or stream of no item and one cut in pieces of one
-  byte, the four pairs of networks of a codec of addresses.
+  byte, the four pairs of networks of a codec of addresses. A call over a
+  socket is tested once for each thing that only a socket shows.
 - `aliasAt`: an endpoint at another path, its fixed segments renamed by a
   function, under its own operation name (and its `POST`'s, for an endpoint
   also posted under a name of its own), without a record update;
