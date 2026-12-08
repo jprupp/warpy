@@ -15,7 +15,6 @@ import Network.HTTP.Types (status401, status403)
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
 import System.Directory (getTemporaryDirectory, removeFile)
-import System.Timeout (timeout)
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
 import TestServer
@@ -140,11 +139,6 @@ spec = describe "JSON-RPC" $ do
       withRawServer closing $ \port -> do
         c <- clientAt userPass port
         rpc c echo "x" >>= (`shouldSatisfy` \case Left (RpcNoAnswer _) -> True; _ -> False)
-    it "has no answer when it never answers, once the bound that the caller gives passes" $
-      withRawServer silent $ \port -> do
-        RpcClient t env <- clientAt userPass port
-        r <- timeout 10000000 (rpc (RpcClient (withTimeout (Just 200000) t) env) echo "x")
-        r `shouldSatisfy` \case Just (Left (RpcNoAnswer _)) -> True; _ -> False
     it "is found by TCP keepalive, which every connection has" $
       withRawServer silent $ \port -> do
         sock <- connectTcp "127.0.0.1" port

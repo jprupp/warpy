@@ -20,6 +20,13 @@ spec = do
     prop "separated" $ \w ws -> roundTrips (separated "|," (bounded "Word16")) ((w :: Word16) :| ws)
     prop "separatedOrEmpty" $ \ws -> roundTrips (separatedOrEmpty "|," (bounded "Word16")) (ws :: [Word16])
     prop "enumCodec" $ \b -> roundTrips (enumCodec "Bit" [("zero", False), ("one", True)] bit) b
+    it "at the edges that random values meet by chance only" $ do
+      map (roundTrips natural) [0, 1, 10 ^ (40 :: Int) - 1] `shouldBe` replicate 3 True
+      map (roundTrips (bounded "Word32")) [0, 1, maxBound :: Word32] `shouldBe` replicate 3 True
+      roundTrips hex BS.empty `shouldBe` True
+      roundTrips (separated "|," (bounded "Word16")) ((maxBound :: Word16) :| []) `shouldBe` True
+      roundTrips (separatedOrEmpty "|," (bounded "Word16")) ([] :: [Word16]) `shouldBe` True
+      roundTrips (separatedOrEmpty "|," (bounded "Word16")) [0 :: Word16] `shouldBe` True
   describe "numbers are strict" $ do
     it "refuses a sign, spaces and other bases" $ do
       map natural.parse ["+1", "-1", " 1", "0x10", "1e3", ""] `shouldSatisfy` all isLeft

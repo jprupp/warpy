@@ -301,6 +301,9 @@ The tests need no server package: the client talks over real sockets to a
 few lines of HTTP in `test/TestServer.hs`, on the package network. They
 check the OpenAPI file against the official schemas only where Python 3 has
 the package `jsonschema`, and report that check as pending otherwise.
+A property runs 10 cases (`test/SpecHook.hs`), and the edges are examples
+of their own: `stack test --test-arguments=--qc-max-success=1000` searches
+longer.
 
 ## Licence
 

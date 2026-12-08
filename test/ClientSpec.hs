@@ -3,7 +3,7 @@ module ClientSpec (spec) where
 import Control.Concurrent (yield)
 import Control.Concurrent.Async (Async, async, asyncThreadId, cancel, poll, wait)
 import Control.Exception (bracket, finally, try)
-import Control.Monad (replicateM, unless, void)
+import Control.Monad (forM_, replicateM, unless, void)
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as L
@@ -225,6 +225,14 @@ spec = do
           r <- callEach c numbers (fromIntegral (length xs)) (\x -> modifyIORef' seen (x :) >> return True)
           got <- reverse <$> readIORef seen
           return (r == Right () && got == xs)
+    it "gives every item of no list, of one, and of pieces of one byte" $
+      forM_ [([], []), ([Number 1 1], []), ([Number (-1) 1, Number 0 0], repeat 1)] $ \(xs, cuts) -> do
+        let answer _ = return (Resp 200 "OK" [("Content-Type", "application/json")] (cutJson xs cuts))
+        withServer answer $ \c -> do
+          seen <- newIORef []
+          callEach c numbers (fromIntegral (length xs)) (\x -> modifyIORef' seen (x :) >> return True)
+            `shouldReturn` Right ()
+          reverse <$> readIORef seen `shouldReturn` xs
     it "stops when the function says so" $ do
       let xs = [Number k (k * k) | k <- [0 .. 99]]
           answer _ = return (Resp 200 "OK" [("Content-Type", "application/json")] (cutJson xs (repeat 7)))
@@ -245,6 +253,12 @@ spec = do
           r <- callEach c ticks () (\x -> modifyIORef' seen (x :) >> return True)
           got <- reverse <$> readIORef seen
           return (r == Right () && got == xs)
+    it "gives every value of no stream, of one line, and of pieces of one byte" $
+      forM_ [([], []), ([Number 1 1], []), ([Number (-1) 1, Number 0 0], repeat 1)] $ \(xs, cuts) ->
+        withServer (\_ -> return (Resp 200 "OK" ndjson (cutLines xs cuts))) $ \c -> do
+          seen <- newIORef []
+          callEach c ticks () (\x -> modifyIORef' seen (x :) >> return True) `shouldReturn` Right ()
+          reverse <$> readIORef seen `shouldReturn` xs
     it "stops when the function says so, as a client of a stream without end does" $ do
       let xs = [Number k (k * k) | k <- [0 .. 999]]
       withServer (\_ -> return (Resp 200 "OK" ndjson (cutLines xs (repeat 5)))) $ \c -> do

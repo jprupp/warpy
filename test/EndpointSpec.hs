@@ -40,8 +40,12 @@ spec = do
     prop "listItems" (law (listItems limits))
     prop "postNote" $ \ws -> law postNote (bytesOf ws)
     prop "numbers" $ \(NonNegative n) -> law numbers (fromInteger n)
-    prop "balances, on each network" $
-      forAll (elements [Main, Test]) $ \net -> forAll (listOf (addressOf net)) (law (balances net))
+    -- the codec of addresses is the same code on both networks, only its
+    -- prefix differs
+    prop "balances" $ forAll (listOf (addressOf Main)) (law (balances Main))
+    it "balances, with no address and with one" $ do
+      requestRoundTrips (balances Main) [] `shouldBe` Right ()
+      requestRoundTrips (balances Main) [Address "ma"] `shouldBe` Right ()
     prop "rawTx" $ \ws f -> law rawTx (RawTx (bytesOf ws) f)
   describe "a selector that points at the wrong field fails the law" $
     it "is caught by requestRoundTrips" $ do
@@ -110,9 +114,14 @@ spec = do
     it "fails the law for an input that it refuses to write" $
       requestRoundTrips (balances Main) [Address "tb"]
         `shouldBe` Left "the client refuses to write active: not an address of this network"
+    -- each network against an address of its own and of the other: the four
+    -- pairs in every case, since a few random cases would miss some
     prop "refuses exactly what its parser refuses" $
-      forAll (elements [Main, Test]) $ \net -> forAll (elements [Main, Test]) $ \other ->
-        forAll (addressOf other) $ \a@(Address t) ->
-          isNothing ((address net).refuse a) === either (const False) (const True) ((address net).parse t)
+      conjoin
+        [ forAll (addressOf other) $ \a@(Address t) ->
+            isNothing ((address net).refuse a) === either (const False) (const True) ((address net).parse t)
+        | net <- [Main, Test],
+          other <- [Main, Test]
+        ]
   where
     bytesOf = BS.pack

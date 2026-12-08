@@ -87,6 +87,8 @@ spec = do
       case python of
         Nothing -> pendingWith "python3 is not installed"
         Just py -> do
+          -- 400 pairs in one call of Python, 35 ms: the nested shapes of a
+          -- pattern are too many to state, and Python's re is the reference
           cases <- generate (vectorOf 400 ((,) <$> resize 3 (sized genPattern) <*> genText))
           let input = A.encode [(P.patternText p, t) | (p, t) <- cases]
           (code, out, err) <- readProcessWithExitCode py ["-I", "scripts/match-patterns.py"] (LC.unpack input)
