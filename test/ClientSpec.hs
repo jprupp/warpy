@@ -319,8 +319,8 @@ spec = do
           let go = SB.sendAll conn (BS.replicate 100 32) >> go
           go `catch` \(_ :: IOException) -> return ()
         withBound n resp act = withTcpServer (\_ -> return resp) $ \port -> boundedAt n port >>= act
-    it "is 64 MiB unless the settings change it" $
-      defaultTransportSettings.maxAnswer `shouldBe` Just (64 * 1024 * 1024)
+    it "is 512 MiB unless the settings change it" $
+      defaultTransportSettings.maxAnswer `shouldBe` Just (512 * 1024 * 1024)
     it "lets an answer of the bound pass, and fails an answer of one byte more, keeping none of it" $ do
       withBound (Just 200) (Resp 200 "OK" applicationJson [padded 200]) $ \c -> call c bestItem () `shouldReturn` Right item
       withBound (Just 200) (Resp 200 "OK" applicationJson [padded 201]) $ \c ->

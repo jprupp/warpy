@@ -60,7 +60,7 @@
 -- = The size of an answer
 --
 -- A server that sends without end would fill the memory of the client, so
--- a transport reads at most 'maxAnswer' bytes of one answer, 64 MiB unless
+-- a transport reads at most 'maxAnswer' bytes of one answer, 512 MiB unless
 -- the settings say otherwise ('defaultMaxAnswer'; 'Nothing' for no bound).
 -- The bound is on the body of 'call' and 'exchange', on each item of
 -- 'callEach' (and the bytes of an item not ended yet), and on each message
@@ -333,9 +333,23 @@ data TransportSettings = TransportSettings
   }
   deriving stock (Show)
 
--- | 64 MiB: the bound of 'defaultTransportSettings' on one answer.
+-- | 512 MiB: the bound of 'defaultTransportSettings' on one answer. It
+-- must fit the most detailed answer about one of the largest blocks of
+-- Bitcoin Cash, 32 MiB of raw block, with room to spare. haskoin-store's
+-- @\/transactions\/block\/:block@ gives every transaction in full JSON:
+-- inputs with their previous outputs, addresses, scripts in hex, spenders.
+-- Measured on api.haskoin.com (10 Dec 2026), blocks of many small
+-- transactions, which have the most JSON for their bytes: 8 859 641 bytes
+-- of block gave 61 524 885 bytes of JSON (6.94 bytes of JSON for each byte
+-- of block), and 4 444 535 gave 30 725 378 (6.91); a block of larger
+-- transactions gave 4.0. So 32 MiB of block is 222 MiB of JSON at 6.94.
+-- Twice that, for blocks whose inputs are smaller than these and so have
+-- more JSON for their bytes, is 444 MiB, and the next power of two is
+-- 512 MiB. A server that sends without end is stopped there, not at a size
+-- that a legitimate answer might reach. A client that wants another bound
+-- sets 'maxAnswer'.
 defaultMaxAnswer :: Int
-defaultMaxAnswer = 64 * 1024 * 1024
+defaultMaxAnswer = 512 * 1024 * 1024
 
 -- | No bound on the wait for a call, connections kept between calls, no
 -- credentials, the system's certificate authorities, and answers of at
