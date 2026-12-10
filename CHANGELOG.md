@@ -48,6 +48,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `maxAnswer` of `TransportSettings`, the most bytes of one answer that a
+  client reads, 64 MiB in `defaultTransportSettings` (`defaultMaxAnswer`),
+  `Nothing` for no bound. It bounds the body of `call` and `exchange`, each
+  item of `callEach` and the bytes of an item not ended yet, and each
+  message and frame of a WebSocket (which ends with `Closed 1009`). A
+  `Content-Length` over it fails before the body is read. The new failures
+  are `AnswerTooLarge` (`Failure`), `OversizedAnswer` (`Exchanged`) and
+  `RpcTooLarge` (`RpcFailure`); `callWith` does not repeat them. Before, a
+  server that sent without end filled the client's memory. Code that builds
+  `TransportSettings` by position needs the new last field.
 - `trialRequests` and `trialTarget`: the request that the page of the
   reference sends for each operation when a reader tries it without typing,
   or its blank parts, for a server's test that every example of its file

@@ -57,6 +57,18 @@
 -- credentials: the errors of http-client are described by what went wrong,
 -- never by the request, whose headers hold them.
 --
+-- = The size of an answer
+--
+-- A server that sends without end would fill the memory of the client, so
+-- a transport reads at most 'maxAnswer' bytes of one answer, 64 MiB unless
+-- the settings say otherwise ('defaultMaxAnswer'; 'Nothing' for no bound).
+-- The bound is on the body of 'call' and 'exchange', on each item of
+-- 'callEach' (and the bytes of an item not ended yet), and on each message
+-- of 'connect'. A @Content-Length@ over it fails before the body is read.
+-- The failure is 'AnswerTooLarge' (for 'exchange', 'OversizedAnswer'), never
+-- a part of the answer, and 'callWith' does not send the call again: the
+-- server would answer the same.
+--
 -- = Lists, one item at a time
 --
 -- 'callEach' reads a JSON array as it comes and hands each item over, in
@@ -135,6 +147,7 @@ module Warpy.Client
     Credential (..),
     basicFile,
     defaultTransportSettings,
+    defaultMaxAnswer,
     newTransport,
     unixTransport,
     withTimeout,
@@ -195,12 +208,13 @@ import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.Char (isDigit, toLower)
 import Data.IORef (newIORef, readIORef, writeIORef)
-import Data.Word (Word16)
+import Data.List (isInfixOf)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time (UTCTime (..), diffUTCTime, fromGregorianValid, getCurrentTime, toGregorian)
 import Data.Time.Format (defaultTimeLocale, parseTimeM)
+import Data.Word (Word16)
 import Data.X509.CertificateStore (CertificateStore, readCertificateStore)
 import Foreign.C.Error (eINTR, getErrno, throwErrnoPath)
 import Foreign.C.Types (CInt (..))
@@ -208,9 +222,9 @@ import Foreign.Marshal.Alloc (allocaBytes)
 import Foreign.Marshal.Utils (copyBytes, fillBytes)
 import Foreign.Ptr (Ptr, plusPtr)
 import Foreign.Storable (pokeByteOff)
+import Network.Connection qualified as NC
 import Network.HTTP.Client qualified as H
 import Network.HTTP.Client.Internal qualified as HI
-import Network.Connection qualified as NC
 import Network.HTTP.Types
   ( Method,
     RequestHeaders,
@@ -220,6 +234,7 @@ import Network.HTTP.Types
     hAccept,
     hAuthorization,
     hConnection,
+    hContentLength,
     hContentType,
     hLocation,
     hRetryAfter,
@@ -303,14 +318,31 @@ data TransportSettings = TransportSettings
     -- system's. For a server whose certificate a private authority signed.
     -- Whatever the authorities, the certificate is checked, its name
     -- included: warpy has no setting that turns the check off
-    authorities :: !(Maybe FilePath)
+    authorities :: !(Maybe FilePath),
+    -- | the most bytes of one answer that a call reads, in bytes; 'Nothing'
+    -- for no bound. A server that sends without end would otherwise fill
+    -- the memory of the client. The bound is on the body of an answer
+    -- ('call', 'exchange'), on each item of a list that streams and on the
+    -- bytes held between two items ('callEach'), and on each message of a
+    -- WebSocket ('connect'), not on the sum of a stream or a connection. A
+    -- body that announces more in its @Content-Length@ fails before it is
+    -- read. A call over the bound fails with 'AnswerTooLarge' and never
+    -- gives a part of the answer. 'defaultTransportSettings' gives
+    -- 'defaultMaxAnswer'
+    maxAnswer :: !(Maybe Int)
   }
   deriving stock (Show)
 
--- | No bound on a call, connections kept between calls, no credentials,
--- the system's certificate authorities.
+-- | 64 MiB: the bound of 'defaultTransportSettings' on one answer.
+defaultMaxAnswer :: Int
+defaultMaxAnswer = 64 * 1024 * 1024
+
+-- | No bound on the wait for a call, connections kept between calls, no
+-- credentials, the system's certificate authorities, and answers of at
+-- most 'defaultMaxAnswer' bytes ('maxAnswer'); change 'maxAnswer' to
+-- @Nothing@ for no bound.
 defaultTransportSettings :: TransportSettings
-defaultTransportSettings = TransportSettings Nothing False Nothing Nothing
+defaultTransportSettings = TransportSettings Nothing False Nothing Nothing (Just defaultMaxAnswer)
 
 -- | Where and how requests go.
 data Transport = Transport
@@ -664,16 +696,40 @@ noCredential why = Left (Unreachable ("no credentials: " <> why))
 -- | Send the request of a call, and read the whole answer.
 attemptCall :: Client e -> Endpoint i o -> H.Request -> IO (Either (Failure e) o, Seen)
 attemptCall c e req =
-  reaching (Right <$> H.httpLbs req c.transport.manager) >>= \case
+  reaching (H.withResponse req c.transport.manager $ \res -> Right . (,,) (H.responseStatus res) (H.responseHeaders res) <$> readBody c.transport.settings.maxAnswer req res) >>= \case
     Left failure -> return (Left failure, seenOf failure)
-    Right res -> do
-      let st = H.responseStatus res
-          hs = H.responseHeaders res
-      return $ case answer c e st hs (H.responseBody res) of
+    Right (_, _, Left n) -> return (Left (AnswerTooLarge n), Final)
+    Right (st, hs, Right body) ->
+      return $ case answer c e st hs body of
         Right o -> (Right o, Final)
         -- an answer of the endpoint's own status, which does not decode
         Left failure@(Undecodable _ _) -> (Left failure, Final)
         Left failure -> (Left failure, AnswerOf st hs)
+
+-- | The body of a response, read to its end: or, when it is over the bound
+-- on answers, the bound ('Left'), with the rest unread. A @Content-Length@
+-- over the bound fails before any byte is read, but for the answer to a
+-- @HEAD@, which has no body. The reading counts the bytes of each chunk
+-- before it keeps it, so that what is held is at most the bound and one
+-- chunk.
+readBody :: Maybe Int -> H.Request -> H.Response H.BodyReader -> IO (Either Int L.ByteString)
+readBody Nothing _ res = Right . L.fromChunks <$> H.brConsume (H.responseBody res)
+readBody (Just bound) req res
+  | H.method req /= methodHead,
+    Just (n, rest) <- lookup hContentLength (H.responseHeaders res) >>= C.readInteger,
+    BS.null rest,
+    n > fromIntegral bound =
+      return (Left bound)
+  | otherwise = go 0 []
+  where
+    go :: Int -> [ByteString] -> IO (Either Int L.ByteString)
+    go size chunks = do
+      chunk <- H.brRead (H.responseBody res)
+      if BS.null chunk
+        then return (Right (L.fromChunks (reverse chunks)))
+        else
+          let size' = size + BS.length chunk
+           in if size' > bound then return (Left bound) else go size' (chunk : chunks)
 
 -- | The value or the failure of an answer.
 answer :: Client e -> Endpoint i o -> Status -> ResponseHeaders -> L.ByteString -> Either (Failure e) o
@@ -687,7 +743,8 @@ answer c e st hs body = case e.response.receive st (lookup hContentType hs) body
 -- is neither.
 refusal :: Client e -> Status -> ResponseHeaders -> L.ByteString -> Failure e
 refusal c st hs body
-  | st.statusCode >= 300 && st.statusCode < 400, Just location <- lookup hLocation hs =
+  | st.statusCode >= 300 && st.statusCode < 400,
+    Just location <- lookup hLocation hs =
       Redirected st (TE.decodeLatin1 location)
   | otherwise = case A.decode body >>= c.apiErrors.decode st of
       Just err -> Refused st err
@@ -751,9 +808,10 @@ listCall ::
 listCall c e i each sending = case (e.response.listing, requestOf c e i) of
   (NotAList, _) -> return (Left (Unreachable "the response of this endpoint is not a list of jsonList or jsonLines"))
   (_, Left failure) -> return (Left failure)
-  (AList item, Right req) -> sending (streaming "[]" (streamItems item)) req
-  (ALines item, Right req) -> sending (streaming "" (streamLines item)) req
+  (AList item, Right req) -> sending (streaming "[]" (streamItems bound item)) req
+  (ALines item, Right req) -> sending (streaming "" (streamLines bound item)) req
   where
+    bound = c.transport.settings.maxAnswer
     -- the empty list in the form of the response, to ask it whether an
     -- answer is its own without reading the body
     streaming empty stream req = do
@@ -761,10 +819,12 @@ listCall c e i each sending = case (e.response.listing, requestOf c e i) of
       r <- reaching $ H.withResponse req c.transport.manager $ \res -> do
         let st = H.responseStatus res
             hs = H.responseHeaders res
-            readAll = L.fromChunks <$> H.brConsume (H.responseBody res)
         -- an answer that is not the list is read whole, as 'call' reads it
         case e.response.receive st (lookup hContentType hs) empty of
-          Nothing -> (\body -> Right (Left (refusal c st hs body), AnswerOf st hs)) <$> readAll
+          Nothing ->
+            readBody bound req res >>= \case
+              Left n -> return (Right (Left (AnswerTooLarge n), Final))
+              Right body -> return (Right (Left (refusal c st hs body), AnswerOf st hs))
           Just _ -> writeIORef begun True >> (\r -> Right (r, Final)) <$> stream (H.responseBody res) each
       started <- readIORef begun
       return $ case r of
@@ -774,25 +834,36 @@ listCall c e i each sending = case (e.response.listing, requestOf c e i) of
 
 -- | Read JSON values one a line from a body as it comes, and hand each
 -- over. A last line without its newline is read too; lines of white space
--- are skipped.
-streamLines :: Json a -> H.BodyReader -> (a -> IO Bool) -> IO (Either (Failure e) ())
-streamLines item reader each = loop []
+-- are skipped. A line longer than the bound, if there is one, fails with
+-- 'AnswerTooLarge': the bytes of a line that is being read count before
+-- the line ends.
+streamLines :: Maybe Int -> Json a -> H.BodyReader -> (a -> IO Bool) -> IO (Either (Failure e) ())
+streamLines bound item reader each = loop 0 []
   where
+    over n = maybe False (n >) bound
+    tooLarge = return (Left (AnswerTooLarge (maybe 0 id bound)))
     -- partial: the bytes of the line being read, from earlier chunks,
-    -- newest first
-    loop partial = do
+    -- newest first, and how many they are
+    loop size partial = do
       chunk <- H.brRead reader
       if BS.null chunk
         then lines' [L.fromChunks (reverse partial)] (return (Right ()))
         else case BS.split 10 chunk of
-          [] -> loop partial
+          [] -> loop size partial
           first : rest -> case unsnoc rest of
             -- no newline in the chunk: the line goes on
-            Nothing -> loop (first : partial)
+            Nothing
+              | over (size + BS.length first) -> tooLarge
+              | otherwise -> loop (size + BS.length first) (first : partial)
+            -- the lines that end in the chunk are read before the bytes of
+            -- the line that goes on are counted
             Just (middle, lastPart) ->
-              lines' (L.fromChunks (reverse (first : partial)) : map L.fromStrict middle) (loop [lastPart])
+              lines'
+                (L.fromChunks (reverse (first : partial)) : map L.fromStrict middle)
+                (if over (BS.length lastPart) then tooLarge else loop (BS.length lastPart) [lastPart])
     lines' [] next = next
     lines' (l : ls) next
+      | over (fromIntegral (L.length l)) = tooLarge
       | L.all (`elem` [32, 9, 13]) l = lines' ls next
       | otherwise = case decodeJson item l of
           Left why -> return (Left (Undecodable (Status 200 "OK") why))
@@ -802,20 +873,28 @@ streamLines item reader each = loop []
       y : ys -> Just (reverse ys, y)
 
 -- | Read a JSON array from a body as it comes, and hand each item over.
-streamItems :: Json a -> H.BodyReader -> (a -> IO Bool) -> IO (Either (Failure e) ())
-streamItems item reader each = do
+-- An item longer than the bound, if there is one, and the bytes of an
+-- item that is not complete yet when they pass it, fail with
+-- 'AnswerTooLarge'.
+streamItems :: Maybe Int -> Json a -> H.BodyReader -> (a -> IO Bool) -> IO (Either (Failure e) ())
+streamItems bound item reader each = do
   state <- newIORef startScan
-  let loop = do
+  let over n = maybe False (n >) bound
+      tooLarge = return (Left (AnswerTooLarge (maybe 0 id bound)))
+      loop = do
         chunk <- H.brRead reader
         s <- readIORef state
         if BS.null chunk
-          then return $
-            if s.finished then Right () else Left (Undecodable (Status 200 "OK") "the list ends before its end")
+          then
+            return $
+              if s.finished then Right () else Left (Undecodable (Status 200 "OK") "the list ends before its end")
           else case scan s chunk of
             Left why -> return (Left (Undecodable (Status 200 "OK") why))
-            Right (s', items) -> do
-              writeIORef state s'
-              go items (if s'.finished then return (Right ()) else loop)
+            Right (s', items)
+              | any (over . fromIntegral . L.length) items || over (sum (map BS.length s'.partial)) -> tooLarge
+              | otherwise -> do
+                  writeIORef state s'
+                  go items (if s'.finished then return (Right ()) else loop)
       go [] next = next
       go (bytes : more) next = case decodeJson item bytes of
         Left why -> return (Left (Undecodable (Status 200 "OK") why))
@@ -941,8 +1020,9 @@ socketCall c e i act sending = case renderRequest e.request i of
           started <- newIORef False
           let path = C.unpack (H.path req <> H.queryString req)
               app conn = writeIORef started True >> act (channelOf e.up e.down conn)
-          r <- try (WS.runClientWithStream stream host path WS.defaultConnectionOptions (H.requestHeaders req) app)
-            `finally` WSS.close stream
+          r <-
+            try (WS.runClientWithStream stream host path (connectionOptions t.settings) (H.requestHeaders req) app)
+              `finally` WSS.close stream
           begun <- readIORef started
           case r of
             Right x -> return (Right x, Final)
@@ -950,7 +1030,8 @@ socketCall c e i act sending = case renderRequest e.request i of
               -- another thread stops this one: the call ends, not as a failure
               | Just (_ :: SomeAsyncException) <- fromException ex -> throwIO ex
               | Just (WS.RequestRejected _ rh) <- fromException ex -> return (refusedHandshake rh)
-              | Just (WS.MalformedResponse rh _) <- fromException ex, WS.responseCode rh /= 101 ->
+              | Just (WS.MalformedResponse rh _) <- fromException ex,
+                WS.responseCode rh /= 101 ->
                   return (refusedHandshake rh)
               | otherwise ->
                   let why = described ex
@@ -967,6 +1048,17 @@ socketCall c e i act sending = case renderRequest e.request i of
             Just location | st.statusCode >= 300 && st.statusCode < 400 -> Redirected st (TE.decodeLatin1 location)
             _ -> Unexpected st ""
        in (Left failure, AnswerOf st hs)
+
+-- | The options of a WebSocket connection: the bound on answers
+-- ('maxAnswer') is the most bytes of a message, and of one frame.
+connectionOptions :: TransportSettings -> WS.ConnectionOptions
+connectionOptions s =
+  WS.defaultConnectionOptions
+    { WS.connectionFramePayloadSizeLimit = limit,
+      WS.connectionMessageDataSizeLimit = limit
+    }
+  where
+    limit = maybe WS.NoSizeLimit (WS.SizeLimit . fromIntegral) s.maxAnswer
 
 -- | A socket as a stream of the websockets package, which closes it at the
 -- end.
@@ -996,7 +1088,12 @@ channelOf out in' conn =
           Right (WS.Binary _) -> return (Garbled "a binary message")
           Left (WS.CloseRequest code reason) -> return (Closed code (TE.decodeUtf8Lenient (L.toStrict reason)))
           Left WS.ConnectionClosed -> return (Closed 1006 "the connection ended")
-          Left (WS.ParseException why) -> return (Closed 1002 (T.pack why))
+          -- a frame or a message over the bound ('maxAnswer'): 1009, the code
+          -- of RFC 6455 for a message too big, which the websockets package
+          -- reports as a parse error that says it exceeded its limit
+          Left (WS.ParseException why)
+            | "exceeded limit" `isInfixOf` why -> return (Closed 1009 (T.pack why))
+            | otherwise -> return (Closed 1002 (T.pack why))
           Left (WS.UnicodeException why) -> return (Closed 1007 (T.pack why)),
       close = \code reason -> WS.sendCloseCode conn code reason
     }
@@ -1008,6 +1105,10 @@ data Exchanged
   | -- | an answer that ended before the length it announced: the server may
     -- have done what was asked
     CutShort
+  | -- | an answer longer than the bound of the transport ('maxAnswer'),
+    -- which is given, in bytes: none of it is kept, and it is not asked
+    -- again. The server may have done what was asked
+    OversizedAnswer !Int
   | -- | the request was sent, or may have been, and no answer came, and
     -- why: the connection ended, a timeout. The server may have done what
     -- was asked
@@ -1044,10 +1145,12 @@ attemptExchange t req =
     `catch` \(CannotConnect why) -> return (NotConnected why, NotSent why)
   where
     answer' = do
-      res <- H.httpLbs req t.manager
-      let st = H.responseStatus res
-          hs = H.responseHeaders res
-      return (Answered st (lookup hContentType hs) (H.responseBody res), AnswerOf st hs)
+      H.withResponse req t.manager $ \res -> do
+        let st = H.responseStatus res
+            hs = H.responseHeaders res
+        readBody t.settings.maxAnswer req res >>= \case
+          Left n -> return (OversizedAnswer n, Final)
+          Right body -> return (Answered st (lookup hContentType hs) body, AnswerOf st hs)
     exchangeFailure = \case
       H.HttpExceptionRequest _ (H.ResponseBodyTooShort _ _) ->
         (CutShort, MaybeSent "the answer ended before the length it announced")
@@ -1242,7 +1345,8 @@ recovering p t unreadable attempt first = go (Tally 1 0 0 0 False [key first]) f
           let notNow = again (maybe backoff' id asked) (Waiting st)
           case st.statusCode of
             code
-              | code `elem` [301, 302, 303, 307, 308], Just location <- lookup hLocation hs ->
+              | code `elem` [301, 302, 303, 307, 308],
+                Just location <- lookup hLocation hs ->
                   redirect n req st location asked stop
             401
               | not eachRequest || not (sameOrigin req t.base) -> return result
@@ -1339,7 +1443,10 @@ follow t original req st location = do
       | code == 307 || code == 308 || H.method req `elem` safe -> Right (H.method req)
       | otherwise ->
           Left $
-            "a " <> T.pack (show code) <> " to a " <> TE.decodeLatin1 (H.method req)
+            "a "
+              <> T.pack (show code)
+              <> " to a "
+              <> TE.decodeLatin1 (H.method req)
               <> " is not followed: it may mean the same method there, or a GET as browsers send"
   ref <- maybe (Left ("a Location that is no URL: " <> where')) Right (parseURIReference escaped)
   let target = ref `relativeTo` H.getUri req
@@ -1366,7 +1473,8 @@ follow t original req st location = do
     where' = TE.decodeLatin1 location
     reachable next
       | H.secure req && not (H.secure next) = Left ("a redirect from https to http: " <> where')
-      | Just _ <- t.unixPath, not (sameOrigin next t.base) =
+      | Just _ <- t.unixPath,
+        not (sameOrigin next t.base) =
           Left ("a redirect elsewhere than the server of the Unix socket: " <> where')
       | H.secure next, Nothing <- t.tlsContext = Left ("a redirect to https on a transport made for http: " <> where')
       | otherwise = Right ()

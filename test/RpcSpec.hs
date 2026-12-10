@@ -1,16 +1,16 @@
 module RpcSpec (spec) where
 
+import Control.Exception (bracket, try)
+import Control.Monad (void)
 import Data.Aeson (Value (..), (.=))
 import Data.Aeson qualified as A
 import Data.Aeson.Encoding qualified as E
 import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as L
+import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Control.Exception (bracket, try)
-import Control.Monad (void)
-import Data.ByteString qualified as BS
-import Data.IORef (newIORef, readIORef, writeIORef)
 import Network.HTTP.Types (status401, status403)
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
@@ -123,6 +123,16 @@ spec = describe "JSON-RPC" $ do
     rpc c loading () `shouldReturn` Left (RpcFailed (RpcError (-28) "Loading block index..." Nothing))
     rpc c (method "nope" "" (pure ()) intJson) ()
       `shouldReturn` Left (RpcFailed (RpcError (-32601) "Method not found" Nothing))
+  it "fails an answer over the bound on answers, and none under it" $ do
+    let settings n = defaultTransportSettings {connectionPerCall = True, credential = userPass, maxAnswer = n}
+        clientOf' n port = do
+          t <- newTransport (settings n) ("http://127.0.0.1:" <> T.pack (show port) <> "/")
+          either (fail . T.unpack) (\tr -> return (RpcClient tr JsonRpc10)) t
+    withTcpServer toyNode $ \port -> do
+      small <- clientOf' (Just 10) port
+      rpc small echo "x" `shouldReturn` Left (RpcTooLarge 10)
+      large <- clientOf' (Just 1000) port
+      rpc large echo "x" `shouldReturn` Right "x"
   it "tells a refusal without a body from an error" $ withNode Nothing $ \c ->
     rpc c echo "x" `shouldReturn` Left (RpcRefused status401 "")
   it "runs a batch, each call with its own answer, in whatever order they come" $ withNode userPass $ \c -> do

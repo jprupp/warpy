@@ -198,4 +198,10 @@ data Failure e
     -- ('Warpy.Codec.refuse'), the name of its parameter (@body@ for the
     -- body) and why
     Unwritable !Text !Text
+  | -- | the answer, or one item of a list that streams, is longer than the
+    -- bound of the transport ('Warpy.Client.maxAnswer'), which is given, in
+    -- bytes. The client stopped reading at the bound and keeps none of it,
+    -- and it does not send the call again: the server answers the same. The
+    -- server may have done what was asked
+    AnswerTooLarge !Int
   deriving stock (Eq, Show)

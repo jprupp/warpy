@@ -72,6 +72,8 @@ data Received a
     Message !a
   | -- | a message that does not decode, and why
     Garbled !Text
-  | -- | the other end closed, with its code and reason
+  | -- | the other end closed, with its code and reason; or the client
+    -- ended the connection: 1009 for a message over the bound on answers
+    -- ('Warpy.Client.maxAnswer'), 1002 for one that breaks the protocol
     Closed !Word16 !Text
   deriving stock (Eq, Show)

@@ -188,6 +188,10 @@ data RpcFailure
     RpcRefused !Status !L.ByteString
   | -- | the answer ended before its length: the call may have run
     RpcCutShort
+  | -- | the answer is longer than the bound of the transport
+    -- ('Warpy.Client.maxAnswer'), which is given, in bytes: none of it is
+    -- kept. The call may have run
+    RpcTooLarge !Int
   | -- | an answer that is not one of JSON-RPC, and why
     RpcMalformed !Text
   | -- | the request was sent, or may have been, and no answer came, and
@@ -249,6 +253,7 @@ send :: Sending -> RpcClient -> E.Encoding -> IO (Either RpcFailure Value)
 send sending c request =
   sending c.transport (E.encodingToLazyByteString request) >>= \case
     CutShort -> return (Left RpcCutShort)
+    OversizedAnswer n -> return (Left (RpcTooLarge n))
     NoAnswer why -> return (Left (RpcNoAnswer why))
     NotConnected why -> return (Left (RpcUnreachable why))
     Answered st _ body

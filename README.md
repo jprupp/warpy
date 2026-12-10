@@ -264,7 +264,10 @@ postNote =
   until the call's bound or its cancellation; `openUnix` gives such a
   connection to a client of another protocol), WebSocket over TLS included,
   trusting the system's certificate authorities or a private one, with a
-  bound on a call that the caller gives (none unless given), and credentials
+  bound on a call that the caller gives (none unless given), a bound on the
+  size of an answer (64 MiB unless the settings say otherwise: each answer,
+  each item of a stream and each WebSocket message; the failure is
+  `AnswerTooLarge`), and credentials
   that never show in a log or a failure and may be read again before each
   request (a node's cookie file). A transport goes straight to its server:
   it ignores the proxies that `http_proxy` and `https_proxy` name in the

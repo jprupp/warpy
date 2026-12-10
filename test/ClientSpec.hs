@@ -2,7 +2,7 @@ module ClientSpec (spec) where
 
 import Control.Concurrent (yield)
 import Control.Concurrent.Async (Async, async, asyncThreadId, cancel, poll, wait)
-import Control.Exception (bracket, finally, try)
+import Control.Exception (IOException, bracket, catch, finally, try)
 import Control.Monad (forM_, replicateM, unless, void)
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString qualified as BS
@@ -16,10 +16,10 @@ import GHC.Conc (BlockReason (..), ThreadStatus (..), threadStatus)
 import Network.HTTP.Types (Status, status409, status503)
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
+import Network.WebSockets qualified as WS
 import System.Directory (getTemporaryDirectory, removeFile)
 import System.Environment (lookupEnv, setEnv, unsetEnv)
 import System.Timeout (timeout)
-import Network.WebSockets qualified as WS
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
 import Test.QuickCheck
@@ -302,6 +302,91 @@ spec = do
         r `shouldSatisfy` \case
           Right (Garbled _) -> True
           _ -> False
+  describe "the bound on an answer" $ do
+    let boundedAt n port = do
+          let url = "http://127.0.0.1:" <> T.pack (show port) <> "/"
+          newClient toyErrors defaultTransportSettings {maxAnswer = n} url >>= either (fail . T.unpack) return
+        item = Item (ItemId 1) "best" [] Nothing
+        itemBytes = L.toStrict (bestItem.response.send item).body
+        applicationJson = [("Content-Type", "application/json")]
+        -- the item as JSON, padded with white space to a length
+        padded n = itemBytes <> BS.replicate (n - BS.length itemBytes) 32
+        -- a server that answers 200 of JSON without a length, and goes on
+        -- sending 100 bytes of white space for as long as the client reads
+        endless conn = do
+          _ <- SB.recv conn 4096
+          SB.sendAll conn "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n"
+          let go = SB.sendAll conn (BS.replicate 100 32) >> go
+          go `catch` \(_ :: IOException) -> return ()
+        withBound n resp act = withTcpServer (\_ -> return resp) $ \port -> boundedAt n port >>= act
+    it "is 64 MiB unless the settings change it" $
+      defaultTransportSettings.maxAnswer `shouldBe` Just (64 * 1024 * 1024)
+    it "lets an answer of the bound pass, and fails an answer of one byte more, keeping none of it" $ do
+      withBound (Just 200) (Resp 200 "OK" applicationJson [padded 200]) $ \c -> call c bestItem () `shouldReturn` Right item
+      withBound (Just 200) (Resp 200 "OK" applicationJson [padded 201]) $ \c ->
+        call c bestItem () `shouldReturn` Left (AnswerTooLarge 200)
+    it "counts the pieces of an answer that has no length, and stops at the bound" $
+      withRawServer endless $ \port -> do
+        c <- boundedAt (Just 1000) port
+        timeout 10000000 (call c bestItem ()) `shouldReturn` Just (Left (AnswerTooLarge 1000))
+    it "fails at once when the Content-Length is over the bound, before reading the body"
+      $ withRawServer
+        ( \conn -> do
+            _ <- SB.recv conn 4096
+            SB.sendAll conn "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1000000000\r\n\r\n"
+            silent conn
+        )
+      $ \port -> do
+        c <- boundedAt (Just 1000) port
+        timeout 10000000 (call c bestItem ()) `shouldReturn` Just (Left (AnswerTooLarge 1000))
+    it "has no bound for Nothing" $
+      withBound Nothing (Resp 200 "OK" applicationJson [padded 100000]) $
+        \c -> call c bestItem () `shouldReturn` Right item
+    it "bounds each item of a list, not the list" $ do
+      let one = "{\"n\":1,\"square\":1}"
+          listOf10 k = "[" <> BS.intercalate "," (replicate k one) <> "]"
+          bound = BS.length one
+      -- ten items in a list of ten times the bound: 'call' bounds the list
+      -- whole, 'callEach' each item
+      withBound (Just bound) (Resp 200 "OK" applicationJson [listOf10 10]) $ \c ->
+        call c numbers 10 `shouldReturn` Left (AnswerTooLarge bound)
+      withBound (Just bound) (Resp 200 "OK" applicationJson [listOf10 10]) $ \c -> do
+        seen <- newIORef (0 :: Int)
+        callEach c numbers 10 (\_ -> modifyIORef' seen (+ 1) >> return True) `shouldReturn` Right ()
+        readIORef seen `shouldReturn` 10
+      -- the same list in pieces of one byte, and an item of one byte more
+      withBound (Just bound) (Resp 200 "OK" applicationJson (cut (listOf10 3) (repeat 1))) $ \c ->
+        callEach c numbers 3 (\_ -> return True) `shouldReturn` Right ()
+      withBound (Just (bound - 1)) (Resp 200 "OK" applicationJson (cut (listOf10 3) (repeat 1))) $ \c ->
+        callEach c numbers 3 (\_ -> return True) `shouldReturn` Left (AnswerTooLarge (bound - 1))
+    it "bounds each line of a stream, and the bytes of a line not ended yet" $ do
+      let one = "{\"n\":1,\"square\":1}"
+          ndjson = [("Content-Type", "application/x-ndjson")]
+          bound = BS.length one
+          seen c = do
+            n <- newIORef (0 :: Int)
+            r <- callEach c ticks () (\_ -> modifyIORef' n (+ 1) >> return True)
+            (,) r <$> readIORef n
+      -- lines that each fit pass, whole or in pieces of one byte
+      withBound (Just bound) (Resp 200 "OK" ndjson [BS.intercalate "\n" (replicate 5 one)]) $ \c ->
+        seen c `shouldReturn` (Right (), 5)
+      withBound (Just bound) (Resp 200 "OK" ndjson (cut (BS.intercalate "\n" (replicate 5 one) <> "\n") (repeat 1))) $ \c ->
+        seen c `shouldReturn` (Right (), 5)
+      -- the first line passes, the second is one byte over: in one piece,
+      -- and in pieces, where its end never comes
+      let long = one <> " "
+      withBound (Just bound) (Resp 200 "OK" ndjson [one <> "\n" <> long <> "\n"]) $ \c ->
+        seen c `shouldReturn` (Left (AnswerTooLarge bound), 1)
+      withBound (Just bound) (Resp 200 "OK" ndjson (cut (one <> "\n" <> long) (repeat 1))) $ \c ->
+        seen c `shouldReturn` (Left (AnswerTooLarge bound), 1)
+    it "ends a WebSocket at a message over the bound, with the code 1009" $ do
+      let server _ conn = WS.sendTextData conn (T.replicate 300 "x") >> WS.sendClose conn ("" :: Text)
+      withSocketServer server $ \port -> do
+        c <- boundedAt (Just 100) port
+        r <- connect c events () (\ch -> ch.receive)
+        r `shouldSatisfy` \case
+          Right (Closed 1009 _) -> True
+          _ -> False
   describe "the transport" $ do
     it "carries calls over a Unix socket" $ do
       handlers <- toyHandlers
@@ -313,27 +398,30 @@ spec = do
       withBusyUnixServer (endpoints toyErrors handlers) $ \file accepting -> do
         Right t <- unixTransport defaultTransportSettings file "http://localhost/"
         calls <- replicateM 8 (async (call (Client t toyErrors) height ()))
-        (do
+        ( do
             -- every call has tried to connect: it gave up, or it waits
             settled calls
             gaveUp <- mapM poll calls
             [show r | Just r <- gaveUp] `shouldBe` []
             accepting
-            mapM wait calls `shouldReturn` replicate 8 (Right 100))
+            mapM wait calls `shouldReturn` replicate 8 (Right 100)
+          )
           `finally` mapM_ cancel calls
     it "opens a socket for another protocol that waits for room too (openUnix)" $ do
       handlers <- toyHandlers
       withBusyUnixServer (endpoints toyErrors handlers) $ \file accepting -> do
         opened <- async (openUnix file)
-        (do
+        ( do
             settled [opened]
             poll opened >>= (`shouldSatisfy` null)
             accepting
             sock <- wait opened
-            (do
+            ( do
                 SB.sendAll sock "GET /compat/q/getblockcount HTTP/1.1\r\nHost: localhost\r\n\r\n"
-                BS.take 12 <$> SB.recv sock 4096 `shouldReturn` "HTTP/1.1 200")
-              `finally` S.close sock)
+                BS.take 12 <$> SB.recv sock 4096 `shouldReturn` "HTTP/1.1 200"
+              )
+              `finally` S.close sock
+          )
           `finally` cancel opened
     it "says that a Unix socket that is not there cannot be connected to (openUnix)" $ do
       tmp <- getTemporaryDirectory
