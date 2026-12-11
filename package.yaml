@@ -60,6 +60,9 @@ library:
     - network >= 3.1
     - network-uri >= 2.6
     - scientific >= 0.3.7
+    # the turns of the pages of a stream whose separators depend on the
+    # items before them
+    - stm >= 2.5
     - text >= 2.0
     - time >= 1.12
     - tls >= 2.1

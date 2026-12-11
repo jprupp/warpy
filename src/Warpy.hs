@@ -37,6 +37,7 @@ import Warpy.Socket
 import Warpy.Stream
   ( Form (..),
     JsonForm (..),
+    Part (..),
     Stream (..),
     Whole,
     drain,

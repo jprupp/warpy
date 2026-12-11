@@ -23,8 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `InPieces`), and `Pieces` is in `Warpy.Response`, not in warpy-server,
   which lost `servePieces`, `arrayPieces`, `linePieces`, `rawPieces` and the
   rest (see its changelog). The wire does not change: a stream's bytes are
-  those of the same answer sent whole. New dependencies: conduit and
-  base16-bytestring.
+  those of the same answer sent whole. New dependencies: conduit,
+  base16-bytestring and stm.
+- Streams inside objects: `Headed` (an object of a head's fields and a last
+  field streamed) and `ArrayOfParts` (a list of such values), whose items
+  are `Part h a` (`Opens h`, `Inside a`), nest to any depth; `writerOf`
+  writes them, and their pages are still encoded in parallel. `Payload` has
+  `Prepared`, an action that the server runs before the status, which sets
+  up such a stream. `Whole (Either a b)` requires both.
 - An example of a parameter is shown only if its codec writes it and reads
   it back, and only as the parameter's own example: the schema of a
   parameter has no examples, and `withCodecExamples` no longer adds them

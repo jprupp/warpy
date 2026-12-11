@@ -65,8 +65,13 @@ module Warpy.Stream
     -- * Forms
     Form (..),
     JsonForm (..),
+    Part (..),
     Framing (..),
     framing,
+    Writer (..),
+    writerOf,
+    placed,
+    written,
     wholeItems,
     jsonItems,
 
@@ -90,6 +95,7 @@ import Data.ByteString.Builder (Builder)
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as L
 import Data.ByteString.Unsafe qualified as BU
+import Data.Foldable (foldlM, toList)
 import Data.Kind (Constraint, Type)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -155,6 +161,7 @@ type family Whole (o :: Type) :: Constraint where
       ( 'Text "The answer of this endpoint is a stream: read it with callEach, withCall or withSource,"
           ':$$: 'Text "or whole, at the cost of its length in memory, with callStrict."
       )
+  Whole (Either a b) = (Whole a, Whole b)
   Whole o = ()
 
 -- | How the items of a stream are written and read.
@@ -177,6 +184,26 @@ data JsonForm a where
   -- @{\"result\": ...}@. A reader takes the fields after it, if any, whole,
   -- as JSON-RPC's @error@ and @id@.
   InField :: Text -> JsonForm a -> JsonForm a
+  -- | a JSON object written in parts: the fields of a head, then a last
+  -- field, of the name given, whose value the items after the head make in
+  -- the inner form. The stream is one 'Opens' with the head, then the
+  -- 'Inside' items: @Headed blockHead \"tx\" (ArrayOf tx)@ writes
+  -- @{\"hash\":…,\"tx\":[…]}@ with the transactions streamed. The head's
+  -- codec writes an object, without the field of the name given.
+  Headed :: Json h -> Text -> JsonForm a -> JsonForm (Part h a)
+  -- | a JSON array of values written in parts, each begun by an 'Opens'
+  -- item: @ArrayOfParts (Headed blockHead \"tx\" (ArrayOf tx))@ writes a
+  -- list of blocks, each with its transactions streamed. Forms nest to any
+  -- depth: the inner form of a 'Headed' may be an 'ArrayOfParts' too.
+  ArrayOfParts :: JsonForm (Part h a) -> JsonForm (Part h a)
+
+-- | An item of a stream of values written in parts ('Headed',
+-- 'ArrayOfParts'): the head of a value, which begins it, or an item inside
+-- the value begun last.
+data Part h a
+  = Opens h
+  | Inside a
+  deriving stock (Eq, Show)
 
 -- | What the server writes: before the first page, between two, after the
 -- last, and each page. A page without items writes nothing, and no
@@ -188,7 +215,9 @@ data Framing a = Framing
     page :: [a] -> Builder
   }
 
--- | How a form is written.
+-- | How a form is written, when its separators depend on nothing but the
+-- form: every form but those with 'Headed' or 'ArrayOfParts', which
+-- 'placed' tells apart and 'writerOf' writes.
 framing :: Form a -> Framing a
 framing = \case
   FormJson f -> jsonFraming f
@@ -202,9 +231,103 @@ framing = \case
       InField k f ->
         let r = jsonFraming f
          in r {before = "{" <> E.fromEncoding (E.text k) <> ":" <> r.before, after = r.after <> "}"}
+      Headed {} -> error "Warpy.Stream.framing: a Headed form is written by writerOf"
+      ArrayOfParts _ -> error "Warpy.Stream.framing: an ArrayOfParts form is written by writerOf"
     commaSeparated = \case
       [] -> mempty
       x : xs -> x <> foldMap ("," <>) xs
+
+-- | Whether the separators of a JSON form depend on the items before
+-- them: a form with 'Headed' or 'ArrayOfParts', which 'writerOf' writes;
+-- the others are written by 'framing'.
+placed :: JsonForm a -> Bool
+placed = \case
+  ArrayOf _ -> False
+  HexString -> False
+  InField _ f -> placed f
+  Headed {} -> True
+  ArrayOfParts _ -> True
+
+-- | How a JSON form is written, item by item: what comes before the first
+-- item; the state before it; the bytes of an item, which depend on nothing
+-- else, so that items are encoded in any thread; what comes before an
+-- item, by the state that the items before it left, and the state after
+-- it; and what closes the value, by the state at its end. A 'Left' is a
+-- stream that is not of the form: an item before its head, a second head
+-- in one object, an object without its head.
+data Writer a
+  = forall s.
+    Writer
+      Builder
+      s
+      (a -> Either Text Builder)
+      (s -> a -> Either Text (Builder, s))
+      (s -> Either Text Builder)
+
+-- | The writer of a JSON form.
+writerOf :: JsonForm a -> Writer a
+writerOf = \case
+  ArrayOf j ->
+    let place first _ = Right (if first then mempty else ",", False)
+     in Writer "[" True (Right . E.fromEncoding . j.encode) place (const (Right "]"))
+  HexString -> Writer "\"" () (Right . B.byteStringHex) (\_ _ -> Right (mempty, ())) (const (Right "\""))
+  InField k f -> case writerOf f of
+    Writer o s0 b p c -> Writer ("{" <> E.fromEncoding (E.text k) <> ":" <> o) s0 b p (fmap (<> "}") . c)
+  Headed j k f -> case writerOf f of
+    Writer o s0 b p c ->
+      let bytes = \case
+            Opens h -> (<> o) <$> headOf j k h
+            Inside x -> b x
+          place st x = case (st, x) of
+            (Nothing, Opens _) -> Right (mempty, Just s0)
+            (Just _, Opens _) -> Left "a second head in one object"
+            (Nothing, Inside _) -> Left "an item before the head of its object"
+            (Just s, Inside y) -> fmap Just <$> p s y
+          close = \case
+            Nothing -> Left "an object without its head"
+            Just s -> (<> "}") <$> c s
+       in Writer mempty Nothing bytes place close
+  ArrayOfParts f -> case writerOf f of
+    Writer o s0 b p c ->
+      let place st x = case (st, x) of
+            (Nothing, Opens _) -> do
+              (sep, s') <- p s0 x
+              Right (o <> sep, Just s')
+            (Just s, Opens _) -> do
+              end <- c s
+              (sep, s') <- p s0 x
+              Right (end <> "," <> o <> sep, Just s')
+            (Nothing, Inside _) -> Left "an item before the head of its value"
+            (Just s, Inside _) -> fmap Just <$> p s x
+          close = \case
+            Nothing -> Right "]"
+            Just s -> (<> "]") <$> c s
+       in Writer "[" Nothing b place close
+
+-- | The bytes of a head: its object without the closing brace, then the
+-- name of the field that the items fill.
+headOf :: Json h -> Text -> h -> Either Text Builder
+headOf j k h =
+  case BS.unsnoc (trimmed (L.toStrict (E.encodingToLazyByteString (j.encode h)))) of
+    Just (fields, 125)
+      | trimmed fields == "{" -> Right ("{" <> key)
+      | "{" `BS.isPrefixOf` fields -> Right (B.byteString fields <> "," <> key)
+    _ -> Left ("the head of a field " <> k <> " is not a JSON object")
+  where
+    key = E.fromEncoding (E.text k) <> ":"
+    trimmed = BS.dropWhileEnd blank . BS.dropWhile blank
+
+-- | A whole value of a JSON form, written from its items.
+written :: JsonForm a -> [a] -> Either Text Builder
+written f ys = case writerOf f of
+  Writer o s0 b p c -> do
+    let go (acc, s) y = do
+          bytes <- b y
+          (sep, s') <- p s y
+          Right (acc <> sep <> bytes, s')
+    (body, s) <- foldlM go (mempty, s0) ys
+    end <- c s
+    Right (o <> body <> end)
 
 -- | The items of a whole body of a form, or why it is not one.
 wholeItems :: Form a -> L.ByteString -> Either Text [a]
@@ -223,6 +346,15 @@ jsonItems f v = case (f, v) of
     Just inner -> jsonItems g inner
     Nothing -> Left ("no field " <> k)
   (InField k _, _) -> Left ("not an object with a field " <> k)
+  (Headed j k g, Object o) -> case KM.lookup (K.fromText k) o of
+    Just inner -> do
+      h <- decodeJsonValue j (Object (KM.delete (K.fromText k) o))
+      xs <- jsonItems g inner
+      Right (Opens h : map Inside xs)
+    Nothing -> Left ("no field " <> k)
+  (Headed _ k _, _) -> Left ("not an object with a field " <> k)
+  (ArrayOfParts g, Array xs) -> concat <$> mapM (jsonItems g) (toList xs)
+  (ArrayOfParts _, _) -> Left "not a list"
 
 -- | Why a stream cannot be read on.
 data Cut
@@ -265,6 +397,8 @@ jsonReader bound = \case
   ArrayOf j -> itemsReader bound j
   HexString -> hexReader
   InField k f -> fieldReader bound k (jsonReader bound f)
+  Headed j k f -> headedReader bound j k (jsonReader bound f)
+  ArrayOfParts f -> partsReader (jsonReader bound f)
 
 -- | A reader of JSON values one a line. A last line without its newline is
 -- read too; lines of white space are skipped.
@@ -493,6 +627,123 @@ fieldReader bound k inner = opening BS.empty
         | maybe False (s'.size >) bound -> Left (ItemTooLarge (maybe 0 id bound))
         | otherwise -> Right ([], More (Reader (closing s') (Left (NotOfForm "the object ends before its end"))))
       Right (Right rest) -> Right ([], Done rest)
+
+-- | The items of a reader, changed.
+mapReader :: (a -> b) -> Reader a -> Reader b
+mapReader f r =
+  Reader
+    { feed = \chunk -> fmap (\(xs, n) -> (map f xs, mapNext n)) (r.feed chunk),
+      ends = map f <$> r.ends
+    }
+  where
+    mapNext = \case
+      More r' -> More (mapReader f r')
+      Done rest -> Done rest
+
+-- | A reader of an object written in parts ('Headed'): the fields of its
+-- head, read whole (bounded) up to the field of the name given, then the
+-- items of that field's value, then the rest of the object, read whole
+-- (bounded), which must close it.
+headedReader :: Maybe Int -> Json h -> Text -> Reader a -> Reader (Part h a)
+headedReader bound j k inner = heading BS.empty
+  where
+    key = L.toStrict (B.toLazyByteString (E.fromEncoding (E.text k)))
+    over n = maybe False (n >) bound
+    heading held =
+      Reader
+        { feed = \chunk ->
+            let bytes = held <> chunk
+             in case fieldAt key bytes of
+                  Left why -> Left (NotOfForm why)
+                  Right Nothing
+                    | over (BS.length bytes) -> Left (ItemTooLarge (maybe 0 id bound))
+                    | otherwise -> Right ([], More (heading bytes))
+                  Right (Just (at, after)) -> do
+                    let fields = BS.dropWhileEnd (\w -> blank w || w == 44) (BS.take at bytes)
+                    h <- either (Left . NotOfForm) Right (decodeJson j (L.fromStrict (fields <> "}")))
+                    (items, next) <- value (mapReader Inside inner) (BS.drop after bytes)
+                    Right (Opens h : items, next),
+          ends = Left (NotOfForm ("the answer ends before its field " <> k))
+        }
+    value r bytes = case r.feed bytes of
+      Left cut -> Left cut
+      Right (items, More r') -> Right (items, More (reading r'))
+      Right (items, Done rest) -> fmap (\(more, step) -> (items <> more, step)) (closing (closeScan 0) rest)
+    reading r = Reader {feed = value r, ends = r.ends >>= \_ -> Left (NotOfForm "the object ends before its end")}
+    closing c bytes = case closeScan' c bytes of
+      Left why -> Left (NotOfForm why)
+      Right (Left c')
+        | over c'.size -> Left (ItemTooLarge (maybe 0 id bound))
+        | otherwise -> Right ([], More (Reader (closing c') (Left (NotOfForm "the object ends before its end"))))
+      Right (Right rest) -> Right ([], Done rest)
+
+-- | Where a field of the name given (its JSON string) begins in the bytes
+-- of an object, and where its value begins; 'Nothing' if more bytes are
+-- needed to tell. Only the fields of the object itself count, not those
+-- of the values inside it.
+fieldAt :: ByteString -> ByteString -> Either Text (Maybe (Int, Int))
+fieldAt key bytes = go 0 (0 :: Int) False False 0
+  where
+    n = BS.length bytes
+    -- i, depth, inside a string, after a backslash, the last byte of note
+    go i depth quoted escaping prev
+      | i >= n = Right Nothing
+      | quoted =
+          if escaping
+            then go (i + 1) depth True False prev
+            else case w of
+              92 -> go (i + 1) depth True True prev
+              34 -> go (i + 1) depth False False 34
+              _ -> go (i + 1) depth True False prev
+      | blank w = go (i + 1) depth False False prev
+      | depth == 0 = if w == 123 then go (i + 1) 1 False False 123 else Left "not an object"
+      | depth == 1 && w == 34 && (prev == 123 || prev == 44) =
+          let rest = BS.drop i bytes
+           in if BS.length rest < BS.length key
+                then if rest `BS.isPrefixOf` key then Right Nothing else go (i + 1) depth True False prev
+                else
+                  if key `BS.isPrefixOf` rest
+                    then case BS.uncons (BS.dropWhile blank (BS.drop (BS.length key) rest)) of
+                      Nothing -> Right Nothing
+                      Just (58, after) -> Right (Just (i, n - BS.length after))
+                      Just _ -> go (i + 1) depth True False prev
+                    else go (i + 1) depth True False prev
+      | otherwise = case w of
+          34 -> go (i + 1) depth True False prev
+          _
+            | w == 123 || w == 91 -> go (i + 1) (depth + 1) False False w
+            | w == 125 || w == 93 ->
+                if depth == 1
+                  then Left "an object without the field of its items"
+                  else go (i + 1) (depth - 1) False False w
+            | otherwise -> go (i + 1) depth False False w
+      where
+        w = BS.index bytes i
+
+-- | A reader of a JSON array of values written in parts ('ArrayOfParts'),
+-- each read by the reader given.
+partsReader :: Reader a -> Reader a
+partsReader inner = opening
+  where
+    ended = Left (NotOfForm "the list ends before its end")
+    opening = Reader {feed = open, ends = ended}
+    open chunk = case BS.uncons (BS.dropWhile blank chunk) of
+      Nothing -> Right ([], More opening)
+      Just (91, rest) -> first rest
+      Just _ -> Left (NotOfForm "not a list")
+    first chunk = case BS.uncons (BS.dropWhile blank chunk) of
+      Nothing -> Right ([], More (Reader first ended))
+      Just (93, rest) -> Right ([], Done rest)
+      Just _ -> element inner chunk
+    element r chunk = case r.feed chunk of
+      Left cut -> Left cut
+      Right (items, More r') -> Right (items, More (Reader (element r') (r'.ends >>= const ended)))
+      Right (items, Done rest) -> fmap (\(more, next) -> (items <> more, next)) (between rest)
+    between chunk = case BS.uncons (BS.dropWhile blank chunk) of
+      Nothing -> Right ([], More (Reader between ended))
+      Just (44, rest) -> element inner rest
+      Just (93, rest) -> Right ([], Done rest)
+      Just _ -> Left (NotOfForm "not a list")
 
 -- | Where the reading of the end of an object stands: its depth below the
 -- object, a string, and how many bytes were read.

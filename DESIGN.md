@@ -320,8 +320,13 @@ drain       :: Stream a -> IO [a]                   -- every item, in order
 
 data Form a                          -- how the items are written and read
   = FormJson (JsonForm a) | FormLines (Json a) | FormOctets   -- ByteString items
-data JsonForm a
-  = ArrayOf (Json a) | HexString | InField Text (JsonForm a)
+data JsonForm a where
+  ArrayOf      :: Json a -> JsonForm a
+  HexString    :: JsonForm ByteString
+  InField      :: Text -> JsonForm a -> JsonForm a
+  Headed       :: Json h -> Text -> JsonForm a -> JsonForm (Part h a)  -- {head's fields, "k": items}
+  ArrayOfParts :: JsonForm (Part h a) -> JsonForm (Part h a)          -- [value, value, ...]
+data Part h a = Opens h | Inside a
 ```
 
 **The description alone says how to send and read a stream.** The first
@@ -352,7 +357,28 @@ whole, so the wire does not change: an array is `[`, items between commas,
 `]`; `jsonLines` is one value and a newline for each; `HexString` is a JSON
 string of the hexadecimal of the bytes, the store's raw blocks; `InField`
 puts any of them under the first field of an object, `{"result": ...}`; and
-`octets` is bytes as they are. `wholeItems` and `jsonItems` read a form from
+`octets` is bytes as they are.
+
+**Streams inside objects.** A block of Blockchain.info is an object of
+fixed fields and one long field, its transactions; a list of blocks is a
+list of such objects. `Headed h "tx" f` is one such object: its stream is
+an `Opens` item with the head (the fixed fields, written by `h`, an object
+codec that leaves out `tx`), then `Inside` items, written in the form `f`
+under the field `tx`, which comes last. `ArrayOfParts` is a JSON array of
+such values, each begun by its `Opens`. The forms nest: `InField "blocks"
+(ArrayOfParts (Headed blockHead "tx" (ArrayOf tx)))` is Blockchain.info's
+blocks at a height, every transaction streamed. Their separators depend on
+the items before them (a `]}` and a comma before a second head), so they
+are written by `writerOf`, a small machine of state, not by `framing`:
+each page still reads and encodes its items in its own thread, then waits
+its turn for the state the page before left, puts in its separators and
+passes the state on (a `TVar` of the response, which the payload
+`Prepared` sets up before the status). A stream not of its form, an item
+before its head or a second head in one object, is an error: before the
+status, answered as one; after it, a cut connection. Readers read the head
+whole, under the bound of an item, then stream the items of its field.
+**Rejected: a way out to `Outgoing` for such answers**, the way the store
+first sent them: JP, "It shouldn't be a unicorn". `wholeItems` and `jsonItems` read a form from
 a body already whole: the `receive` of a stream's response, and a JSON-RPC
 result read whole. A test of the application checks that its pages decode as
 the value would. The documentation shows a stream as its array or its
@@ -390,12 +416,14 @@ as one, and an end is not. **Rejected: one form whose actions all give a
 action; `stream` is that case and `streamUntil` the other.
 
 **Headers that the request decides.** A stream's status and headers are the
-response's, which are one for most. Where the request chooses (the store's
-block of Blockchain.info, hexadecimal text or JSON), `serveReply`'s handler
-gives an `Outgoing`: status, headers and body, the body being `Bytes` or
-`InPieces` (the `Pieces` record, which `Stream`'s pages are made into). Its
-input is still typed and parsed by the description; what it sends is not
-held to the response by the compiler, which is why it is the exception.
+response's, which are one for most. Where the request chooses between
+content types (the store's block of Blockchain.info, hexadecimal text or
+JSON), the response is a `choice` of both, typed. `serveReply`'s handler
+gives an `Outgoing`: status, headers and body, the body being `Bytes`,
+`InPieces` (the `Pieces` record, which `Stream`'s pages are made into) or
+`Prepared` (an action that sets up either). Its input is still typed and
+parsed by the description; what it sends is not held to the response by
+the compiler, which is why no answer of the store uses it.
 
 **Why not Conduit as the handler's answer.** A conduit is sequential, and
 most of the time of a long answer is spent encoding JSON: the store measured

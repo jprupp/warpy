@@ -203,8 +203,9 @@ The wire does not change: a stream's bytes are those of the same answer
 sent whole, and the OpenAPI file documents it as its array or its string.
 The forms are a JSON array (`jsonList`), JSON values one a line
 (`jsonLines`), a string of hexadecimal (`jsonStream` with `HexString`), a
-value under the first field of an object (`InField`) and bytes as they are
-(`octets`).
+value under the first field of an object (`InField`), an object of fixed
+fields whose last field is streamed (`Headed`), a list of those
+(`ArrayOfParts`), nested to any depth, and bytes as they are (`octets`).
 
 `call` does not compile on a stream: the compiler says which calls to use.
 `withCall` gives an action `IO (Maybe a)` that pulls the next item,

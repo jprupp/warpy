@@ -368,6 +368,7 @@ endpoints errs handled req = case [act | Handled e h <- handled, Just act <- [an
     sent o = case o.body of
       Bytes b -> return (Resp o.status.statusCode "OK" (original o.headers) [strict b])
       InPieces ps -> Resp o.status.statusCode "OK" (original o.headers <> [("Transfer-Encoding", "chunked")]) <$> lazily ps
+      Prepared set -> set >>= \p -> sent (Outgoing o.status o.headers p)
     -- the pieces of a stream, read as the socket takes them: the framing of
     -- the pieces as a server writes it, with no separator for an empty piece
     lazily ps = do

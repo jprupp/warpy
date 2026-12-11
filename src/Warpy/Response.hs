@@ -89,7 +89,8 @@ module Warpy.Response
   )
 where
 
-import Control.Exception (evaluate)
+import Control.Concurrent.STM (atomically, check, newTVarIO, readTVar, writeTVar)
+import Control.Exception (evaluate, throwIO)
 import Data.Aeson (Value (..))
 import Data.Aeson qualified as A
 import Data.ByteString (ByteString)
@@ -99,12 +100,24 @@ import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.Char (isSpace, toLower)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Network.HTTP.Types (ResponseHeaders, Status, hContentType, status200)
 import Warpy.Codec (Codec (..))
 import Warpy.Json (Json (..), decodeJson, encodeJson, list)
 import Warpy.Schema (Schema)
-import Warpy.Stream (Form (..), Framing (..), JsonForm (..), Stream (..), framing, wholeItems)
+import Warpy.Stream
+  ( Form (..),
+    Framing (..),
+    JsonForm (..),
+    Stream (..),
+    Writer (..),
+    framing,
+    placed,
+    wholeItems,
+    writerOf,
+    written,
+  )
 
 -- | What an endpoint answers when it succeeds.
 data Response o = Response
@@ -146,6 +159,10 @@ data Outgoing = Outgoing
 data Payload
   = Bytes !L.ByteString
   | InPieces !Pieces
+  | -- | a body that an action sets up, which the server runs before it
+    -- sends the status: a stream whose pieces share what the pieces
+    -- before them left (the forms of 'Warpy.Stream.writerOf')
+    Prepared (IO Payload)
 
 -- | The bytes of a body that is bytes: what the documentation shows of an
 -- example, and what a test reads.
@@ -153,6 +170,7 @@ bodyBytes :: Payload -> Maybe L.ByteString
 bodyBytes = \case
   Bytes b -> Just b
   InPieces _ -> Nothing
+  Prepared _ -> Nothing
 
 -- | A body made of pieces, each read by an action. The server runs the
 -- first before it sends the status line, so that an error there is
@@ -249,16 +267,90 @@ streamed ct d s xs f =
       streaming = AStream f
     }
   where
-    fr = framing f
-    bodyOf = \case
-      InHand ys -> Bytes (B.toLazyByteString (fr.before <> fr.page ys <> fr.after))
-      -- each page is encoded by its action, to its last byte, in the thread
-      -- that reads it: pages read ahead are encoded on as many cores
-      Paged n ps -> InPieces (Pieces fr.before fr.between fr.after n (map (>>= traverse encoded) ps))
+    bodyOf = case f of
+      FormJson g | placed g -> placedBody g
+      _ -> framedBody (framing f)
+
+-- | The body of a stream whose separators the forms of 'framing' give.
+framedBody :: Framing a -> Stream a -> Payload
+framedBody fr = \case
+  InHand ys -> Bytes (B.toLazyByteString (fr.before <> fr.page ys <> fr.after))
+  -- each page is encoded by its action, to its last byte, in the thread
+  -- that reads it: pages read ahead are encoded on as many cores
+  Paged n ps -> InPieces (Pieces fr.before fr.between fr.after n (map (>>= traverse encoded) ps))
+  where
     encoded ys = do
       let page = B.toLazyByteString (fr.page ys)
       _ <- evaluate (L.length page)
       return page
+
+-- | The body of a stream of a form whose separators depend on the items
+-- before them ('placed'). The pages are read and their items encoded in
+-- as many threads as are read ahead; each page then waits for the one
+-- before it to leave the state of the writer, puts its separators in, and
+-- leaves the state for the next. The page that finds the end closes the
+-- value. A stream that is not of the form is an error: before the status,
+-- answered as one; after it, the end of the connection.
+placedBody :: JsonForm a -> Stream a -> Payload
+placedBody g = \case
+  InHand ys -> either (error . notOfForm) (Bytes . B.toLazyByteString) (written g ys)
+  Paged n ps -> case writerOf g of
+    Writer opening s0 bytesOf place close -> Prepared $ do
+      -- how many pages have placed their items, and the state they left;
+      -- 'Nothing' once the value is closed
+      turn <- newTVarIO (0 :: Int, Just s0)
+      let waitFor i = atomically $ do
+            (k, st) <- readTVar turn
+            check (k == i)
+            return st
+          leave i st = atomically (writeTVar turn (i + 1, st))
+          page i p = do
+            got <- p
+            encodedItems <- traverse (traverse (\y -> (,) y <$> orFail (bytesOf y) >>= forced)) got
+            waitFor i >>= \case
+              Nothing -> leave i Nothing >> return Nothing
+              Just s -> case encodedItems of
+                Nothing -> do
+                  end <- orFail (close s)
+                  leave i Nothing
+                  Just <$> lazily end
+                Just items -> do
+                  (out, s') <- orFail (placeAll s items)
+                  leave i (Just s')
+                  Just <$> lazily out
+          final i =
+            waitFor i >>= \case
+              Nothing -> return Nothing
+              Just s -> do
+                end <- orFail (close s)
+                leave i Nothing
+                Just <$> lazily end
+          actions = go 0 ps
+            where
+              go i [] = [final i]
+              go i (p : rest) = page i p : go (i + 1) rest
+      return (InPieces (Pieces opening mempty mempty n actions))
+      where
+        placeAll s0' = go mempty s0'
+          where
+            go acc s [] = Right (acc, s)
+            go acc s ((y, b) : rest) = do
+              (sep, s') <- place s y
+              go (acc <> sep <> B.lazyByteString b) s' rest
+  where
+    orFail = either (throwIO . userError . notOfForm) return
+    forced (y, b) = do
+      let l = B.toLazyByteString b
+      _ <- evaluate (L.length l)
+      return (y, l)
+    lazily b = do
+      let l = B.toLazyByteString b
+      _ <- evaluate (L.length l)
+      return l
+
+-- | Why a stream cannot be written.
+notOfForm :: Text -> String
+notOfForm why = "Warpy.Response: a stream not of its form: " <> T.unpack why
 
 -- | The examples of a codec as its encoder writes them, so that none
 -- disagrees with the server.

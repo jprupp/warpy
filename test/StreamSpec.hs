@@ -47,6 +47,33 @@ longBytes, longHex :: Endpoint () (Stream ByteString)
 longBytes = get "Many bytes" (segment "bytes") (octets "application/octet-stream" string)
 longHex = get "A long hex string in a field" (segment "hex") (jsonStream rawJson (InField "result" HexString))
 
+-- | The documentation of a list of objects, each a height and its words.
+nestedJson :: Json Int
+nestedJson =
+  jsonOf "Nested" (object [field "blocks" (array integer)]) (const (E.pairs mempty)) (const (fail "documentation only"))
+
+-- | The head of an object of words: its height.
+heightJson :: Json Int
+heightJson =
+  jsonOf
+    "Height"
+    (object [field "height" integer])
+    (\h -> E.pairs (E.pair "height" (E.int h)))
+    (A.withObject "Height" (A..: "height"))
+
+-- | Objects in a list in a field, each with its words streamed: so many
+-- objects of so many words.
+longNested :: Endpoint () (Stream (Part Int Text))
+longNested =
+  get
+    "Objects of words"
+    (segment "nested")
+    (jsonStream nestedJson (InField "blocks" (ArrayOfParts (Headed heightJson "words" (ArrayOf wordJson)))))
+
+nestedObjects, nestedWords :: Int
+nestedObjects = 50
+nestedWords = total `div` (nestedObjects * 1002)
+
 -- | A page of one item, so many times.
 pages :: Int -> a -> Stream a
 pages n x = stream (replicate n (return [x]))
@@ -57,7 +84,9 @@ server =
     Handled jsonLinesOf $ \() -> ok (pages (total `div` 1003) word),
     Handled longBytes $ \() -> ok (pages (total `div` 1000) (BS.replicate 1000 120)),
     -- each byte is two digits of hex
-    Handled longHex $ \() -> ok (pages (total `div` 2000) (BS.replicate 1000 171))
+    Handled longHex $ \() -> ok (pages (total `div` 2000) (BS.replicate 1000 171)),
+    Handled longNested $ \() ->
+      ok (stream (concat [return [Opens h] : replicate nestedWords (return [Inside word]) | h <- [1 .. nestedObjects]]))
   ]
   where
     word = T.replicate 1000 "x"
@@ -145,12 +174,20 @@ spec = describe "a stream of 50 MB through a bound of 4 KiB" $ do
     Right (_, b, peak) <- measured c longHex BS.length
     b `shouldBe` total `div` 2
     peak `shouldSatisfy` fits
+  it "reads objects of a list, each with a list streamed inside, item by item" $ withBounded $ \c -> do
+    let size = \case
+          Opens _ -> 0
+          Inside t -> T.length t
+    Right (n, b, peak) <- measured c longNested size
+    (n, b) `shouldBe` (nestedObjects * (1 + nestedWords), 1000 * nestedObjects * nestedWords)
+    peak `shouldSatisfy` fits
   it "refuses each read whole at the bound" $ withBounded $ \c -> do
     let tooLarge = \case
           Left (AnswerTooLarge _) -> True
           _ -> False
     callStrict c longList () >>= (`shouldSatisfy` tooLarge)
     callStrict c longBytes () >>= (`shouldSatisfy` tooLarge)
+    callStrict c longNested () >>= (`shouldSatisfy` tooLarge)
   it "stops early, closing the connection, when the action ends" $ withBounded $ \c -> do
     seen <- newIORef (0 :: Int)
     r <- callEach c longList () (\_ -> modifyIORef' seen (+ 1) >> (< 10) <$> readIORef seen)
