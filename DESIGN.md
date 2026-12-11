@@ -454,6 +454,8 @@ withCall   :: Client e -> Endpoint i (Stream a) -> i -> (IO (Maybe a) -> IO r) -
 withSource :: Client e -> Endpoint i (Stream a) -> i -> (ConduitT () a IO () -> IO r) -> IO (Either (Failure e) r)
 callEach   :: Client e -> Endpoint i (Stream a) -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
 callStrict :: Client e -> Endpoint i (Stream a) -> i -> IO (Either (Failure e) [a])
+callStrictChoice :: Client e -> Endpoint i (Either (Stream a) (Stream b)) -> i
+                 -> IO (Either (Failure e) (Either [a] [b]))
 ```
 
 `withCall` is the base. It gives the action a pull reader, `next`, which
@@ -963,6 +965,8 @@ callWith     :: (Whole o) => Recovery -> Client e -> Endpoint i o -> i -> IO (Ei
 withCallWith :: Recovery -> Client e -> Endpoint i (Stream a) -> i -> (IO (Maybe a) -> IO r) -> IO (Either (Failure e) r)
 callEachWith :: Recovery -> Client e -> Endpoint i (Stream a) -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
 callStrictWith :: Recovery -> Client e -> Endpoint i (Stream a) -> i -> IO (Either (Failure e) [a])
+callStrictChoiceWith :: Recovery -> Client e -> Endpoint i (Either (Stream a) (Stream b)) -> i
+                     -> IO (Either (Failure e) (Either [a] [b]))
 connectWith  :: Recovery -> Client e -> SocketEndpoint i up down -> i -> (Channel up down -> IO a)
              -> IO (Either (Failure e) a)
 exchangeWith :: Recovery -> Transport -> ByteString -> ByteString -> L.ByteString -> IO Exchanged

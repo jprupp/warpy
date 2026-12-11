@@ -175,8 +175,9 @@ header parameter, which may be a key), and nothing goes from `https` to
 `http`. A wait that the bounds do not leave room for is not waited: the
 call ends at once. When it gives up, the failure is the last request's, of
 the same type as `call`'s; the hook `onStep` is told each step and why it
-gave up. `withCallWith`, `callEachWith`, `callStrictWith`, `connectWith`
-and, for JSON-RPC, `rpcWith`, `withRpcWith` and `runBatchWith` do the same,
+gave up. `withCallWith`, `callEachWith`, `callStrictWith`,
+`callStrictChoiceWith`, `connectWith` and, for JSON-RPC, `rpcWith`,
+`withRpcWith` and `runBatchWith` do the same,
 and a stream or a channel is recovered only before its first item. Every rule,
 with its section of RFC 9110, and what was rejected, is in `DESIGN.md`,
 section 6.
@@ -211,7 +212,8 @@ bytes as hexadecimal text (`hexText`).
 `call` does not compile on a stream: the compiler says which calls to use.
 `withCall` gives an action `IO (Maybe a)` that pulls the next item,
 `withSource` a Conduit source, `callEach` hands each item to a callback, and
-`callStrict` reads the whole answer, as its name says, within `maxAnswer`.
+`callStrict` reads the whole answer, as its name says, within `maxAnswer`;
+`callStrictChoice` does the same for a `choice` of two streams.
 A response that is small by nature is described whole (`jsonListStrict`,
 `jsonLinesStrict`) and read with `call`. JSON-RPC has the same: a method
 made by `streamMethod` is read with `withRpc` or `rpcEach`, and with

@@ -171,6 +171,7 @@ module Warpy.Client
     withSource,
     callEach,
     callStrict,
+    callStrictChoice,
     connect,
 
     -- * Calls that recover
@@ -181,6 +182,7 @@ module Warpy.Client
     withCallWith,
     callEachWith,
     callStrictWith,
+    callStrictChoiceWith,
     connectWith,
 
     -- * WebSocket channels
@@ -860,6 +862,21 @@ callEach c e i each = withCall c e i (eachOf each)
 callStrict :: Client e -> Endpoint i (Stream a) -> i -> IO (Either (Failure e) [a])
 callStrict c e i = either (return . Left) (once c.transport noCredential (strictAttempt c e)) (requestOf c e i)
 
+-- | 'callStrict' of an answer that is one of two streams, as a parameter
+-- chooses (a block of Blockchain.info in JSON or in hexadecimal): read
+-- whole, in the bound on answers.
+callStrictChoice ::
+  Client e -> Endpoint i (Either (Stream a) (Stream b)) -> i -> IO (Either (Failure e) (Either [a] [b]))
+callStrictChoice c e i = either (return . Left) (once c.transport noCredential (choiceAttempt c e)) (requestOf c e i)
+
+-- | An attempt of 'callStrictChoice': either stream read whole.
+choiceAttempt ::
+  Client e -> Endpoint i (Either (Stream a) (Stream b)) -> H.Request -> IO (Either (Failure e) (Either [a] [b]), Seen)
+choiceAttempt c e req = do
+  (r, seen) <- attemptCall c e req
+  items <- traverse (either (fmap Left . drain) (fmap Right . drain)) r
+  return (items, seen)
+
 -- | A source of the items that an action pulls.
 sourceOf :: IO (Maybe a) -> ConduitT () a IO ()
 sourceOf next = loop
@@ -1432,6 +1449,12 @@ callEachWith p c e i each = withCallWith p c e i (eachOf each)
 callStrictWith :: Recovery -> Client e -> Endpoint i (Stream a) -> i -> IO (Either (Failure e) [a])
 callStrictWith p c e i =
   either (return . Left) (recovering p c.transport noCredential (strictAttempt c e)) (requestOf c e i)
+
+-- | 'callStrictChoice' with the wrapper of 'callWith'.
+callStrictChoiceWith ::
+  Recovery -> Client e -> Endpoint i (Either (Stream a) (Stream b)) -> i -> IO (Either (Failure e) (Either [a] [b]))
+callStrictChoiceWith p c e i =
+  either (return . Left) (recovering p c.transport noCredential (choiceAttempt c e)) (requestOf c e i)
 
 -- | 'connect' with the wrapper of 'callWith', which acts only on the
 -- handshake: once the action has started, a failure ends the call.

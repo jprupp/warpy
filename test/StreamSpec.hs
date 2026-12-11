@@ -43,9 +43,15 @@ longList, jsonLinesOf :: Endpoint () (Stream Text)
 longList = get "A long list" (segment "list") (jsonList wordJson)
 jsonLinesOf = get "Long lines" (segment "lines") (jsonLines wordJson)
 
-longBytes, longHex :: Endpoint () (Stream ByteString)
+longBytes, longHex, longHexText :: Endpoint () (Stream ByteString)
 longBytes = get "Many bytes" (segment "bytes") (octets "application/octet-stream" string)
+longHexText = get "Bytes in hexadecimal text" (segment "hextext") (hexText "text/plain" string)
 longHex = get "A long hex string in a field" (segment "hex") (jsonStream rawJson (InField "result" HexString))
+
+-- | One of two streams, a list of words or bytes in hexadecimal text, as
+-- the path chooses.
+chosen :: Text -> Endpoint () (Either (Stream Text) (Stream ByteString))
+chosen p = get "Words or bytes" (segment p) (choice (jsonList wordJson) (hexText "text/plain" string))
 
 -- | The documentation of a list of objects, each a height and its words.
 nestedJson :: Json Int
@@ -85,6 +91,9 @@ server =
     Handled longBytes $ \() -> ok (pages (total `div` 1000) (BS.replicate 1000 120)),
     -- each byte is two digits of hex
     Handled longHex $ \() -> ok (pages (total `div` 2000) (BS.replicate 1000 171)),
+    Handled longHexText $ \() -> ok (pages (total `div` 2000) (BS.replicate 1000 171)),
+    Handled (chosen "words") $ \() -> ok (Left (streamOf ["a", "b"])),
+    Handled (chosen "digits") $ \() -> ok (Right (stream [return ["\1\2"], return ["\255"]])),
     Handled longNested $ \() ->
       ok (stream (concat [return [Opens h] : replicate nestedWords (return [Inside word]) | h <- [1 .. nestedObjects]]))
   ]
@@ -174,6 +183,13 @@ spec = describe "a stream of 50 MB through a bound of 4 KiB" $ do
     Right (_, b, peak) <- measured c longHex BS.length
     b `shouldBe` total `div` 2
     peak `shouldSatisfy` fits
+  it "reads hexadecimal text as bytes, as they come" $ withBounded $ \c -> do
+    Right (_, b, peak) <- measured c longHexText BS.length
+    b `shouldBe` total `div` 2
+    peak `shouldSatisfy` fits
+  it "reads either of two streams whole" $ withBounded $ \c -> do
+    callStrictChoice c (chosen "words") () `shouldReturn` Right (Left ["a", "b"])
+    (fmap (fmap BS.concat) <$> callStrictChoice c (chosen "digits") ()) `shouldReturn` Right (Right "\1\2\255")
   it "reads objects of a list, each with a list streamed inside, item by item" $ withBounded $ \c -> do
     let size = \case
           Opens _ -> 0
