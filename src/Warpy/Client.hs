@@ -1,7 +1,7 @@
+{-# LANGUAGE InterruptibleFFI #-}
 -- 'call' and 'callWith' carry the constraint 'Whole', which their bodies do
 -- not use: it is there to refuse a stream at compile time.
 {-# OPTIONS_GHC -Wno-redundant-constraints #-}
-{-# LANGUAGE InterruptibleFFI #-}
 
 -- |
 -- Module      : Warpy.Client
@@ -214,7 +214,6 @@ import Control.Exception
   )
 import Control.Monad (when)
 import Control.Monad.IO.Class (liftIO)
-import Data.Conduit (ConduitT, yield)
 import Data.Aeson qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -223,6 +222,7 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.Char (isDigit, toLower)
+import Data.Conduit (ConduitT, yield)
 import Data.Functor ((<&>))
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf)
@@ -279,8 +279,8 @@ import Warpy.Error (Errors (..), Failure (..))
 import Warpy.Json (Json (..), decodeJson, encodeJson)
 import Warpy.Request (Refusal (..), Rendered (..), renderRequest)
 import Warpy.Response (Response (..), Streaming (..))
-import Warpy.Stream (Cut (..), Form, Next (..), Reader (..), Stream, Whole, drain, readerOf)
 import Warpy.Socket (Channel (..), Received (..), SocketEndpoint (..))
+import Warpy.Stream (Cut (..), Form, Next (..), Reader (..), Stream, Whole, drain, readerOf)
 
 -- | Credentials that every request carries. They show as @\<hidden\>@, so
 -- that settings can be logged.

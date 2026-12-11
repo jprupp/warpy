@@ -89,6 +89,7 @@ module Warpy.Response
   )
 where
 
+import Control.Exception (evaluate)
 import Data.Aeson (Value (..))
 import Data.Aeson qualified as A
 import Data.ByteString (ByteString)
@@ -251,8 +252,13 @@ streamed ct d s xs f =
     fr = framing f
     bodyOf = \case
       InHand ys -> Bytes (B.toLazyByteString (fr.before <> fr.page ys <> fr.after))
-      -- each page is encoded by the action, in the thread that reads it
-      Paged n ps -> InPieces (Pieces fr.before fr.between fr.after n (map (fmap (fmap (B.toLazyByteString . fr.page))) ps))
+      -- each page is encoded by its action, to its last byte, in the thread
+      -- that reads it: pages read ahead are encoded on as many cores
+      Paged n ps -> InPieces (Pieces fr.before fr.between fr.after n (map (>>= traverse encoded) ps))
+    encoded ys = do
+      let page = B.toLazyByteString (fr.page ys)
+      _ <- evaluate (L.length page)
+      return page
 
 -- | The examples of a codec as its encoder writes them, so that none
 -- disagrees with the server.

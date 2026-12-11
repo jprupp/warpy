@@ -55,14 +55,14 @@ import Data.CaseInsensitive (CI)
 import Data.CaseInsensitive qualified as CI
 import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import Data.Text (Text)
-import Numeric (showHex)
-import System.IO.Unsafe (unsafeInterleaveIO)
 import Network.HTTP.Types (Status (..), decodePathSegments, parseQueryText)
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
 import Network.TLS qualified as TLS
 import Network.WebSockets qualified as WS
+import Numeric (showHex)
 import System.Directory (getTemporaryDirectory, removeFile)
+import System.IO.Unsafe (unsafeInterleaveIO)
 import Warpy
 
 -- | A request, as the server read it.
@@ -309,19 +309,21 @@ serveOver recv sendAll handler = do
   where
     answer r
       | ("Transfer-Encoding", "chunked") `elem` r.headers = do
-          let headLines = ["HTTP/1.1 " <> C.pack (show r.status) <> " " <> r.reason]
-                <> [k <> ": " <> v | (k, v) <- r.headers] <> ["Connection: close", "", ""]
+          let headLines =
+                ["HTTP/1.1 " <> C.pack (show r.status) <> " " <> r.reason]
+                  <> [k <> ": " <> v | (k, v) <- r.headers]
+                  <> ["Connection: close", "", ""]
           sendAll (BS.intercalate "\r\n" headLines)
           mapM_ (\b -> sendAll (C.pack (showHex (BS.length b) "") <> "\r\n" <> b <> "\r\n")) (filter (not . BS.null) r.pieces)
           sendAll "0\r\n\r\n"
       | otherwise = do
-      let total = sum (map BS.length r.pieces)
-          headLines =
-            ["HTTP/1.1 " <> C.pack (show r.status) <> " " <> r.reason]
-              <> [k <> ": " <> v | (k, v) <- r.headers]
-              <> ["Content-Length: " <> C.pack (show total), "Connection: close", "", ""]
-      sendAll (BS.intercalate "\r\n" headLines)
-      mapM_ sendAll r.pieces
+          let total = sum (map BS.length r.pieces)
+              headLines =
+                ["HTTP/1.1 " <> C.pack (show r.status) <> " " <> r.reason]
+                  <> [k <> ": " <> v | (k, v) <- r.headers]
+                  <> ["Content-Length: " <> C.pack (show total), "Connection: close", "", ""]
+          sendAll (BS.intercalate "\r\n" headLines)
+          mapM_ sendAll r.pieces
     readHead acc = case BS.breakSubstring "\r\n\r\n" acc of
       (h, t) | not (BS.null t) -> return (h, BS.drop 4 t)
       _ -> do
@@ -376,11 +378,13 @@ endpoints errs handled req = case [act | Handled e h <- handled, Just act <- [an
           !after = build ps.after
           go first = \case
             [] -> return [after]
-            a : as -> unsafeInterleaveIO $ a >>= \case
-              Nothing -> return [after]
-              Just b
-                | L.null b -> go first as
-                | otherwise -> ((if first then strict b else between <> strict b) :) <$> go False as
+            a : as ->
+              unsafeInterleaveIO $
+                a >>= \case
+                  Nothing -> return [after]
+                  Just b
+                    | L.null b -> go first as
+                    | otherwise -> ((if first then strict b else between <> strict b) :) <$> go False as
       (before :) <$> go True ps.actions
       where
         build = L.toStrict . B.toLazyByteString

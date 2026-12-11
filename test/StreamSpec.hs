@@ -16,7 +16,7 @@ import Data.Conduit.List qualified as CL
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
-import GHC.Stats (RTSStats (..), GCDetails (..), getRTSStats)
+import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats)
 import System.Mem (performMajorGC)
 import Test.Hspec
 import TestServer
@@ -107,7 +107,8 @@ bigNode req = return $ case A.decodeStrict req.body of
     chunked ps = Resp 200 "OK" [("Content-Type", "application/json"), ("Transfer-Encoding", "chunked")] (wrap ps)
     wrap ps = "{\"result\":" : ps <> [",\"error\":null,\"id\":0}"]
     failing result =
-      "{" <> (if BS.null result then "" else "\"result\":" <> result <> ",")
+      "{"
+        <> (if BS.null result then "" else "\"result\":" <> result <> ",")
         <> "\"error\":{\"code\":-28,\"message\":\"Loading\"},\"id\":0}"
 
 getBlock :: Method () (Stream ByteString)

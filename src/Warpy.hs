@@ -32,6 +32,7 @@ import Warpy.OpenApi
 import Warpy.Request
 import Warpy.Response
 import Warpy.Schema
+import Warpy.Socket
 -- the streams and their forms; the readers stay in "Warpy.Stream"
 import Warpy.Stream
   ( Form (..),
@@ -44,4 +45,3 @@ import Warpy.Stream
     streamOf,
     streamUntil,
   )
-import Warpy.Socket
