@@ -60,7 +60,7 @@
 -- = The size of an answer
 --
 -- A server that sends without end would fill the memory of the client, so
--- a transport reads at most 'maxAnswer' bytes of one answer, 512 MiB unless
+-- a transport reads at most 'maxAnswer' bytes of one answer, 64 GiB unless
 -- the settings say otherwise ('defaultMaxAnswer'; 'Nothing' for no bound).
 -- The bound is on the body of 'call' and 'exchange', on each item of
 -- 'callEach' (and the bytes of an item not ended yet), and on each message
@@ -333,23 +333,34 @@ data TransportSettings = TransportSettings
   }
   deriving stock (Show)
 
--- | 512 MiB: the bound of 'defaultTransportSettings' on one answer. It
--- must fit the most detailed answer about one of the largest blocks of
--- Bitcoin Cash, 32 MiB of raw block, with room to spare. haskoin-store's
--- @\/transactions\/block\/:block@ gives every transaction in full JSON:
--- inputs with their previous outputs, addresses, scripts in hex, spenders.
--- Measured on api.haskoin.com (10 Dec 2026), blocks of many small
--- transactions, which have the most JSON for their bytes: 8 859 641 bytes
--- of block gave 61 524 885 bytes of JSON (6.94 bytes of JSON for each byte
--- of block), and 4 444 535 gave 30 725 378 (6.91); a block of larger
--- transactions gave 4.0. So 32 MiB of block is 222 MiB of JSON at 6.94.
--- Twice that, for blocks whose inputs are smaller than these and so have
--- more JSON for their bytes, is 444 MiB, and the next power of two is
--- 512 MiB. A server that sends without end is stopped there, not at a size
--- that a legitimate answer might reach. A client that wants another bound
--- sets 'maxAnswer'.
+-- | 64 GiB: the bound of 'defaultTransportSettings' on one answer. It is
+-- at least twice the most detailed answer about the largest block that
+-- Bitcoin Cash can ever have: 2,000 MB, the ceiling of its adaptive limit
+-- on the size of a block (@MAX_CONSENSUS_BLOCK_SIZE@ of Bitcoin Cash Node).
+--
+-- How it was found (11 Dec 2026, Bitcoin Cash Node 29.2.0 on regtest and
+-- haskoin-store 3.0.0): the most JSON for its bytes comes from a block of
+-- the smallest standard transactions, one input of 43 bytes and one output
+-- of 32 (pay-to-script-hash), 85 bytes in all, every output spent later.
+-- For each byte of such a block, haskoin-store's
+-- @\/blockchain\/rawblock\/:block@ gave 10.31 bytes of JSON and
+-- @\/transactions\/block\/:block@ 9.60; the node's own @getblock@ gave
+-- 12.90 at verbosity 3, 9.55 at 2 and 2.00 at 0 (hexadecimal). On mainnet a
+-- few bytes more go in each transaction (longer addresses, heights,
+-- amounts), so 11 for the store and 13.5 for the node. Twice 2,000 MB at 11
+-- is 44 GB (41 GiB), at 13.5 54 GB (50.3 GiB); the next power of two is
+-- 64 GiB. On a machine whose @Int@ has fewer than 37 bits, the bound is the
+-- largest @Int@.
+--
+-- The bound is a ceiling, not memory set aside: an answer of a few kilobytes
+-- costs what it did. But 'call' and 'exchange' hold the whole answer, so one
+-- near the bound needs that much memory and more, and a server that sends
+-- without end fills the memory of a smaller machine before it reaches the
+-- bound. A client that asks for whole blocks reads lists with 'callEach',
+-- whose bound is on one item; a client that wants the protection on a
+-- small machine sets a lower 'maxAnswer'.
 defaultMaxAnswer :: Int
-defaultMaxAnswer = 512 * 1024 * 1024
+defaultMaxAnswer = fromInteger (min (toInteger (maxBound :: Int)) (64 * 1024 ^ (3 :: Int)))
 
 -- | No bound on the wait for a call, connections kept between calls, no
 -- credentials, the system's certificate authorities, and answers of at

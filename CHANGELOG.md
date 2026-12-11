@@ -49,13 +49,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `maxAnswer` of `TransportSettings`, the most bytes of one answer that a
-  client reads, 512 MiB in `defaultTransportSettings` (`defaultMaxAnswer`),
-  `Nothing` for no bound. The default is 512 MiB, which fits the most
-  detailed answer about one of the largest blocks of Bitcoin Cash: measured
-  on api.haskoin.com, `/transactions/block/:block` gives 6.94 bytes of JSON
-  for each byte of block (61 524 885 bytes for a block of 8 859 641), so 32
-  MiB of block is 222 MiB of JSON, 444 MiB with twice the room, 512 MiB as
-  a power of two. It bounds the body of `call` and `exchange`, each
+  client reads, 64 GiB in `defaultTransportSettings` (`defaultMaxAnswer`),
+  `Nothing` for no bound. The default is 64 GiB, at least twice the most
+  detailed answer about the largest block that Bitcoin Cash can ever have,
+  2,000 MB (the ceiling of its adaptive limit). Measured on a block of the
+  smallest standard transactions (85 bytes, every output spent), the
+  store's `/blockchain/rawblock/:block` gives 10.31 bytes of JSON for each
+  byte of block and the node's `getblock` at verbosity 3 gives 12.90; with
+  room for mainnet's longer addresses and amounts, 11 and 13.5. Twice
+  2,000 MB at 13.5 is 54 GB, and the next power of two is 64 GiB. The
+  bound is a ceiling, not memory set aside, but `call` holds the whole
+  answer: read whole blocks with `callEach`, and set a lower bound on a
+  small machine. (A first version took 512 MiB, for a block of 32 MiB.) It
+  bounds the body of `call` and `exchange`, each
   item of `callEach` and the bytes of an item not ended yet, and each
   message and frame of a WebSocket (which ends with `Closed 1009`). A
   `Content-Length` over it fails before the body is read. The new failures

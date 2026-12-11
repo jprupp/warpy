@@ -265,7 +265,7 @@ postNote =
   connection to a client of another protocol), WebSocket over TLS included,
   trusting the system's certificate authorities or a private one, with a
   bound on a call that the caller gives (none unless given), a bound on the
-  size of an answer (512 MiB unless the settings say otherwise: each answer,
+  size of an answer (64 GiB unless the settings say otherwise: each answer,
   each item of a stream and each WebSocket message; the failure is
   `AnswerTooLarge`), and credentials
   that never show in a log or a failure and may be read again before each

@@ -319,8 +319,14 @@ spec = do
           let go = SB.sendAll conn (BS.replicate 100 32) >> go
           go `catch` \(_ :: IOException) -> return ()
         withBound n resp act = withTcpServer (\_ -> return resp) $ \port -> boundedAt n port >>= act
-    it "is 512 MiB unless the settings change it" $
-      defaultTransportSettings.maxAnswer `shouldBe` Just (512 * 1024 * 1024)
+    it "is 64 GiB unless the settings change it" $
+      defaultTransportSettings.maxAnswer `shouldBe` Just (64 * 1024 * 1024 * 1024)
+    it "is at least twice the most detailed answer about the largest Bitcoin Cash block" $ do
+      -- 2,000 MB of block, and 13.5 bytes of JSON for each byte of it: the
+      -- most of the answers measured, the node's getblock at verbosity 3
+      -- ('defaultMaxAnswer' says how)
+      let largestBlock = 2000 * 1000 * 1000 :: Integer
+      toInteger defaultMaxAnswer `shouldSatisfy` (>= 2 * largestBlock * 27 `div` 2)
     it "lets an answer of the bound pass, and fails an answer of one byte more, keeping none of it" $ do
       withBound (Just 200) (Resp 200 "OK" applicationJson [padded 200]) $ \c -> call c bestItem () `shouldReturn` Right item
       withBound (Just 200) (Resp 200 "OK" applicationJson [padded 201]) $ \c ->
