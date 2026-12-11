@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Long answers are streams, and this breaks the API of the first versions.
+  `jsonList` and `jsonLines` now give `Response (Stream a)`, no longer
+  `Response [a]`; the whole forms are `jsonListStrict` and
+  `jsonLinesStrict`. `call`, `callWith`, `rpc`, `rpcWith` and `one` require
+  `Whole`, and do not compile on an endpoint or a method whose answer is a
+  `Stream`: read it with `withCall`, `withSource`, `callEach` or `rpcEach`,
+  or whole with `callStrict` or `rpcStrict`. `callEach` and `callEachWith`
+  take a `Stream`, not a list. `maxAnswer` bounds one item or chunk of a
+  stream, not its sum. `Outgoing`'s `body` is a `Payload` (`Bytes` or
+  `InPieces`), and `Pieces` is in `Warpy.Response`, not in warpy-server,
+  which lost `servePieces`, `arrayPieces`, `linePieces`, `rawPieces` and the
+  rest (see its changelog). The wire does not change: a stream's bytes are
+  those of the same answer sent whole. New dependencies: conduit and
+  base16-bytestring.
 - An example of a parameter is shown only if its codec writes it and reads
   it back, and only as the parameter's own example: the schema of a
   parameter has no examples, and `withCodecExamples` no longer adds them
@@ -30,10 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fields and those with an example, each with it, and the others named in
   its description (Swagger UI filled and sent every field).
 
-- `call`, `callEach`, `connect` and `exchange` send one request and follow
-  no redirect. Before, http-client followed up to ten by itself: it sent the
-  request again, turned a `POST` into a `GET` after a 302 or a 303, and sent
-  the `Authorization` header to whatever host the `Location` named. A
+- `call`, `withCall`, `callEach`, `callStrict`, `connect`, `exchange` and
+  `withExchange` send one request and follow no redirect. Before,
+  http-client followed up to ten by itself: it sent the request again,
+  turned a `POST` into a `GET` after a 302 or a 303, and sent the
+  `Authorization` header to whatever host the `Location` named. A
   redirect that the endpoint does not list is now the failure `Redirected`,
   with its status and its `Location` (`exchange` gives it as `Answered`).
 - `connect` lets an asynchronous exception (a `cancel`) through instead of
@@ -48,6 +63,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Streams (`Warpy.Stream`): `Stream a`, the items of an answer sent and read
+  in parts, by pages that the server reads ahead (`stream`, `streamUntil`,
+  `streamOf`, `readingAhead`, `drain`), so that a long list, the events of a
+  node or a raw block of hundreds of megabytes costs a few pages, not its
+  length, on either side. The description alone says how a stream is sent
+  and read: its `Form` (`ArrayOf`, `HexString`, `InField`, JSON lines, bytes)
+  writes it (`framing`) and reads it (`readerOf`), and the type family
+  `Whole` makes `call` a compile error on it. Responses: `jsonStream`,
+  `octets`, `streamed`, with `jsonList` and `jsonLines`. Client: `withCall`
+  (a pull reader), `withSource` (a Conduit source), `callEach` (a callback),
+  `callStrict` (the whole, within `maxAnswer`), their `...With` forms,
+  `Exchange` with `withExchange` and `withExchangeWith`. JSON-RPC:
+  `streamMethod` for a large result, read with `withRpc`, `rpcEach` or
+  `rpcStrict`. The OpenAPI file documents a stream as its array or string.
 - `maxAnswer` of `TransportSettings`, the most bytes of one answer that a
   client reads, 64 GiB in `defaultTransportSettings` (`defaultMaxAnswer`),
   `Nothing` for no bound. The default is 64 GiB, at least twice the most
@@ -59,10 +88,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   room for mainnet's longer addresses and amounts, 11 and 13.5. Twice
   2,000 MB at 13.5 is 54 GB, and the next power of two is 64 GiB. The
   bound is a ceiling, not memory set aside, but `call` holds the whole
-  answer: read whole blocks with `callEach`, and set a lower bound on a
-  small machine. (A first version took 512 MiB, for a block of 32 MiB.) It
-  bounds the body of `call` and `exchange`, each
-  item of `callEach` and the bytes of an item not ended yet, and each
+  answer: read whole blocks as a stream (`withCall`, `callEach`), and set a
+  lower bound on a small machine. (A first version took 512 MiB, for a block
+  of 32 MiB.) It bounds the body of `call`, `callStrict` and `exchange`,
+  each item of a stream and the bytes of an item not ended yet, and each
   message and frame of a WebSocket (which ends with `Closed 1009`). A
   `Content-Length` over it fails before the body is read. The new failures
   are `AnswerTooLarge` (`Failure`), `OversizedAnswer` (`Exchanged`) and
@@ -73,8 +102,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reference sends for each operation when a reader tries it without typing,
   or its blank parts, for a server's test that every example of its file
   is answered. `scripts/swagger-trials.js` observes what Swagger UI sends.
-- `callWith`, `callEachWith`, `connectWith`, `exchangeWith`, and in
-  `Warpy.Rpc` `rpcWith` and `runBatchWith`: calls that recover by the rules
+- `callWith`, `withCallWith`, `callEachWith`, `callStrictWith`,
+  `connectWith`, `exchangeWith`, `withExchangeWith`, and in `Warpy.Rpc`
+  `rpcWith`, `withRpcWith` and `runBatchWith`: calls that recover by the rules
   of HTTP, with a policy (`Recovery`, `defaultRecovery`) that bounds the
   requests, the redirects and the waiting, and a hook told each `Step`.
   They wait the `Retry-After` of a 429 or a 503 (seconds or a date) or a
@@ -84,8 +114,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and 307/308, sending to another origin no credential and no header that
   the endpoint wrote but `Accept` and the `Content-Type` of a body, and
   never going from `https` to `http`; and read a credential of
-  `EachRequest` again once after a 401. `DESIGN.md`, section 6, has the
-  rules and what was rejected.
+  `EachRequest` again once after a 401. A stream is recovered only before its
+  first item. `DESIGN.md`, section 6, has the rules and what was rejected.
 
 - Endpoints as values (`Endpoint i o`), described with an applicative
   request (`Request i a`) of path segments, captures, query parameters,
@@ -98,9 +128,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Schemas (`Schema`) and their validator, the property `conforms` that holds
   a hand-written schema to its encoder, and the OpenAPI 3.1 generator, as
   JSON and YAML.
-- A client on http-client (`call`, `callEach` for lists read one item at a
-  time, `connect` for WebSocket endpoints), over TCP, TLS or a Unix socket,
-  whose failures are values (`Failure e`).
+- A client on http-client (`call`, `withCall` and `callEach` for streams read
+  one item at a time, `connect` for WebSocket endpoints), over TCP, TLS or a
+  Unix socket, whose failures are values (`Failure e`).
 - JSON-RPC methods as values (`Warpy.Rpc`): typed parameters by position,
   results with their codecs, batches, the envelopes of JSON-RPC 1.0, 1.1 and
   2.0, and failures as values, over the client's transports.
@@ -131,8 +161,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   endpoint, given to `Errors.param` as `ParamError`'s `Worded`, with the
   refusal (place, name, text refused and the codec's reason) inside.
 - `jsonLines`: a response of JSON values one a line
-  (`application/x-ndjson`), for streams without end, read one value at a
-  time by `callEach` and documented with the schema of one line.
+  (`application/x-ndjson`), a stream that may have no end, read one value at
+  a time and documented with the schema of one line.
 - `alsoPostAs`: the `POST` of an endpoint answered under both methods, with
   its own operation name, summary and description in the documentation.
   `Endpoint`'s `alsoPosted` is now a `Maybe Posted`.

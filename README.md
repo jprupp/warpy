@@ -37,7 +37,7 @@ was rejected.
   (`Warpy.Rpc`). This is what a program that only calls an API needs, and it
   does not compile Warp. `import Warpy` brings all of it but `Warpy.Rpc`.
 - **[`warpy-server`](https://github.com/jprupp/warpy-server)**: the server
-  on Warp that serves the same values, its router, responses streamed in
+  on Warp that serves the same values, its router, streams sent in
   pieces, WebSocket endpoints, the documentation site with a vendored
   Swagger UI, and cross-origin middlewares. Its README has a complete
   example of a server and its client.
@@ -175,10 +175,45 @@ header parameter, which may be a key), and nothing goes from `https` to
 `http`. A wait that the bounds do not leave room for is not waited: the
 call ends at once. When it gives up, the failure is the last request's, of
 the same type as `call`'s; the hook `onStep` is told each step and why it
-gave up. `callEachWith`, `connectWith` and, for JSON-RPC, `rpcWith` and
-`runBatchWith` do the same before a list or a channel has begun. Every rule,
+gave up. `withCallWith`, `callEachWith`, `callStrictWith`, `connectWith`
+and, for JSON-RPC, `rpcWith`, `withRpcWith` and `runBatchWith` do the same,
+and a stream or a channel is recovered only before its first item. Every rule,
 with its section of RFC 9110, and what was rejected, is in `DESIGN.md`,
 section 6.
+
+## Streams
+
+A long list, a block of hundreds of megabytes in hexadecimal and the events
+of a node are too large to hold whole. An endpoint whose response is a
+`Stream` is sent and read in parts, and its description says so:
+
+```haskell
+transactions :: Endpoint GetTransactions (Stream Transaction)
+transactions =
+  get "The transactions of a block" request (jsonList transactionJson)
+
+-- the server: pages of items, each read by an action, a few read ahead
+serve transactions $ \q -> pure (stream (pages q))
+
+-- the client: items as they come, in the memory of one item
+r <- callEach client transactions q (\tx -> print tx >> pure True)
+```
+
+The wire does not change: a stream's bytes are those of the same answer
+sent whole, and the OpenAPI file documents it as its array or its string.
+The forms are a JSON array (`jsonList`), JSON values one a line
+(`jsonLines`), a string of hexadecimal (`jsonStream` with `HexString`), a
+value under the first field of an object (`InField`) and bytes as they are
+(`octets`).
+
+`call` does not compile on a stream: the compiler says which calls to use.
+`withCall` gives an action `IO (Maybe a)` that pulls the next item,
+`withSource` a Conduit source, `callEach` hands each item to a callback, and
+`callStrict` reads the whole answer, as its name says, within `maxAnswer`.
+A response that is small by nature is described whole (`jsonListStrict`,
+`jsonLinesStrict`) and read with `call`. JSON-RPC has the same: a method
+made by `streamMethod` is read with `withRpc` or `rpcEach`, and with
+`rpcStrict` whole. `DESIGN.md`, section 2, has the design.
 
 ## Documenting an API
 
@@ -245,10 +280,10 @@ postNote =
   The refusals of a parameter may be worded by the endpoint (`refusedWith`).
 - **Responses** encoded from aeson's `Encoding`, never through a `Value`;
   statuses and headers chosen by the value (a health report answered 503 with
-  its body); text; bytes; two forms that a parameter chooses; long lists read
-  one item at a time by the client (`callEach`), in constant memory; JSON
-  values one a line (`jsonLines`, `application/x-ndjson`) for streams
-  without end.
+  its body); text; bytes; two forms that a parameter chooses; streams (`Stream`:
+  `jsonList`, `jsonLines`, `jsonStream`, `octets`) that the server sends in
+  pieces and the client reads one item at a time, in constant memory; JSON
+  values one a line (`application/x-ndjson`) for streams without end.
 - **Errors** of one type for the API, with its exact JSON, given to the
   client as values.
 - **A law** for every request: what the server parses is what the client

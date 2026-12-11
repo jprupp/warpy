@@ -172,8 +172,9 @@ start, a SegWit derivation on a network without SegWit: the store's present
 client returns an error for those. A codec therefore says why it will not
 write a value (`refuse`, `const Nothing` for most codecs, `refusing` to add
 a check to one), and the client asks it before it writes anything: `call`,
-`callEach` and `connect` answer `Left (Unwritable parameter reason)` and
-send nothing. The server never asks, since what it parsed it has; and the
+`callEach`, `withCall` and `connect` answer
+`Left (Unwritable parameter reason)` and send nothing. The server never
+asks, since what it parsed it has; and the
 law `requestRoundTrips` counts a refused input as a failure, so that a
 property test generates inputs the client writes and tests refusals apart.
 
@@ -275,8 +276,12 @@ would make a file with one name twice, which `openApi` refuses.
 ```haskell
 data Response o
 json      :: Json o -> Response o                 -- 200, application/json
-jsonList  :: Json a -> Response [a]               -- 200, an array, may be streamed
-jsonLines :: Json a -> Response [a]               -- 200, application/x-ndjson, one value a line
+jsonList  :: Json a -> Response (Stream a)        -- 200, an array, sent and read in parts
+jsonLines :: Json a -> Response (Stream a)        -- 200, application/x-ndjson, one value a line
+jsonListStrict  :: Json a -> Response [a]         -- the same bytes, whole: a list small by nature
+jsonLinesStrict :: Json a -> Response [a]
+jsonStream :: Json w -> JsonForm a -> Response (Stream a)   -- a JSON value made of items
+octets    :: ByteString -> Schema -> Response (Stream ByteString)   -- bytes of a content type
 text      :: Codec o -> Response o                -- 200, text/plain; charset=utf-8
 bytes     :: ByteString -> Schema -> Response LazyByteString   -- 200, raw bytes
 statuses  :: [(Status, Text)] -> (o -> Status) -> Response o -> Response o
@@ -296,87 +301,148 @@ is ever made on the server. The store's types with an encoder that takes
 the network (`MarshalJSON Network`) become `Json` values that are functions
 of the network, as above.
 
-### Streamed JSON
+### Streams
 
 A long list is answered while it is read, in constant memory, as the
-store's `Haskoin.Store.Web.Pieces` does. A handler of an endpoint whose
-output is `o` may answer with the value, or with `Pieces o`:
+store's `Haskoin.Store.Web.Pieces` does, and read the same way by the
+client. An answer that is long by nature has its own type, `Stream a`
+(`Warpy.Stream`), and the response that makes one says so:
 
 ```haskell
-arrayPieces      :: Int -> Json a -> [IO [a]] -> Pieces [a]          -- read n ahead; each action reads some items
-arrayPiecesUntil :: Int -> Json a -> [IO (Maybe [a])] -> Pieces [a]  -- Nothing ends the array
-rawPieces        :: Int -> [IO LazyByteString] -> Pieces o           -- bytes that encode an o
-servePieces      :: Endpoint i o -> (r -> i -> IO (Pieces o)) -> Route r ()
-serveReply       :: Endpoint i o -> (r -> i -> IO Reply) -> Route r ()  -- status and headers its own
+data Stream a
+  = InHand [a]                       -- items in hand, sent as one body
+  | Paged !Int [IO (Maybe [a])]      -- pages, each read by an action; n read ahead
+stream      :: [IO [a]] -> Stream a                 -- n is 4 (defaultReadAhead)
+streamUntil :: [IO (Maybe [a])] -> Stream a         -- Nothing ends the stream
+streamOf    :: [a] -> Stream a                      -- InHand
+readingAhead :: Int -> Stream a -> Stream a
+drain       :: Stream a -> IO [a]                   -- every item, in order
+
+data Form a                          -- how the items are written and read
+  = FormJson (JsonForm a) | FormLines (Json a) | FormOctets   -- ByteString items
+data JsonForm a
+  = ArrayOf (Json a) | HexString | InField Text (JsonForm a)
 ```
 
-The server runs the first piece, in the request's thread, before it sends
-the status line, so an error there is still answered as an error (the
-store's rule); then it reads and encodes the next pieces up to n at once
-(given with the pieces: the store uses one a core, at most eight), each in
-the thread that read it, and writes them in order, with the commas between
-the items of an array settled as they are written. The read ahead starts
-once the first piece is read: an answer of one piece, the most common,
-starts no thread, and the first piece, which the status waits for anyway,
-loses nothing (the first form ran it in a thread like the others).
+**The description alone says how to send and read a stream.** The first
+design kept the type `[a]` and let the handler choose to answer with pieces.
+Nothing in the description then said that an answer was long, so the server
+and the client each had to remember to use the form that does not hold it
+whole, and `call` on such an endpoint compiled and held it all. Now the
+description says it: a plain `serve` of an endpoint whose response is a
+`Stream` sends it in pieces, and `call` on it is an error of the compiler.
+The type family `Whole` makes it so: `Whole o` is `()` for every `o` but a
+`Stream`, where it is a `TypeError` that names the calls to use (`callEach`,
+`withCall`, `withSource`, `callStrict`). `call`, `callWith`, `rpc`,
+`rpcWith` and `one` require it. A response that is small by nature is
+described whole, with `jsonListStrict`, and read with `call`. **Rejected
+earlier, and reversed: no separate stream type beside `Response`.** The
+objection was that a stream is an answer of a `GET` with a status, errors
+and parameters like any other. It still is: a stream is a response, and
+`Response (Stream a)` is built, documented and checked as every `Response`;
+only its type says what the value is.
 
-**The end of the pieces.** A paged read learns that it is done when a page
+**The form.** A `Form` says how the items are written and read, and one
+value does both: the server writes with `framing`, which gives what comes
+before the first page, between two, after the last, and each page; the
+client reads with `readerOf`, a pull reader that is fed the chunks of the
+body as they come and gives the items that each completes (`Reader`,
+`Next`, `Cut`). The bytes of a stream are those of the same answer sent
+whole, so the wire does not change: an array is `[`, items between commas,
+`]`; `jsonLines` is one value and a newline for each; `HexString` is a JSON
+string of the hexadecimal of the bytes, the store's raw blocks; `InField`
+puts any of them under the first field of an object, `{"result": ...}`; and
+`octets` is bytes as they are. `wholeItems` and `jsonItems` read a form from
+a body already whole: the `receive` of a stream's response, and a JSON-RPC
+result read whole. A test of the application checks that its pages decode as
+the value would. The documentation shows a stream as its array or its
+string (its schema is that of the whole value), and `jsonLines` as the
+schema of one line with `x-warpy-sequence: true` (section 7).
+
+**The server.** The handler gives pages of items, each read by an action.
+The server runs the first, in the request's thread, before it sends the
+status line, so an error there is still answered as an error (the store's
+rule); then it reads and encodes the next pages up to n at once (4 unless
+`readingAhead` says another: the store uses one a core, at most eight),
+each in the thread that read it, and writes them in order, with the commas
+between the items of an array settled as they are written. The read ahead
+starts once the first page is read: an answer of one page, the most common,
+starts no thread, and the first page, which the status waits for anyway,
+loses nothing. Nothing is held between pages but the pages being made: the
+test of the slice reads 100,000 items while it measures the live memory of
+both ends, and found, before it passed, that the server kept the head of
+the list of actions, and with it every page already sent. The raw blocks of
+the store are `jsonStream` of `InField "result" HexString`: a stream of
+pieces of bytes, which the handler cuts as large as it likes (the store used
+256 KiB), written in hexadecimal between `{"result":"` and `"}`. The client
+and the documentation see an ordinary string.
+
+**The end of the stream.** A paged read learns that it is done when a page
 comes back short, and a stream of events when its source closes: neither
-knows its length when the handler returns. An action of the `...Until`
-forms gives `Nothing` to end the body there; the actions after it are not
-run, those run ahead are cancelled, and what closes the body (the `]`) is
-written, so it is whole. **Rejected: an exception to end the list**, which
-the store's `/events` throws today to cut a client that fell behind: a cut
-connection is a failure, which the client must see as one, and an end is
-not. **Rejected: one form whose actions all give a `Maybe`**: the common
-case, a list whose pages are known, would wrap every action.
+knows its length when the handler returns. An action of `streamUntil` gives
+`Nothing` to end the stream there; the actions after it are not run, those
+run ahead are cancelled, and what closes the body (the `]`) is written, so
+it is whole. The list of actions may have no end. **Rejected: an exception
+to end the list**, which the store's `/events` throws today to cut a client
+that fell behind: a cut connection is a failure, which the client must see
+as one, and an end is not. **Rejected: one form whose actions all give a
+`Maybe`**: the common case, a list whose pages are known, would wrap every
+action; `stream` is that case and `streamUntil` the other.
 
-**Headers that the request decides.** `servePieces` sends the content type
-of the endpoint's response, which is one for most. Where the request
-chooses (the store's block of Blockchain.info, hexadecimal text or JSON)
-and for a stream whose headers go at once, `serveReply`'s handler gives a
-`Reply`: a whole answer, or pieces with their status and headers. Its input
-is still typed and parsed by the description; what it sends is not held to
-the response by the compiler, which is why it is the exception. Nothing is held between pieces but the pieces being
-made: the test of the slice reads 100,000 items while it measures the live
-memory of both ends, and found, before it passed, that the server kept the
-head of the list of actions, and with it every piece already sent. `rawPieces` is how the store's raw
-blocks are sent: the hexadecimal of a block of hundreds of megabytes, in
-pieces of 256 KiB, between `{"result":"` and `"}`. The phantom type says
-what the bytes encode: the client and the documentation see an ordinary
-`RawResult Block`. A test of the application checks that the pieces decode
-as the value would.
+**Headers that the request decides.** A stream's status and headers are the
+response's, which are one for most. Where the request chooses (the store's
+block of Blockchain.info, hexadecimal text or JSON), `serveReply`'s handler
+gives an `Outgoing`: status, headers and body, the body being `Bytes` or
+`InPieces` (the `Pieces` record, which `Stream`'s pages are made into). Its
+input is still typed and parsed by the description; what it sends is not
+held to the response by the compiler, which is why it is the exception.
 
-**Why not Conduit.** A conduit is sequential, and most of the time of a
-long answer is spent encoding JSON: the store measured 77 ms against 176 ms
-for 5,000 transactions when eight pieces are encoded at once. A list of
-actions can be run ahead in parallel; a conduit cannot without becoming
-this. A `conduitPieces` could turn a conduit into pieces for a handler that
-has one, sequentially; the slice has no need of it. **Why not lazy I/O**: an error would come out of
-pure code, which the store rejected already.
+**Why not Conduit as the handler's answer.** A conduit is sequential, and
+most of the time of a long answer is spent encoding JSON: the store measured
+77 ms against 176 ms for 5,000 transactions when eight pages are encoded at
+once. A list of actions can be run ahead in parallel; a conduit cannot
+without becoming this. It also leaves the server no way to answer an error
+with its status before the first byte. **Why not lazy I/O**: an error would
+come out of pure code, which the store rejected already. A list of actions
+is the plainest thing that a paged query gives. The client does use Conduit,
+where it helps the caller: `withSource` gives the items as a source.
 
-The client reads a `jsonList` response whole with `call`, or one item at a
-time with `callEach`, which splits the array at the commas of its top level
-as the chunks of the body come (a scanner of strings and nesting, some
-forty lines, no parser library), and decodes each item alone, in constant
-memory.
+**The client.** One item at a time, in the memory of one item and one chunk
+of the body:
+
+```haskell
+withCall   :: Client e -> Endpoint i (Stream a) -> i -> (IO (Maybe a) -> IO r) -> IO (Either (Failure e) r)
+withSource :: Client e -> Endpoint i (Stream a) -> i -> (ConduitT () a IO () -> IO r) -> IO (Either (Failure e) r)
+callEach   :: Client e -> Endpoint i (Stream a) -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
+callStrict :: Client e -> Endpoint i (Stream a) -> i -> IO (Either (Failure e) [a])
+```
+
+`withCall` is the base. It gives the action a pull reader, `next`, which
+gives the next item as it comes and `Nothing` after the last; the connection
+is open while the action runs, and closed when it ends, read to the end or
+not (a reader of events stops when it likes). `withSource` and `callEach`
+are made of it. A failure in the middle (a connection cut, an item that
+does not decode, an item over the bound) makes `next` give `Nothing` and the
+call `Left` with the failure, whatever the action returned: the end of the
+items is the end of the stream only when the call says so. An answer that is
+not of the stream's form before its first item, such as the error of
+JSON-RPC in its envelope, is read whole and decoded as an answer. `callStrict`
+reads the stream whole, within `maxAnswer`, as `call` reads a value, and its
+name says what it costs: it is for the answer known to be short, and for the
+caller that needs all of it at once. The array is split at the commas of its
+top level as the chunks come (a scanner of strings and nesting, no parser
+library), and each item decoded alone.
 
 **A stream without end** cannot be an array: the client would wait for its
 `]`. The store's `/events` sends one JSON value a line, and `jsonLines` is
 that response: `application/x-ndjson`, a value of the item's codec followed
 by a newline (aeson never writes a newline inside a value), lines of white
-space skipped when read, as NDJSON allows. The server sends it with
-`linePieces`, whose actions may each wait for the next event; the client
-reads it with `callEach`, which splits at newlines as the chunks come and
-ends when the callback gives `False`. A stream that may wait long for its
-first line must still send its status at once: the server runs only the
-first action before the status line, and a first action that gives no bytes
-sends the status without a piece. The documentation shows the schema of one
-line under that media type, its examples written as lines, and
-`x-warpy-sequence: true` (section 7). **Rejected: a separate stream type
-beside `Response`**: the store's stream is an answer of a `GET` with a
-status, errors and parameters like any other, and the client and the
-documentation already read responses.
+space skipped when read, as NDJSON allows. The server sends each action's
+lines as they come, and the client reads them as the chunks come, ending
+when the callback gives `False` or the server ends. A stream that may wait
+long for its first line must still send its status at once: the server runs
+only the first action before the status line, and a first action that gives
+no items sends the status without a page.
 
 ### Status codes and headers
 
@@ -603,9 +669,8 @@ nobody reads as a whole.
 data Route r m                                  -- r: per-request context, m: the app's own data
 serve           :: Endpoint i o -> (i -> IO o) -> Route r ()
 serveWith       :: Endpoint i o -> (r -> i -> IO o) -> Route r ()
-servePieces     :: Endpoint i o -> (i -> IO (Pieces o)) -> Route r ()
-servePiecesWith :: Endpoint i o -> (r -> i -> IO (Pieces o)) -> Route r ()
-serveReply      :: Endpoint i o -> (i -> IO Reply) -> Route r ()
+serveReply      :: Endpoint i o -> (i -> IO Outgoing) -> Route r ()   -- status, headers, body its own
+serveReplyWith  :: Endpoint i o -> (r -> i -> IO Outgoing) -> Route r ()
 serveSocket     :: SocketEndpoint i up down -> (i -> IO (Channel down up -> IO ())) -> Route r ()
 serveSocketWith :: SocketEndpoint i up down -> (r -> i -> IO (Channel down up -> IO ())) -> Route r ()
 withMeta        :: m -> Route r a -> Route r m
@@ -703,11 +768,14 @@ basicFile     :: FilePath -> Credential                  -- user:password, read 
 
 data Client e = Client { transport :: Transport, apiErrors :: Errors e }
 newClient :: Errors e -> TransportSettings -> Text -> IO (Either Text (Client e))
-call      :: Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
-callEach  :: Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
+call      :: (Whole o) => Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)   -- not a Stream
+withCall  :: Client e -> Endpoint i (Stream a) -> i -> (IO (Maybe a) -> IO r) -> IO (Either (Failure e) r)
+withSource :: Client e -> Endpoint i (Stream a) -> i -> (ConduitT () a IO () -> IO r) -> IO (Either (Failure e) r)
+callEach  :: Client e -> Endpoint i (Stream a) -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
+callStrict :: Client e -> Endpoint i (Stream a) -> i -> IO (Either (Failure e) [a])   -- whole, in maxAnswer
 connect   :: Client e -> SocketEndpoint i up down -> i -> (Channel up down -> IO a)
           -> IO (Either (Failure e) a)
-callWith  :: Recovery -> Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)  -- below
+callWith  :: (Whole o) => Recovery -> Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)  -- below
 ```
 
 On http-client, with connections that warpy opens itself: TCP with
@@ -812,10 +880,10 @@ authorities, its name included. **Rejected: a setting that turns the check
 off**: it ends in production as often as it is offered; a test makes its
 own authority (warpy-server's tests do).
 
-`callEach` reads a list one item at a time and stops when the callback
-says so; `connect` opens a WebSocket, `wss` over the same TLS as `https`
-when the base URL is `https`, and `ws` over TCP or the Unix socket
-otherwise. The websockets
+`withCall`, `withSource` and `callEach` read a stream one item at a time
+(section 2); `callEach` stops when the callback says so. `connect` opens
+a WebSocket, `wss` over the same TLS as `https` when the base URL is
+`https`, and `ws` over TCP or the Unix socket otherwise. The websockets
 package reads the head of an answer that refuses the handshake but not its
 body: such a failure has the status and no error of the API. The store's
 `apiBatch`, which cuts a long list of addresses into several calls, is a
@@ -852,12 +920,14 @@ data Step
   | RereadingCredential             -- a 401: the credential read again, once
   | GivingUp Int Text               -- the call ends after so many requests, and why
 defaultRecovery :: Recovery
-callWith     :: Recovery -> Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
-callEachWith :: Recovery -> Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
+callWith     :: (Whole o) => Recovery -> Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
+withCallWith :: Recovery -> Client e -> Endpoint i (Stream a) -> i -> (IO (Maybe a) -> IO r) -> IO (Either (Failure e) r)
+callEachWith :: Recovery -> Client e -> Endpoint i (Stream a) -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
+callStrictWith :: Recovery -> Client e -> Endpoint i (Stream a) -> i -> IO (Either (Failure e) [a])
 connectWith  :: Recovery -> Client e -> SocketEndpoint i up down -> i -> (Channel up down -> IO a)
              -> IO (Either (Failure e) a)
 exchangeWith :: Recovery -> Transport -> ByteString -> ByteString -> L.ByteString -> IO Exchanged
-rpcWith      :: Recovery -> RpcClient -> Method p r -> p -> IO (Either RpcFailure r)   -- Warpy.Rpc
+rpcWith      :: (Whole r) => Recovery -> RpcClient -> Method p r -> p -> IO (Either RpcFailure r)   -- Warpy.Rpc
 runBatchWith :: Recovery -> RpcClient -> Batch a -> IO (Either RpcFailure a)           -- Warpy.Rpc
 ```
 
@@ -968,9 +1038,10 @@ means "the same request there" answers 307 or 308, and one that means "the
 result is there" answers 303, and both are followed. A safe method is
 followed, keeping its method: it changes nothing wherever it lands.
 
-**Lists and WebSockets.** `callEachWith` recovers only what comes before
-the first item of the list: a redirect or a 503 before any item is the case
-of `callWith`; once an item has been handed over, a failure ends the call,
+**Streams and WebSockets.** `withCallWith` (and `callEachWith`, which is
+made of it) recovers only what comes before the first item of the stream:
+a redirect or a 503 before any item is the case of `callWith`; once an item
+has been handed over, a failure ends the call,
 since the callback cannot be told to forget what it got. `connectWith`
 recovers only the handshake of the WebSocket: a refusal of the handshake
 (a 503, a redirect, a 401) or a connection not made; once the action has
@@ -1549,11 +1620,12 @@ publishes the file of the API it calls) and the client, is in `warpy`.
 | warpy | `Warpy.Error` | `Errors`, `ParamError`, `Failure` |
 | warpy | `Warpy.OpenApi` | the generator, JSON and YAML |
 | warpy | `Warpy.Tree` | ordered JSON for the file, and its YAML writer |
-| warpy | `Warpy.Client` | transports, `call`, `callEach`, `connect` |
-| warpy | `Warpy.Rpc` | JSON-RPC methods, `rpc`, batches |
+| warpy | `Warpy.Stream` | `Stream`, its forms and their readers, `Whole` |
+| warpy | `Warpy.Client` | transports, `call`, `withCall`, `callEach`, `connect` |
+| warpy | `Warpy.Rpc` | JSON-RPC methods, `rpc`, large results, batches |
 | warpy-server | `Warpy.Server` | routes, settings, `application` |
 | warpy-server | `Warpy.Server.Router` | the trie |
-| warpy-server | `Warpy.Server.Pieces` | answers in pieces, read ahead |
+| warpy-server | `Warpy.Server.Pieces` | sends a stream's pieces, read ahead |
 | warpy-server | `Warpy.Docs` | the page and its vendored assets |
 | warpy-server | `Warpy.Cors` | the preflight and the header of any origin |
 
@@ -1565,7 +1637,8 @@ for it would cost more to explain than it saves.
 
 **Dependencies.** `warpy`: aeson, base64-bytestring, bytestring,
 case-insensitive, containers, crypton-connection, http-client, http-types,
-network, scientific, text, tls, vector, websockets: about 124 packages in
+network, scientific, text, tls, vector, websockets (and base16-bytestring and
+conduit, for streams): about 124 packages in
 all, the boot packages of GHC counted, most of them the TLS stack (tls,
 crypton and its x509 packages). warpy opens its TLS connections itself, for
 keepalive and for `wss`, and so depends on crypton-connection and tls
@@ -1643,7 +1716,7 @@ the generated file (the owner, 2026-12-05: "we move to the warpy version").
    Blockchain.info, then `/events`. The old client stays until the new one
    passes the same tests.
 3. haskoin-store: routes moved group by group onto warpy behind one
-   `application`; Pieces onto `Pieces`; admission onto `around`.
+   `application`; Pieces onto `Stream`; admission onto `around`.
 4. The prose of `swagger.yaml` moved into `Info` and the endpoint values,
    section by section; then the site of warpy-server takes the place of
    `Web/Docs.hs`, with the page at `/`, the generated JSON at
@@ -1724,8 +1797,8 @@ or a function, and the store chooses its old answer:
   not-found error (section 4);
 - the server that prepares the database: one route, `/health`, and a
   `fallback` of `BehindFleet` (section 4);
-- the block of Blockchain.info and the stream of `/events`: `serveReply`
-  (section 2); the WebSocket refused before it opens: `serveSocket`'s first
+- the block of Blockchain.info, whose form the request chooses: `serveReply`
+  (section 2); the stream of `/events`: `jsonLines` and a plain `serve`; the WebSocket refused before it opens: `serveSocket`'s first
   step (section 9);
 - the metrics and log of a request, with its status and size: `observing`
   in `around` (section 5);
@@ -1810,17 +1883,22 @@ data Method p r = Method
   { name :: Text,
     summary :: Text,
     params :: Params p p,          -- an applicative, as Request: one input type
-    result :: Json r,              -- the codec of the result, with its schema
+    result :: Value -> Either Text r,   -- reads the result whole, from its codec
+    resultForm :: ResultForm r,    -- whole (OneValue), or one item at a time (StreamOf)
     errorCodes :: [(Int, Text)]    -- the codes it may answer, documented
   }
 param         :: Text -> Json a -> (p -> a) -> Params p a
 optionalParam :: Text -> Json a -> (p -> Maybe a) -> Params p (Maybe a)  -- left out when trailing
 method        :: Text -> Text -> Params p p -> Json r -> Method p r
+streamMethod  :: Text -> Text -> Params p p -> JsonForm a -> Method p (Stream a)
 
 data RpcClient = RpcClient { transport :: Transport, envelope :: Envelope }
 data Envelope = JsonRpc10 | JsonRpc11 | JsonRpc20
-rpc      :: RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
-one      :: Method p r -> p -> Batch (Either RpcError r)    -- Batch is an Applicative
+rpc      :: (Whole r) => RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
+withRpc  :: RpcClient -> Method p (Stream a) -> p -> (IO (Maybe a) -> IO x) -> IO (Either RpcFailure x)
+rpcEach  :: RpcClient -> Method p (Stream a) -> p -> (a -> IO Bool) -> IO (Either RpcFailure ())
+rpcStrict :: RpcClient -> Method p (Stream a) -> p -> IO (Either RpcFailure [a])
+one      :: (Whole r) => Method p r -> p -> Batch (Either RpcError r)    -- Batch is an Applicative
 runBatch :: RpcClient -> Batch a -> IO (Either RpcFailure a)
 data RpcFailure
   = RpcFailed RpcError             -- the node's error object: code, message, data
@@ -1841,6 +1919,22 @@ positional parameters everywhere, and named ones only in newer versions of
 Core), and then only trailing ones may be left out. A batch is a value of
 an applicative: each call in it has its own typed answer or error, matched
 by its id, as `Batch` and `one` of `Rpc.Protocol` do today.
+
+**Large results.** The result of a node's `getblock` at verbosity 0 is the
+hexadecimal of a block, which may be hundreds of megabytes, and `getrawmempool`
+lists every id of a mempool. Such a method is made with `streamMethod` and a
+`JsonForm` (`HexString`, `ArrayOf hashJson`), and its result is a `Stream`,
+read from the field `result` of the answer (`InField "result"`) with the
+readers of section 2: `withRpc` pulls the items, `rpcEach` hands them to a
+callback, `rpcStrict` reads the result whole and says so. `rpc` and `one`
+require `Whole`, so that a method of a stream does not compile there, as
+`call` refuses an endpoint of one. Under the hood the client uses
+`withExchange`, which is `exchange` with an answer of 200 read one item at a
+time (`Exchange` says the form of the answer, and how to fail). The field
+`result` must come first in the answer, as Bitcoin Core and Bitcoin Cash Node
+write it; an answer with an error instead, or of another status, is read
+whole (within `maxAnswer`) and gives the failure that `rpc` would give. A
+batch holds whole results only.
 
 **What each need of the nodes is, and where it lives:**
 
