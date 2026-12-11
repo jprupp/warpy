@@ -87,8 +87,8 @@ import Data.Maybe (catMaybes, isJust)
 import Data.Scientific (floatingOrInteger, fromFloatDigits)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Warpy.Pattern (Pattern, matches, patternText)
 import Data.Vector qualified as V
+import Warpy.Pattern (Pattern, matches, patternText)
 import Warpy.Tree (Tree (..), fromValue)
 
 -- | A schema: what a value looks like, with what the documentation says

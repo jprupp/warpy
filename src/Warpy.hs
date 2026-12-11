@@ -22,13 +22,13 @@ module Warpy
   )
 where
 
+import Warpy.Client
 import Warpy.Codec
 import Warpy.Endpoint
 import Warpy.Error
 import Warpy.Json
+import Warpy.OpenApi
 import Warpy.Request
 import Warpy.Response
 import Warpy.Schema
 import Warpy.Socket
-import Warpy.Client
-import Warpy.OpenApi

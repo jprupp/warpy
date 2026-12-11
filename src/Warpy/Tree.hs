@@ -116,11 +116,12 @@ pairAt n k v = indent n <> key k <> ":" <> valueAfter n v
 
 -- | An item of an array at an indentation, with its line break.
 itemAt :: Int -> Tree -> Builder
-itemAt n v = indent n <> "-" <> case v of
-  TObject ((k, x) : ps) ->
-    " " <> key k <> ":" <> valueAfter (n + 2) x <> mconcat [pairAt (n + 2) k' x' | (k', x') <- ps]
-  TArray (x : xs) -> " " <> nestedItem (n + 2) x <> mconcat [itemAt (n + 2) x' | x' <- xs]
-  other -> " " <> inline other <> "\n"
+itemAt n v =
+  indent n <> "-" <> case v of
+    TObject ((k, x) : ps) ->
+      " " <> key k <> ":" <> valueAfter (n + 2) x <> mconcat [pairAt (n + 2) k' x' | (k', x') <- ps]
+    TArray (x : xs) -> " " <> nestedItem (n + 2) x <> mconcat [itemAt (n + 2) x' | x' <- xs]
+    other -> " " <> inline other <> "\n"
   where
     -- the first item of an array in an array, on the line of its dash
     nestedItem m x = case x of
@@ -159,7 +160,9 @@ key k
   where
     plain = case T.uncons k of
       Just (c, rest) ->
-        isAscii c && isAlpha c && T.all (\x -> isAscii x && (isAlphaNum x || x == '_')) rest
+        isAscii c
+          && isAlpha c
+          && T.all (\x -> isAscii x && (isAlphaNum x || x == '_')) rest
           && T.toLower k `notElem` special
       Nothing -> False
     special = ["y", "n", "yes", "no", "on", "off", "true", "false", "null"]

@@ -148,8 +148,7 @@ bounded n =
         x <- digits t
         if toInteger x <= toInteger (maxBound :: a)
           then Right (fromIntegral x)
-          else Left ("larger than " <> T.pack (show (maxBound :: a)))
-      ,
+          else Left ("larger than " <> T.pack (show (maxBound :: a))),
       render = T.pack . show,
       refuse = const Nothing,
       examples = []

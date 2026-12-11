@@ -298,9 +298,8 @@ spec = do
           (r, reqs) <-
             if m == methodGet
               then scripted [moved code "/moved", heightOk] (\c -> fmap (const ()) <$> callWith rec.policy c height ())
-              else
-                scripted [moved code "/moved", noteOk] $ \c ->
-                  fmap (const ()) <$> callWith rec.policy c postNote note
+              else scripted [moved code "/moved", noteOk] $ \c ->
+                fmap (const ()) <$> callWith rec.policy c postNote note
           r `shouldBe` Right ()
           map (.target) reqs `shouldBe` [if m == methodGet then "/compat/q/getblockcount" else "/notes", "/moved"]
     forM_ [301, 302, 307, 308] $ \code -> follows code methodGet

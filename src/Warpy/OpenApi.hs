@@ -307,8 +307,13 @@ openApi inf apiErrors ds = case (problems, components allSchemas) of
       | smp <- o.answerSamples,
         Nothing <- [smp.contentType]
       ]
-        <> [ "an example answer of " <> where' o <> " is " <> T.pack (show (statusCode smp.status)) <> " "
-               <> TE.decodeLatin1 ct <> ", which its response does not list"
+        <> [ "an example answer of "
+               <> where' o
+               <> " is "
+               <> T.pack (show (statusCode smp.status))
+               <> " "
+               <> TE.decodeLatin1 ct
+               <> ", which its response does not list"
            | smp <- o.answerSamples,
              Just ct <- [smp.contentType],
              not (any (\x -> x.status == smp.status && sameType ct x.contentType) o.outcomes)
@@ -774,7 +779,11 @@ examplesConform apiErrors ds = concat [check o | DescribedHttp o <- ds]
              st == smp.status,
              p <- against sch smp.body
            ]
-        <> [ TE.decodeLatin1 o.method <> " " <> o.template <> ": the error " <> code' smp.status
+        <> [ TE.decodeLatin1 o.method
+               <> " "
+               <> o.template
+               <> ": the error "
+               <> code' smp.status
                <> " has no documentation in the API's errors"
            | smp <- o.errorSamples,
              smp.status `notElem` [st | (st, _, _) <- apiErrors.documented]
@@ -785,7 +794,12 @@ examplesConform apiErrors ds = concat [check o | DescribedHttp o <- ds]
     bodyLines = filter (not . L.all (`elem` [32, 9, 13])) . L.split 10
     code' st = T.pack (show (statusCode st))
     at o what p =
-      TE.decodeLatin1 o.method <> " " <> o.template <> ", " <> what <> ": "
+      TE.decodeLatin1 o.method
+        <> " "
+        <> o.template
+        <> ", "
+        <> what
+        <> ": "
         <> (if null p.path then "" else T.intercalate "." p.path <> ": ")
         <> p.message
 

@@ -49,9 +49,9 @@ import Data.Aeson.Encoding qualified as E
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as C
+import Data.ByteString.Lazy qualified as L
 import Data.CaseInsensitive (CI)
 import Data.CaseInsensitive qualified as CI
-import Data.ByteString.Lazy qualified as L
 import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import Data.Text (Text)
 import Network.HTTP.Types (Status (..), decodePathSegments, parseQueryText)

@@ -1,10 +1,10 @@
 module EndpointSpec (spec) where
 
 import Data.ByteString qualified as BS
-import Network.HTTP.Types (status200)
 import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Network.HTTP.Types (status200)
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
 import Test.QuickCheck
@@ -99,7 +99,9 @@ spec = do
       describeParamError (Unknown ["limt"] ["limit", "offset"]) `shouldBe` "Unknown parameter: limt"
   describe "a response of JSON lines" $ do
     it "is read whole by a call, white lines skipped and the last newline optional" $
-      ticks.response.receive status200 (Just "application/x-ndjson")
+      ticks.response.receive
+        status200
+        (Just "application/x-ndjson")
         "{\"n\":1,\"square\":1}\n\n {\"n\":2,\"square\":4}"
         `shouldBe` Just (Right [Number 1 1, Number 2 4])
     it "is written one value a line" $

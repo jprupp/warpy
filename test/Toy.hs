@@ -262,10 +262,9 @@ postNote =
     . exampleAnswers [(True, "0102ff")]
     . errorsAt [status400, status413]
     . tagged ["Notes"]
-    $
-    post "Keep a note" (segment "notes" *> body (textBody "text/plain" 1000 (spaced hex)) Prelude.id) $
-      statuses [(status202, "Kept"), (status200, "Known already")] pick $
-        json noteJson
+    $ post "Keep a note" (segment "notes" *> body (textBody "text/plain" 1000 (spaced hex)) Prelude.id)
+    $ statuses [(status202, "Kept"), (status200, "Known already")] pick
+    $ json noteJson
   where
     pick (new, _) = if new then status202 else status200
     noteJson =
@@ -432,11 +431,10 @@ health :: Endpoint () Health
 health =
   exampleAnswers [Health True (Just 100) [], Health False (Just 100) ["the toy is unwell"]]
     . tagged ["Health"]
-    $
-    get "The health of the server" (segment "health") $
-      withHeaders [("Retry-After", "Seconds before asking again, when unhealthy")] retry $
-        statuses [(status200, "Healthy"), (status503, "Unhealthy")] (\h -> if h.ok then status200 else status503) $
-          json healthJson
+    $ get "The health of the server" (segment "health")
+    $ withHeaders [("Retry-After", "Seconds before asking again, when unhealthy")] retry
+    $ statuses [(status200, "Healthy"), (status503, "Unhealthy")] (\h -> if h.ok then status200 else status503)
+    $ json healthJson
   where
     retry h = [("Retry-After", "5") | not h.ok]
 
