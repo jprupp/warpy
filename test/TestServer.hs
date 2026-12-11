@@ -48,12 +48,15 @@ import Control.Monad (forever, void)
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.CaseInsensitive (CI)
 import Data.CaseInsensitive qualified as CI
 import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import Data.Text (Text)
+import Numeric (showHex)
+import System.IO.Unsafe (unsafeInterleaveIO)
 import Network.HTTP.Types (Status (..), decodePathSegments, parseQueryText)
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
@@ -77,7 +80,9 @@ data Resp = Resp
   { status :: !Int,
     reason :: !ByteString,
     headers :: ![(ByteString, ByteString)],
-    pieces :: ![ByteString]
+    -- | lazy: a body sent chunked ('Transfer-Encoding: chunked' among the
+    -- headers) is read as it is sent, in the memory of one piece
+    pieces :: [ByteString]
   }
 
 -- | An answer of a status, a content type and a body in one piece.
@@ -302,7 +307,14 @@ serveOver recv sendAll handler = do
       handler (Req m target' hs b) >>= mapM_ answer
     [] -> return ()
   where
-    answer r = do
+    answer r
+      | ("Transfer-Encoding", "chunked") `elem` r.headers = do
+          let headLines = ["HTTP/1.1 " <> C.pack (show r.status) <> " " <> r.reason]
+                <> [k <> ": " <> v | (k, v) <- r.headers] <> ["Connection: close", "", ""]
+          sendAll (BS.intercalate "\r\n" headLines)
+          mapM_ (\b -> sendAll (C.pack (showHex (BS.length b) "") <> "\r\n" <> b <> "\r\n")) (filter (not . BS.null) r.pieces)
+          sendAll "0\r\n\r\n"
+      | otherwise = do
       let total = sum (map BS.length r.pieces)
           headLines =
             ["HTTP/1.1 " <> C.pack (show r.status) <> " " <> r.reason]
@@ -346,12 +358,32 @@ endpoints errs handled req = case [act | Handled e h <- handled, Just act <- [an
           let incoming = Incoming caps query req.headers (Just (L.fromStrict req.body))
           Just $ case parseRequest e.request incoming of
             Left problem -> return (failure (errs.param problem))
-            Right i -> either failure (sent . e.response.send) <$> h i
+            Right i -> h i >>= either (return . failure) (sent . e.response.send)
     failure e =
       let (st, hs, enc) = errorAnswer errs e
           contentType = ("Content-Type", "application/json")
        in Resp st.statusCode "Error" (contentType : original hs) [strict (E.encodingToLazyByteString enc)]
-    sent o = Resp o.status.statusCode "OK" (original o.headers) [strict o.body]
+    sent o = case o.body of
+      Bytes b -> return (Resp o.status.statusCode "OK" (original o.headers) [strict b])
+      InPieces ps -> Resp o.status.statusCode "OK" (original o.headers <> [("Transfer-Encoding", "chunked")]) <$> lazily ps
+    -- the pieces of a stream, read as the socket takes them: the framing of
+    -- the pieces as a server writes it, with no separator for an empty piece
+    lazily ps = do
+      -- the framing taken out first, so that nothing keeps the head of the
+      -- list of actions while the body is sent
+      let !before = build ps.before
+          !between = build ps.between
+          !after = build ps.after
+          go first = \case
+            [] -> return [after]
+            a : as -> unsafeInterleaveIO $ a >>= \case
+              Nothing -> return [after]
+              Just b
+                | L.null b -> go first as
+                | otherwise -> ((if first then strict b else between <> strict b) :) <$> go False as
+      (before :) <$> go True ps.actions
+      where
+        build = L.toStrict . B.toLazyByteString
     original hs = [(CI.original k, v) | (k, v) <- hs]
     strict = L.toStrict
 

@@ -44,10 +44,14 @@ library:
   source-dirs: src
   dependencies:
     - base >= 4.20 && < 5
+    # the hex of a stream, decoded a chunk at a time
+    - base16-bytestring >= 1.0
     - aeson >= 2.2
     - base64-bytestring >= 1.2
     - bytestring >= 0.11
     - case-insensitive >= 1.2
+    # the source of 'withSource': haskoin's library of streams
+    - conduit >= 1.3
     - containers >= 0.6
     - crypton-connection >= 0.4
     - crypton-x509-store >= 1.6
@@ -65,7 +69,8 @@ tests:
   spec:
     main: Spec.hs
     source-dirs: test
-    ghc-options: -threaded -rtsopts "-with-rtsopts=-N4"
+    # -T: the stream tests read the memory live at a collection
+    ghc-options: -threaded -rtsopts "-with-rtsopts=-N4 -T"
     build-tools:
       - hspec-discover
     dependencies:
@@ -75,6 +80,7 @@ tests:
       - base
       - bytestring
       - case-insensitive
+      - conduit
       - containers
       - directory
       - hspec >= 2.11

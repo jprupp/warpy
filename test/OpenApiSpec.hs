@@ -84,7 +84,7 @@ spec = describe "the OpenAPI file" $ do
       `shouldBe` Just (A.String "{\"n\":1,\"square\":1}\n{\"n\":2,\"square\":4}\n")
   it "checks the examples of a stream of lines line by line" $ do
     let wrong =
-          exampleAnswers [[Number 1 1]] $
+          exampleAnswers [InHand [Number 1 1]] $
             get "Wrong" (segment "wrong") (jsonLines (Json "Number" string numberJson.encode numberJson.decode []))
     examplesConform toyErrors [document wrong] `shouldSatisfy` (not . null)
     examplesConform toyErrors [document ticks] `shouldBe` []

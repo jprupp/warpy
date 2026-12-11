@@ -1,3 +1,6 @@
+-- 'call' and 'callWith' carry the constraint 'Whole', which their bodies do
+-- not use: it is there to refuse a stream at compile time.
+{-# OPTIONS_GHC -Wno-redundant-constraints #-}
 {-# LANGUAGE InterruptibleFFI #-}
 
 -- |
@@ -62,20 +65,23 @@
 -- A server that sends without end would fill the memory of the client, so
 -- a transport reads at most 'maxAnswer' bytes of one answer, 64 GiB unless
 -- the settings say otherwise ('defaultMaxAnswer'; 'Nothing' for no bound).
--- The bound is on the body of 'call' and 'exchange', on each item of
--- 'callEach' (and the bytes of an item not ended yet), and on each message
+-- The bound is on the body of 'call', 'callStrict' and 'exchange', on each
+-- item of a stream (and the bytes of an item not ended yet), and on each message
 -- of 'connect'. A @Content-Length@ over it fails before the body is read.
 -- The failure is 'AnswerTooLarge' (for 'exchange', 'OversizedAnswer'), never
 -- a part of the answer, and 'callWith' does not send the call again: the
 -- server would answer the same.
 --
--- = Lists, one item at a time
+-- = Streams, one item at a time
 --
--- 'callEach' reads a JSON array as it comes and hands each item over, in
--- the memory of one item, so that a list of a million entries costs no more
--- than one. It splits the array at the commas of its top level, skipping
--- those inside strings and nested values, and decodes each item with the
--- codec of the endpoint's 'Warpy.Response.jsonList'.
+-- An endpoint whose answer is a t'Warpy.Stream.Stream' (a list of
+-- 'Warpy.Response.jsonList', lines of 'Warpy.Response.jsonLines', bytes of
+-- 'Warpy.Response.octets' or 'Warpy.Response.jsonStream') is read as it
+-- comes, in the memory of one item, so that a list of a million entries
+-- costs no more than one: 'withCall' pulls the items, 'withSource' gives
+-- them as a Conduit source, and 'callEach' hands them to a callback. The
+-- reader of each form is in "Warpy.Stream". 'call' does not compile on
+-- such an endpoint; 'callStrict' reads it whole, and its name says so.
 --
 -- = Calls that recover
 --
@@ -161,7 +167,10 @@ module Warpy.Client
 
     -- * Calls
     call,
+    withCall,
+    withSource,
     callEach,
+    callStrict,
     connect,
 
     -- * Calls that recover
@@ -169,7 +178,9 @@ module Warpy.Client
     Step (..),
     defaultRecovery,
     callWith,
+    withCallWith,
     callEachWith,
+    callStrictWith,
     connectWith,
 
     -- * WebSocket channels
@@ -199,6 +210,8 @@ import Control.Exception
     try,
   )
 import Control.Monad (when)
+import Control.Monad.IO.Class (liftIO)
+import Data.Conduit (ConduitT, yield)
 import Data.Aeson qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -260,7 +273,8 @@ import Warpy.Endpoint (Endpoint (..))
 import Warpy.Error (Errors (..), Failure (..))
 import Warpy.Json (Json (..), decodeJson, encodeJson)
 import Warpy.Request (Refusal (..), Rendered (..), renderRequest)
-import Warpy.Response (Listing (..), Response (..))
+import Warpy.Response (Response (..), Streaming (..))
+import Warpy.Stream (Cut (..), Form, Next (..), Reader (..), Stream, Whole, drain, readerOf)
 import Warpy.Socket (Channel (..), Received (..), SocketEndpoint (..))
 
 -- | Credentials that every request carries. They show as @\<hidden\>@, so
@@ -704,7 +718,7 @@ authorizing t = case t.settings.credential of
 -- not followed: it is the failure 'Redirected', with where it points.
 -- 'callWith' follows redirects, and sends again what the server or the
 -- network says may be sent again.
-call :: Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
+call :: (Whole o) => Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
 call c e i = either (return . Left) (once c.transport noCredential (attemptCall c e)) (requestOf c e i)
 
 -- | The request of an input, without the credential, or the failure of a
@@ -804,191 +818,200 @@ classify = \case
       Just (CannotConnect why) -> why
       Nothing -> T.pack (takeWhile (/= '\n') (show e))
 
--- | What 'callEach' throws to stop reading when the callback says so.
-data Stop = Stop
-  deriving stock (Show)
+-- | Read the stream of an endpoint (a t'Warpy.Stream.Stream') with an
+-- action that pulls its items: the action is given @next@, which gives the
+-- next item as it comes, and 'Nothing' after the last. The connection is
+-- open while the action runs, and closed when it ends, whether it read to
+-- the end or not: an action may stop early, as a reader of an endless
+-- stream of events does. What is held is one chunk of the body and the
+-- bytes of one item.
+--
+-- A failure in the middle of the stream (a connection cut, an item that
+-- does not decode, one over the bound) makes @next@ give 'Nothing', and
+-- the call 'Left' with the failure, whatever the action gave: the end of
+-- the items is the end of the stream only when the call says so. An answer
+-- that is not of the stream's form before its first item, as an error of
+-- JSON-RPC in its envelope, is read whole (in the bound on answers) and
+-- decoded as 'callStrict' decodes it.
+withCall :: Client e -> Endpoint i (Stream a) -> i -> (IO (Maybe a) -> IO r) -> IO (Either (Failure e) r)
+withCall c e i act = streamCall c e i act (once c.transport noCredential)
 
-instance Exception Stop
+-- | 'withCall' with the items as a Conduit source, which may be read only
+-- while the action runs.
+withSource :: Client e -> Endpoint i (Stream a) -> i -> (ConduitT () a IO () -> IO r) -> IO (Either (Failure e) r)
+withSource c e i act = withCall c e i (act . sourceOf)
 
--- | Call an endpoint whose response is a list made with
--- 'Warpy.Response.jsonList' or 'Warpy.Response.jsonLines', and hand its
--- items to the callback one at a time, as they come, until the list ends
--- or the callback gives 'False'. A stream of lines may have no end, as
--- haskoin-store's @\/events@: the callback ends it, and the connection is
--- closed. What the callback keeps between items is its own: a fold is an
--- 'Data.IORef.IORef' that it updates.
-callEach :: Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
-callEach c e i each = listCall c e i each (once c.transport noCredential)
+-- | Hand the items of a stream to the callback one at a time, as they
+-- come, until the stream ends or the callback gives 'False' (the
+-- connection is then closed). What the callback keeps between items is its
+-- own: a fold is an 'Data.IORef.IORef' that it updates.
+callEach :: Client e -> Endpoint i (Stream a) -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
+callEach c e i each = withCall c e i (eachOf each)
 
--- | A call of a list, its request sent by a function: once ('callEach'), or
--- by the wrapper ('callEachWith'), which acts only on what comes before the
--- first item.
-listCall ::
+-- | Read a stream whole: its items in memory, its body within the bound on
+-- answers, as 'call' reads a value. The name says the cost: use it where
+-- the answer is known to be short, or where the caller needs it all at
+-- once anyway.
+callStrict :: Client e -> Endpoint i (Stream a) -> i -> IO (Either (Failure e) [a])
+callStrict c e i = either (return . Left) (once c.transport noCredential (strictAttempt c e)) (requestOf c e i)
+
+-- | A source of the items that an action pulls.
+sourceOf :: IO (Maybe a) -> ConduitT () a IO ()
+sourceOf next = loop
+  where
+    loop = liftIO next >>= maybe (return ()) (\x -> yield x >> loop)
+
+-- | Pull the items and hand each to a callback until it gives 'False'.
+eachOf :: (a -> IO Bool) -> IO (Maybe a) -> IO ()
+eachOf each next = loop
+  where
+    loop = next >>= maybe (return ()) (\x -> each x >>= \more -> when more loop)
+
+-- | An attempt of 'callStrict': the stream read whole.
+strictAttempt :: Client e -> Endpoint i (Stream a) -> H.Request -> IO (Either (Failure e) [a], Seen)
+strictAttempt c e req = do
+  (r, seen) <- attemptCall c e req
+  items <- traverse drain r
+  return (items, seen)
+
+-- | A call of a stream, its request sent by a function: once ('withCall'),
+-- or by the wrapper ('withCallWith'), which acts only on what comes before
+-- the action starts.
+streamCall ::
   Client e ->
-  Endpoint i [a] ->
+  Endpoint i (Stream a) ->
   i ->
-  (a -> IO Bool) ->
-  ((H.Request -> IO (Either (Failure e) (), Seen)) -> H.Request -> IO (Either (Failure e) ())) ->
-  IO (Either (Failure e) ())
-listCall c e i each sending = case (e.response.listing, requestOf c e i) of
-  (NotAList, _) -> return (Left (Unreachable "the response of this endpoint is not a list of jsonList or jsonLines"))
-  (_, Left failure) -> return (Left failure)
-  (AList item, Right req) -> sending (streaming "[]" (streamItems bound item)) req
-  (ALines item, Right req) -> sending (streaming "" (streamLines bound item)) req
+  (IO (Maybe a) -> IO r) ->
+  ((H.Request -> IO (Either (Failure e) r, Seen)) -> H.Request -> IO (Either (Failure e) r)) ->
+  IO (Either (Failure e) r)
+streamCall c e i act sending = case requestOf c e i of
+  Left failure -> return (Left failure)
+  Right req -> case e.response.streaming of
+    -- a response made by hand, with no form: read whole, then handed over
+    NotAStream -> sending (wholeThen req) req
+    AStream form -> sending (attempt form) req
   where
     bound = c.transport.settings.maxAnswer
-    -- the empty list in the form of the response, to ask it whether an
-    -- answer is its own without reading the body
-    streaming empty stream req = do
+    wholeThen _ req' = do
+      (r, seen) <- strictAttempt c e req'
+      case r of
+        Left failure -> return (Left failure, seen)
+        Right xs -> do
+          rest <- newIORef xs
+          x <- act (readIORef rest >>= \case [] -> return Nothing; y : ys -> writeIORef rest ys >> return (Just y))
+          return (Right x, seen)
+    attempt form req = do
       begun <- newIORef False
       r <- reaching $ H.withResponse req c.transport.manager $ \res -> do
         let st = H.responseStatus res
             hs = H.responseHeaders res
-        -- an answer that is not the list is read whole, as 'call' reads it
-        case e.response.receive st (lookup hContentType hs) empty of
+            got = lookup hContentType hs
+        -- an answer that is not the stream's own is read whole, as 'call'
+        -- reads it
+        case e.response.receive st got "" of
           Nothing ->
             readBody bound req res >>= \case
               Left n -> return (Right (Left (AnswerTooLarge n), Final))
               Right body -> return (Right (Left (refusal c st hs body), AnswerOf st hs))
-          Just _ -> writeIORef begun True >> (\r -> Right (r, Final)) <$> stream (H.responseBody res) each
+          Just _ -> do
+            writeIORef begun True
+            (next, failed) <- puller bound (e.response.receive st got) st form (H.responseBody res)
+            x <- act next
+            failed >>= \case
+              Just failure -> return (Right (Left failure, Final))
+              Nothing -> return (Right (Right x, Final))
       started <- readIORef begun
       return $ case r of
         Right outcome -> outcome
-        -- items may have been handed over: the list is not asked again
+        -- items may have been handed over: the stream is not asked again
         Left failure -> (Left failure, if started then Final else seenOf failure)
 
--- | Read JSON values one a line from a body as it comes, and hand each
--- over. A last line without its newline is read too; lines of white space
--- are skipped. A line longer than the bound, if there is one, fails with
--- 'AnswerTooLarge': the bytes of a line that is being read count before
--- the line ends.
-streamLines :: Maybe Int -> Json a -> H.BodyReader -> (a -> IO Bool) -> IO (Either (Failure e) ())
-streamLines bound item reader each = loop 0 []
-  where
-    over n = maybe False (n >) bound
-    tooLarge = return (Left (AnswerTooLarge (maybe 0 id bound)))
-    -- partial: the bytes of the line being read, from earlier chunks,
-    -- newest first, and how many they are
-    loop size partial = do
-      chunk <- H.brRead reader
-      if BS.null chunk
-        then lines' [L.fromChunks (reverse partial)] (return (Right ()))
-        else case BS.split 10 chunk of
-          [] -> loop size partial
-          first : rest -> case unsnoc rest of
-            -- no newline in the chunk: the line goes on
-            Nothing
-              | over (size + BS.length first) -> tooLarge
-              | otherwise -> loop (size + BS.length first) (first : partial)
-            -- the lines that end in the chunk are read before the bytes of
-            -- the line that goes on are counted
-            Just (middle, lastPart) ->
-              lines'
-                (L.fromChunks (reverse (first : partial)) : map L.fromStrict middle)
-                (if over (BS.length lastPart) then tooLarge else loop (BS.length lastPart) [lastPart])
-    lines' [] next = next
-    lines' (l : ls) next
-      | over (fromIntegral (L.length l)) = tooLarge
-      | L.all (`elem` [32, 9, 13]) l = lines' ls next
-      | otherwise = case decodeJson item l of
-          Left why -> return (Left (Undecodable (Status 200 "OK") why))
-          Right x -> each x >>= \continue -> if continue then lines' ls next else return (Right ())
-    unsnoc xs = case reverse xs of
-      [] -> Nothing
-      y : ys -> Just (reverse ys, y)
+-- | Where the pulling of a stream stands.
+data Pull a
+  = -- | reading with a reader, and the bytes read while no item has come
+    -- yet, newest first, with how many ('Nothing' once one has): strict,
+    -- lest a chain of thunks keep every chunk of the body
+    Pulling !(Reader a) !(Maybe (Int, [ByteString]))
+  | -- | the value ended: what is left of the body must be white space
+    Ending
+  | -- | the stream ended, or failed
+    Over
 
--- | Read a JSON array from a body as it comes, and hand each item over.
--- An item longer than the bound, if there is one, and the bytes of an
--- item that is not complete yet when they pass it, fail with
--- 'AnswerTooLarge'.
-streamItems :: Maybe Int -> Json a -> H.BodyReader -> (a -> IO Bool) -> IO (Either (Failure e) ())
-streamItems bound item reader each = do
-  state <- newIORef startScan
+-- | The puller of a body: an action that gives the next item, and one that
+-- says, at the end, whether the stream failed. Before its first item, an
+-- answer that is not of the form is read whole and decoded by the
+-- response.
+puller ::
+  Maybe Int ->
+  (L.ByteString -> Maybe (Either Text (Stream a))) ->
+  Status ->
+  Form a ->
+  H.BodyReader ->
+  IO (IO (Maybe a), IO (Maybe (Failure e)))
+puller bound whole st form reader = do
+  queue <- newIORef []
+  state <- newIORef (Pulling (readerOf bound form) (Just (0, [])))
+  failure <- newIORef Nothing
   let over n = maybe False (n >) bound
-      tooLarge = return (Left (AnswerTooLarge (maybe 0 id bound)))
-      loop = do
-        chunk <- H.brRead reader
-        s <- readIORef state
-        if BS.null chunk
-          then
-            return $
-              if s.finished then Right () else Left (Undecodable (Status 200 "OK") "the list ends before its end")
-          else case scan s chunk of
-            Left why -> return (Left (Undecodable (Status 200 "OK") why))
-            Right (s', items)
-              | any (over . fromIntegral . L.length) items || over (sum (map BS.length s'.partial)) -> tooLarge
-              | otherwise -> do
-                  writeIORef state s'
-                  go items (if s'.finished then return (Right ()) else loop)
-      go [] next = next
-      go (bytes : more) next = case decodeJson item bytes of
-        Left why -> return (Left (Undecodable (Status 200 "OK") why))
-        Right x -> each x >>= \continue -> if continue then go more next else return (Right ())
-  r <- try loop
-  return $ case r of
-    Left Stop -> Right ()
-    Right x -> x
-
--- | Where the reading of an array stands between two chunks.
-data Scan = Scan
-  { begun :: !Bool,
-    finished :: !Bool,
-    depth :: !Int,
-    inString :: !Bool,
-    escaped :: !Bool,
-    -- | the bytes of the item being read, from earlier chunks, newest first
-    partial :: ![ByteString]
-  }
-
--- | Before the array.
-startScan :: Scan
-startScan = Scan False False 0 False False []
-
--- | Read a chunk: the items that it ends, and where the reading stands.
-scan :: Scan -> ByteString -> Either Text (Scan, [L.ByteString])
-scan s0 chunk = go s0 0 0 []
+      fail' f = writeIORef failure (Just f) >> writeIORef state Over >> return Nothing
+      cut = \case
+        ItemTooLarge n -> fail' (AnswerTooLarge n)
+        NotOfForm why -> fail' (Undecodable st why)
+      handOver items s = writeIORef state s >> writeIORef queue items >> next
+      -- before the first item: the whole body, decoded by the response
+      wholeOr why (_, kept) =
+        readRest (fmap (subtract (sum (map BS.length kept))) bound) >>= \case
+          Left n -> fail' (AnswerTooLarge n)
+          Right rest -> case whole (L.fromChunks (reverse kept) <> rest) of
+            Just (Right s) -> drain s >>= \items -> handOver items Over
+            _ -> cut why
+      readRest b = go 0 []
+        where
+          go size chunks = do
+            chunk <- H.brRead reader
+            if BS.null chunk
+              then return (Right (L.fromChunks (reverse chunks)))
+              else
+                let size' = size + BS.length chunk
+                 in if maybe False (size' >) b then return (Left (maybe 0 id bound)) else go size' (chunk : chunks)
+      next =
+        readIORef queue >>= \case
+          x : xs -> writeIORef queue xs >> return (Just x)
+          [] ->
+            readIORef state >>= \case
+              Over -> return Nothing
+              s ->
+                try (H.brRead reader) >>= \case
+                  Left (ex :: H.HttpException) -> fail' (Unanswered (either id id (classify ex)))
+                  Right chunk -> step s chunk
+      step s chunk = case s of
+        Over -> return Nothing
+        Ending
+          | BS.null chunk -> writeIORef state Over >> return Nothing
+          | BS.all blank chunk -> next
+          | otherwise -> fail' (Undecodable st "bytes after the end of the answer")
+        Pulling r kept
+          | BS.null chunk -> case r.ends of
+              Right items -> handOver items Over
+              Left why@(NotOfForm _) | Just k <- kept -> wholeOr why k
+              Left why -> cut why
+          | otherwise -> case r.feed chunk of
+              Left why@(NotOfForm _) | Just (n, k) <- kept -> wholeOr why (n, chunk : k)
+              Left why -> cut why
+              Right (items, more) -> do
+                let kept'
+                      | not (null items) = Nothing
+                      | otherwise = case kept of
+                          Just (n, k) | not (over (n + BS.length chunk)) -> Just (n + BS.length chunk, chunk : k)
+                          _ -> Nothing
+                case more of
+                  More r' -> handOver items (Pulling r' kept')
+                  Done rest
+                    | BS.all blank rest -> handOver items Ending
+                    | otherwise -> writeIORef queue items >> fail' (Undecodable st "bytes after the end of the answer")
+  return (next, readIORef failure)
   where
-    n = BS.length chunk
-    -- i: the byte; from: where the bytes of the current item start in this
-    -- chunk; done: the items read, newest first
-    go s i from done
-      | i >= n = Right (s {partial = BS.drop from chunk : s.partial}, reverse done)
-      | not s.begun =
-          if isSpace' w
-            then go s (i + 1) (i + 1) done
-            else
-              if w == 91
-                then go s {begun = True} (i + 1) (i + 1) done
-                else Left "the answer is not a JSON array"
-      | s.finished =
-          if isSpace' w then go s (i + 1) (i + 1) done else Left "bytes after the end of the list"
-      | s.inString =
-          if s.escaped
-            then go s {escaped = False} (i + 1) from done
-            else case w of
-              92 -> go s {escaped = True} (i + 1) from done
-              34 -> go s {inString = False} (i + 1) from done
-              _ -> go s (i + 1) from done
-      | otherwise = case w of
-          34 -> go s {inString = True} (i + 1) from done
-          123 -> go s {depth = s.depth + 1} (i + 1) from done
-          91 -> go s {depth = s.depth + 1} (i + 1) from done
-          125 -> go s {depth = s.depth - 1} (i + 1) from done
-          93
-            | s.depth > 0 -> go s {depth = s.depth - 1} (i + 1) from done
-            | otherwise -> go (ended s) {finished = True} (i + 1) (i + 1) (itemOf s i from done)
-          44
-            | s.depth == 0 -> go (ended s) (i + 1) (i + 1) (itemOf s i from done)
-          _ -> go s (i + 1) from done
-      where
-        w = BS.index chunk i
-    ended s = s {partial = []}
-    -- the item that ends at byte i, if it is not blank (the end of an empty
-    -- array)
-    itemOf s i from done =
-      let bytes = L.fromChunks (reverse (BS.take (i - from) (BS.drop from chunk) : s.partial))
-       in if L.all isSpace' bytes then done else bytes : done
-    isSpace' b = b == 32 || b == 10 || b == 13 || b == 9
+    blank b = b == 32 || b == 10 || b == 13 || b == 9
 
 -- | Connect to a WebSocket endpoint, and run an action with the channel.
 -- The connection is closed when the action ends. It is @wss:\/\/@, over
@@ -1299,14 +1322,24 @@ defaultRecovery =
 -- whole answer came to a request that may be sent twice, and read the
 -- credential again once after a 401. The rules are in the header of this
 -- module. When it gives up, the failure is that of the last request.
-callWith :: Recovery -> Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
+callWith :: (Whole o) => Recovery -> Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
 callWith p c e i = either (return . Left) (recovering p c.transport noCredential (attemptCall c e)) (requestOf c e i)
 
--- | 'callEach' with the wrapper of 'callWith', which acts only on what
--- comes before the first item: once an item is handed over, a failure ends
--- the call, since the callback cannot be told to forget what it got.
-callEachWith :: Recovery -> Client e -> Endpoint i [a] -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
-callEachWith p c e i each = listCall c e i each (recovering p c.transport noCredential)
+-- | 'withCall' with the wrapper of 'callWith', which acts only on what
+-- comes before the action starts: once it has, a failure ends the call,
+-- since the action cannot be told to forget what it got.
+withCallWith ::
+  Recovery -> Client e -> Endpoint i (Stream a) -> i -> (IO (Maybe a) -> IO r) -> IO (Either (Failure e) r)
+withCallWith p c e i act = streamCall c e i act (recovering p c.transport noCredential)
+
+-- | 'callEach' with the wrapper of 'callWith', as 'withCallWith'.
+callEachWith :: Recovery -> Client e -> Endpoint i (Stream a) -> i -> (a -> IO Bool) -> IO (Either (Failure e) ())
+callEachWith p c e i each = withCallWith p c e i (eachOf each)
+
+-- | 'callStrict' with the wrapper of 'callWith'.
+callStrictWith :: Recovery -> Client e -> Endpoint i (Stream a) -> i -> IO (Either (Failure e) [a])
+callStrictWith p c e i =
+  either (return . Left) (recovering p c.transport noCredential (strictAttempt c e)) (requestOf c e i)
 
 -- | 'connect' with the wrapper of 'callWith', which acts only on the
 -- handshake: once the action has started, a failure ends the call.

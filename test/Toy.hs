@@ -226,7 +226,7 @@ instance Arbitrary ListItems where
 -- same under @POST@ with a form: defaults that the documentation shows, a
 -- limit whose maximum the server sets when it starts, a list split on
 -- pipes or commas.
-listItems :: Limits -> Endpoint ListItems [Item]
+listItems :: Limits -> Endpoint ListItems (Stream Item)
 listItems lim =
   alsoPost
     . errorsAt [status400]
@@ -294,16 +294,16 @@ numberJson =
     (A.withObject "Number" (\o -> Number <$> o .: "n" <*> o .: "square"))
 
 -- | @GET \/numbers?count=100000@: a long list, sent in pieces.
-numbers :: Endpoint Natural [Number]
+numbers :: Endpoint Natural (Stream Number)
 numbers =
   tagged ["Numbers"] $
     get "Numbers and their squares" (segment "numbers" *> required "count" natural Prelude.id) (jsonList numberJson)
 
 -- | @\/ticks@: numbers, one JSON value a line, as haskoin-store's
 -- @\/events@ streams what happens, for as long as the client reads.
-ticks :: Endpoint () [Number]
+ticks :: Endpoint () (Stream Number)
 ticks =
-  tagged ["Numbers"] . exampleAnswers [[Number 1 1, Number 2 4]] $
+  tagged ["Numbers"] . exampleAnswers [InHand [Number 1 1, Number 2 4]] $
     get "Numbers as they come" (segment "ticks") (jsonLines numberJson)
 
 -- | The errors of the toy API, in the JSON of haskoin-store's.

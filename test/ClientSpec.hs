@@ -52,7 +52,8 @@ toyHandlers = do
         ItemId 7 -> ok (Item q.id "lamp" (if q.brief then [] else ["light"]) (Just 1200))
         _ -> return (Left NotFound),
       Handled (listItems limits) $ \q ->
-        ok [Item (ItemId (q.offset + i)) "item" q.tags Nothing | i <- [0 .. min 3 q.limit - 1]],
+        -- one page an item, so that a list is sent in pieces
+        ok (stream [return [Item (ItemId (q.offset + i)) "item" q.tags Nothing] | i <- [0 .. min 3 q.limit - 1]]),
       Handled postNote $ \note -> do
         new <- atomicModifyIORef' notes $ \ns -> (note : ns, note `notElem` ns)
         ok (new, hex.render note),
@@ -92,7 +93,7 @@ cutJson xs = cut (L.toStrict (E.encodingToLazyByteString (E.list numberJson.enco
 
 -- | Numbers one a line, cut as 'cutJson' cuts.
 cutLines :: [Number] -> [Int] -> [BS.ByteString]
-cutLines xs = cut (L.toStrict (ticks.response.send xs).body)
+cutLines xs = cut (maybe "" L.toStrict (bodyBytes (ticks.response.send (InHand xs)).body))
 
 -- | Bytes cut into pieces of the given sizes, and the rest in one.
 cut :: BS.ByteString -> [Int] -> [BS.ByteString]
@@ -260,7 +261,7 @@ spec = do
     it "skips white lines, and reads a last line without its newline" $
       let pieces = ["\n{\"n\":1,\"square\":1}\r\n  \n{\"n\":2,", "\"square\":4}"]
        in withServer (\_ -> return (Resp 200 "OK" ndjson pieces)) $ \c ->
-            call c ticks () `shouldReturn` Right [Number 1 1, Number 2 4]
+            callStrict c ticks () `shouldReturn` Right [Number 1 1, Number 2 4]
     it "is undecodable at a line that is not a value" $
       withServer (\_ -> return (Resp 200 "OK" ndjson ["{\"n\":1,\"square\":1}\n{\"n\"\n"])) $ \c ->
         callEach c ticks () (\_ -> return True) >>= (`shouldSatisfy` isUndecodable)
@@ -307,7 +308,7 @@ spec = do
           let url = "http://127.0.0.1:" <> T.pack (show port) <> "/"
           newClient toyErrors defaultTransportSettings {maxAnswer = n} url >>= either (fail . T.unpack) return
         item = Item (ItemId 1) "best" [] Nothing
-        itemBytes = L.toStrict (bestItem.response.send item).body
+        itemBytes = maybe "" L.toStrict (bodyBytes (bestItem.response.send item).body)
         applicationJson = [("Content-Type", "application/json")]
         -- the item as JSON, padded with white space to a length
         padded n = itemBytes <> BS.replicate (n - BS.length itemBytes) 32
@@ -355,7 +356,7 @@ spec = do
       -- ten items in a list of ten times the bound: 'call' bounds the list
       -- whole, 'callEach' each item
       withBound (Just bound) (Resp 200 "OK" applicationJson [listOf10 10]) $ \c ->
-        call c numbers 10 `shouldReturn` Left (AnswerTooLarge bound)
+        callStrict c numbers 10 `shouldReturn` Left (AnswerTooLarge bound)
       withBound (Just bound) (Resp 200 "OK" applicationJson [listOf10 10]) $ \c -> do
         seen <- newIORef (0 :: Int)
         callEach c numbers 10 (\_ -> modifyIORef' seen (+ 1) >> return True) `shouldReturn` Right ()

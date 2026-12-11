@@ -100,7 +100,7 @@ import Warpy.Endpoint (Endpoint (..), ErrorSample (..), Posted (..))
 import Warpy.Error (ErrorHeader (..), Errors (..))
 import Warpy.Json (Json (..))
 import Warpy.Request
-import Warpy.Response (Outcome (..), Outgoing (..), Response (..), mediaType, sameType)
+import Warpy.Response (Outcome (..), Outgoing (..), Response (..), bodyBytes, mediaType, sameType)
 import Warpy.Schema (Problem (..), Schema (..), Shape (..), components, schemaTree, validate)
 import Warpy.Socket (SocketEndpoint (..))
 import Warpy.Tree
@@ -213,9 +213,11 @@ document e =
         deprecated = e.deprecated,
         alsoPosted = e.alsoPosted,
         answerSamples =
-          [ Sample out.status (lookup hContentType out.headers) out.body
+          [ Sample out.status (lookup hContentType out.headers) b
           | x <- e.answerSamples,
-            let out = e.response.send x
+            let out = e.response.send x,
+            -- a stream of pages has no bytes to show: examples are in hand
+            Just b <- [bodyBytes out.body]
           ],
         requestSamples = [b | x <- e.requestSamples, Right r <- [renderRequest e.request x], Just b <- [r.bodyOut]],
         errorSamples = e.errorSamples

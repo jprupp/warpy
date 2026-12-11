@@ -1,6 +1,7 @@
 module EndpointSpec (spec) where
 
 import Data.ByteString qualified as BS
+import Data.Function ((&))
 import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -103,10 +104,11 @@ spec = do
         status200
         (Just "application/x-ndjson")
         "{\"n\":1,\"square\":1}\n\n {\"n\":2,\"square\":4}"
-        `shouldBe` Just (Right [Number 1 1, Number 2 4])
+        & fmap (fmap inHand)
+        & (`shouldBe` Just (Right (Just [Number 1 1, Number 2 4])))
     it "is written one value a line" $
-      (ticks.response.send [Number 1 1, Number 2 4]).body
-        `shouldBe` "{\"n\":1,\"square\":1}\n{\"n\":2,\"square\":4}\n"
+      bodyBytes (ticks.response.send (InHand [Number 1 1, Number 2 4])).body
+        `shouldBe` Just "{\"n\":1,\"square\":1}\n{\"n\":2,\"square\":4}\n"
   describe "a codec of the network chosen at start" $ do
     it "refuses the addresses of the other network" $
       (address Main).parse "tabc" `shouldBe` (Left "not an address of this network" :: Either Text Address)
@@ -127,3 +129,6 @@ spec = do
         ]
   where
     bytesOf = BS.pack
+    inHand = \case
+      InHand xs -> Just xs
+      Paged _ _ -> Nothing

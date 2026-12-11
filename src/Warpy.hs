@@ -17,6 +17,7 @@ module Warpy
     module Warpy.Request,
     module Warpy.Response,
     module Warpy.Schema,
+    module Warpy.Stream,
     module Warpy.Client,
     module Warpy.OpenApi,
   )
@@ -31,4 +32,16 @@ import Warpy.OpenApi
 import Warpy.Request
 import Warpy.Response
 import Warpy.Schema
+-- the streams and their forms; the readers stay in "Warpy.Stream"
+import Warpy.Stream
+  ( Form (..),
+    JsonForm (..),
+    Stream (..),
+    Whole,
+    drain,
+    readingAhead,
+    stream,
+    streamOf,
+    streamUntil,
+  )
 import Warpy.Socket

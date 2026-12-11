@@ -32,12 +32,15 @@
 -- an answer that depended on a header would be harder to document and to
 -- cache.
 --
--- = Lists
+-- = Streams
 --
--- A response made by 'jsonList' is a JSON array, which the client can read
--- one item at a time ('Warpy.Client.callEach'), and which a server may send
--- while it is read (@Warpy.Server@ of warpy-server, and its pieces). 'Listing' keeps the
--- codec of the items for that, in the type of the list.
+-- A response made by 'jsonList', 'jsonLines', 'jsonStream' or 'octets' is a
+-- t'Warpy.Stream.Stream': the server sends it page by page as its handler
+-- reads it (@Warpy.Server@ of warpy-server), and the client reads it one
+-- item at a time ('Warpy.Client.callEach', 'Warpy.Client.withCall'). Its
+-- body is then t'Pieces', not bytes. 'Streaming' keeps the t'Form' of the
+-- items for the client, in the type of the stream. A list that is small by
+-- nature is described whole: 'jsonListStrict'.
 --
 -- = JSON lines
 --
@@ -46,7 +49,7 @@
 -- value a line, as @application\/x-ndjson@ (the
 -- <https://github.com/ndjson/ndjson-spec NDJSON specification>): the client
 -- reads each line as it comes ('Warpy.Client.callEach'), the server sends
--- each as it happens (@linePieces@ of warpy-server), and the documentation
+-- each as it happens, and the documentation
 -- shows the schema of one line under that media type, with its examples
 -- written as lines. An encoder of aeson never writes a newline inside a
 -- value (it escapes those in strings), so a line is a value.
@@ -59,12 +62,20 @@ module Warpy.Response
     Response (..),
     Outcome (..),
     Outgoing (..),
-    Listing (..),
+    Payload (..),
+    Pieces (..),
+    bodyBytes,
+    Streaming (..),
 
     -- * Building
     json,
     jsonList,
     jsonLines,
+    jsonStream,
+    octets,
+    streamed,
+    jsonListStrict,
+    jsonLinesStrict,
     text,
     bytes,
     statuses,
@@ -81,6 +92,8 @@ where
 import Data.Aeson (Value (..))
 import Data.Aeson qualified as A
 import Data.ByteString (ByteString)
+import Data.ByteString.Builder (Builder)
+import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.Char (isSpace, toLower)
@@ -90,6 +103,7 @@ import Network.HTTP.Types (ResponseHeaders, Status, hContentType, status200)
 import Warpy.Codec (Codec (..))
 import Warpy.Json (Json (..), decodeJson, encodeJson, list)
 import Warpy.Schema (Schema)
+import Warpy.Stream (Form (..), Framing (..), JsonForm (..), Stream (..), framing, wholeItems)
 
 -- | What an endpoint answers when it succeeds.
 data Response o = Response
@@ -105,8 +119,8 @@ data Response o = Response
     -- is then read as an error of the API; a 'Left' if the body does not
     -- decode
     receive :: Status -> Maybe ByteString -> L.ByteString -> Maybe (Either Text o),
-    -- | whether it is a list, and the codec of its items
-    listing :: Listing o
+    -- | whether it is a stream, and the form of its items
+    streaming :: Streaming o
   }
 
 -- | A status that a response may take.
@@ -123,16 +137,44 @@ data Outcome = Outcome
 data Outgoing = Outgoing
   { status :: !Status,
     headers :: !ResponseHeaders,
-    body :: !L.ByteString
+    body :: !Payload
   }
 
--- | Whether a response is a JSON array, with the codec of its items: what
--- the client needs to read it one item at a time.
-data Listing o where
-  NotAList :: Listing o
-  AList :: Json a -> Listing [a]
-  -- | one JSON value a line ('jsonLines')
-  ALines :: Json a -> Listing [a]
+-- | The body of an answer: bytes, or pieces that the server reads as it
+-- sends them.
+data Payload
+  = Bytes !L.ByteString
+  | InPieces !Pieces
+
+-- | The bytes of a body that is bytes: what the documentation shows of an
+-- example, and what a test reads.
+bodyBytes :: Payload -> Maybe L.ByteString
+bodyBytes = \case
+  Bytes b -> Just b
+  InPieces _ -> Nothing
+
+-- | A body made of pieces, each read by an action. The server runs the
+-- first before it sends the status line, so that an error there is
+-- answered as an error, then reads so many of the others ahead while it
+-- sends (@Warpy.Server.Pieces@ of warpy-server).
+data Pieces = Pieces
+  { -- | what comes before the first piece, between two, and after the last
+    before :: !Builder,
+    between :: !Builder,
+    after :: !Builder,
+    -- | how many pieces to read ahead of the network
+    readAhead :: !Int,
+    -- | the actions that read the pieces, in order; a piece that is empty is
+    -- skipped, and no separator is written for it; 'Nothing' ends the body
+    -- there
+    actions :: [IO (Maybe L.ByteString)]
+  }
+
+-- | Whether a response is a stream, with the form of its items: what the
+-- client needs to read it one item at a time.
+data Streaming o where
+  NotAStream :: Streaming o
+  AStream :: Form a -> Streaming (Stream a)
 
 -- | A body of one content type, answered 200.
 single ::
@@ -141,44 +183,81 @@ single ct s xs write readBody =
   Response
     { outcomes = [Outcome status200 "Success" ct s xs],
       headerDocs = [],
-      send = \x -> Outgoing status200 [(hContentType, ct)] (write x),
+      send = \x -> Outgoing status200 [(hContentType, ct)] (Bytes (write x)),
       receive = \st got bs ->
         if st == status200 && maybe True (sameType ct) got then Just (readBody bs) else Nothing,
-      listing = NotAList
+      streaming = NotAStream
     }
 
 -- | JSON, as @application\/json@.
 json :: Json o -> Response o
-json j = single "application/json" j.schema examples (encodeJson j) (decodeJson j)
-  where
-    -- the examples as the encoder writes them, so that none disagrees with
-    -- the server
-    examples = [v | x <- j.examples, Just v <- [A.decode (encodeJson j x)]]
+json j = single "application/json" j.schema (examplesOf j) (encodeJson j) (decodeJson j)
 
--- | A JSON array, which may be read and sent one item at a time.
-jsonList :: Json a -> Response [a]
-jsonList j = (json (list j)) {listing = AList j}
+-- | A JSON array, sent and read one item at a time: a t'Stream'.
+jsonList :: Json a -> Response (Stream a)
+jsonList j = jsonStream (list j) (ArrayOf j)
+
+-- | A JSON array, read and sent whole: for a list that is small by nature.
+jsonListStrict :: Json a -> Response [a]
+jsonListStrict = json . list
 
 -- | JSON values, one a line, as @application\/x-ndjson@: a stream that
 -- may have no end, which the client reads one value at a time
 -- ('Warpy.Client.callEach') and the server sends as each comes. Lines that
 -- hold only white space are skipped when read, as NDJSON allows; none is
 -- written.
-jsonLines :: Json a -> Response [a]
+jsonLines :: Json a -> Response (Stream a)
 jsonLines j =
+  streamed "application/x-ndjson" "Success: one JSON value a line, each as the schema says" j.schema (examplesOf j) (FormLines j)
+
+-- | 'jsonLines' read and sent whole.
+jsonLinesStrict :: Json a -> Response [a]
+jsonLinesStrict j =
   Response
-    { outcomes = [Outcome status200 "Success: one JSON value a line, each as the schema says" ct j.schema examples],
+    { outcomes = [Outcome status200 "Success: one JSON value a line, each as the schema says" ct j.schema (examplesOf j)],
       headerDocs = [],
-      send = \xs -> Outgoing status200 [(hContentType, ct)] (foldMap (\x -> encodeJson j x <> "\n") xs),
+      send = \xs -> Outgoing status200 [(hContentType, ct)] (Bytes (foldMap (\x -> encodeJson j x <> "\n") xs)),
       receive = \st got bs ->
-        if st == status200 && maybe True (sameType ct) got then Just (readLines bs) else Nothing,
-      listing = ALines j
+        if st == status200 && maybe True (sameType ct) got then Just (wholeItems (FormLines j) bs) else Nothing,
+      streaming = NotAStream
     }
   where
     ct = "application/x-ndjson"
-    examples = [v | x <- j.examples, Just v <- [A.decode (encodeJson j x)]]
-    readLines = mapM (decodeJson j) . filter (not . L.all isSpace') . L.split 10
-    isSpace' b = b == 32 || b == 9 || b == 13
+
+-- | A JSON value made of a stream of items, as @application\/json@,
+-- documented with the schema and examples of the codec of the whole
+-- value: @jsonStream (rawResultJson \"RawBlock\") (InField \"result\"
+-- HexString)@ answers @{\"result\":\"00ff…\"}@, sent and read in parts.
+jsonStream :: Json w -> JsonForm a -> Response (Stream a)
+jsonStream w f = streamed "application/json" "Success" w.schema (examplesOf w) (FormJson f)
+
+-- | Bytes of a content type, sent and read in parts.
+octets :: ByteString -> Schema -> Response (Stream ByteString)
+octets ct s = streamed ct "Success" s [] FormOctets
+
+-- | A stream of a form, answered 200 with the content type, description,
+-- schema and examples given.
+streamed :: ByteString -> Text -> Schema -> [Value] -> Form a -> Response (Stream a)
+streamed ct d s xs f =
+  Response
+    { outcomes = [Outcome status200 d ct s xs],
+      headerDocs = [],
+      send = \x -> Outgoing status200 [(hContentType, ct)] (bodyOf x),
+      receive = \st got bs ->
+        if st == status200 && maybe True (sameType ct) got then Just (InHand <$> wholeItems f bs) else Nothing,
+      streaming = AStream f
+    }
+  where
+    fr = framing f
+    bodyOf = \case
+      InHand ys -> Bytes (B.toLazyByteString (fr.before <> fr.page ys <> fr.after))
+      -- each page is encoded by the action, in the thread that reads it
+      Paged n ps -> InPieces (Pieces fr.before fr.between fr.after n (map (fmap (fmap (B.toLazyByteString . fr.page))) ps))
+
+-- | The examples of a codec as its encoder writes them, so that none
+-- disagrees with the server.
+examplesOf :: Json a -> [Value]
+examplesOf j = [v | x <- j.examples, Just v <- [A.decode (encodeJson j x)]]
 
 -- | Text written with a codec, as @text\/plain; charset=utf-8@: the answers
 -- of Blockchain.info's @\/q\/@ endpoints.
@@ -246,7 +325,7 @@ choice ra rb =
       receive = \st got bs -> case ra.receive st got bs of
         Just r -> Just (Left <$> r)
         Nothing -> fmap Right <$> rb.receive st got bs,
-      listing = NotAList
+      streaming = NotAStream
     }
 
 -- | The media type of a content type, without its parameters, in lower
