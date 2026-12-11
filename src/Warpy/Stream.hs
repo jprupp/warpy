@@ -196,6 +196,10 @@ data Form a where
   FormLines :: Json a -> Form a
   -- | bytes as they are, each item a part of the body
   FormOctets :: Form ByteString
+  -- | bytes in hexadecimal, as text without quotes, each item a part of
+  -- the bytes: haskoin-store's raw blocks of Blockchain.info. White space
+  -- is skipped when read.
+  FormHex :: Form ByteString
 
 -- | How the items of a stream make one JSON value.
 data JsonForm a where
@@ -252,6 +256,7 @@ framing = \case
     let line b = b <> "\n"
      in Framing mempty mempty mempty (foldMap (line . E.fromEncoding . j.encode)) (Just (foldMap line))
   FormOctets -> Framing mempty mempty mempty (foldMap B.byteString) Nothing
+  FormHex -> Framing mempty mempty mempty (foldMap B.byteStringHex) Nothing
   where
     jsonFraming :: JsonForm b -> Framing b
     jsonFraming = \case
@@ -364,6 +369,8 @@ wholeItems = \case
   FormJson f -> \bytes -> either (Left . T.pack) (jsonItems f) (A.eitherDecode bytes)
   FormLines j -> mapM (decodeJson j) . filter (not . L.all blank) . L.split 10
   FormOctets -> \bytes -> Right [L.toStrict bytes | not (L.null bytes)]
+  FormHex -> \bytes ->
+    (\b -> [b | not (BS.null b)]) . fst <$> unhex BS.empty (BS.filter (not . blank) (L.toStrict bytes)) True
 
 -- | The items of a JSON value of a form, or why it is not one.
 jsonItems :: JsonForm a -> Value -> Either Text [a]
@@ -410,15 +417,25 @@ data Reader a = Reader
 
 -- | A reader of a form, under a bound on the bytes of an item, if any:
 -- an item, a line, or the bytes of either not complete yet, longer than
--- the bound cut the reading with 'ItemTooLarge'. The bytes of a 'HexString' or
--- 'FormOctets' stream are handed over as they come, and need no bound.
+-- the bound cut the reading with 'ItemTooLarge'. The bytes of a 'HexString',
+-- 'FormOctets' or 'FormHex' stream are handed over as they come, and need no
+-- bound.
 readerOf :: Maybe Int -> Form a -> Reader a
 readerOf bound = \case
   FormJson f -> jsonReader bound f
   FormLines j -> linesReader bound j
   FormOctets -> octets
+  FormHex -> hexText BS.empty
   where
     octets = Reader (\chunk -> Right ([chunk | not (BS.null chunk)], More octets)) (Right [])
+    -- carry: a digit of a byte whose other digit is in the next chunk
+    hexText carry =
+      Reader
+        { feed = \chunk -> do
+            (bytes, carry') <- either (Left . NotOfForm) Right (unhex carry (BS.filter (not . blank) chunk) False)
+            Right ([bytes | not (BS.null bytes)], More (hexText carry')),
+          ends = if BS.null carry then Right [] else Left (NotOfForm "hexadecimal of an odd length")
+        }
 
 -- | A reader of a JSON form.
 jsonReader :: Maybe Int -> JsonForm a -> Reader a

@@ -73,6 +73,7 @@ module Warpy.Response
     jsonLines,
     jsonStream,
     octets,
+    hexText,
     streamed,
     jsonListStrict,
     jsonLinesStrict,
@@ -254,6 +255,11 @@ jsonStream w f = streamed "application/json" "Success" w.schema (examplesOf w) (
 -- | Bytes of a content type, sent and read in parts.
 octets :: ByteString -> Schema -> Response (Stream ByteString)
 octets ct s = streamed ct "Success" s [] FormOctets
+
+-- | Bytes in hexadecimal, as text of a content type, sent and read in
+-- parts: the items are the bytes, the body their hexadecimal digits.
+hexText :: ByteString -> Schema -> Response (Stream ByteString)
+hexText ct s = streamed ct "Success" s [] FormHex
 
 -- | A stream of a form, answered 200 with the content type, description,
 -- schema and examples given.

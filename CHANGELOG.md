@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lines of JSON sends them as they are, with no decoding and encoding
   again; the stream keeps its type, and the item, lazy, is decoded only if
   read. The store's serialized transactions are sent this way.
+- Bytes as hexadecimal text, without quotes (`hexText`, `FormHex`), sent
+  and read in parts: the raw blocks of Blockchain.info.
 - An example of a parameter is shown only if its codec writes it and reads
   it back, and only as the parameter's own example: the schema of a
   parameter has no examples, and `withCodecExamples` no longer adds them

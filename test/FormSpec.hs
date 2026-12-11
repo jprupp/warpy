@@ -13,6 +13,7 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as L
 import Data.Either (isLeft)
 import Data.Text (Text)
+import Data.Word (Word8)
 import Test.Hspec
 import Test.QuickCheck
 import Warpy
@@ -112,6 +113,20 @@ spec = do
       property $ \(sizes :: [Positive Int]) (xs :: [Int]) -> ioProperty $ do
         out <- sentBytes (FormJson (ArrayOf intJson)) (paged (map getPositive sizes) xs)
         return (out === A.encode xs)
+  describe "bytes in hexadecimal text" $ do
+    it "are written as their digits, whole and in pages" $
+      property $ \(sizes :: [Positive Int]) (bs :: [[Word8]]) -> ioProperty $ do
+        let items = map BS.pack bs
+        out <- sentBytes FormHex (paged (map getPositive sizes) items)
+        return (out === B.toLazyByteString (B.byteStringHex (BS.concat items)))
+    it "are read back, in chunks of any size and whole" $
+      property $ \(Positive n) (bs :: [Word8]) ->
+        let digits = B.toLazyByteString (B.byteStringHex (BS.pack bs)) <> "\n"
+         in (BS.concat <$> readIn n FormHex digits) === Right (BS.pack bs)
+              .&&. (BS.concat <$> wholeItems FormHex digits) === Right (BS.pack bs)
+    it "are refused of an odd length or not hexadecimal" $ do
+      readIn 1 FormHex "abc" `shouldSatisfy` isLeft
+      wholeItems FormHex "0g" `shouldSatisfy` isLeft
   describe "items whose bytes are at hand" $ do
     -- bytes that the codec would not write, to see that they go out as
     -- they are

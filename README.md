@@ -205,7 +205,8 @@ The forms are a JSON array (`jsonList`), JSON values one a line
 (`jsonLines`), a string of hexadecimal (`jsonStream` with `HexString`), a
 value under the first field of an object (`InField`), an object of fixed
 fields whose last field is streamed (`Headed`), a list of those
-(`ArrayOfParts`), nested to any depth, and bytes as they are (`octets`).
+(`ArrayOfParts`), nested to any depth, bytes as they are (`octets`), and
+bytes as hexadecimal text (`hexText`).
 
 `call` does not compile on a stream: the compiler says which calls to use.
 `withCall` gives an action `IO (Maybe a)` that pulls the next item,
@@ -282,7 +283,7 @@ postNote =
 - **Responses** encoded from aeson's `Encoding`, never through a `Value`;
   statuses and headers chosen by the value (a health report answered 503 with
   its body); text; bytes; two forms that a parameter chooses; streams (`Stream`:
-  `jsonList`, `jsonLines`, `jsonStream`, `octets`) that the server sends in
+  `jsonList`, `jsonLines`, `jsonStream`, `octets`, `hexText`) that the server sends in
   pieces and the client reads one item at a time, in constant memory; JSON
   values one a line (`application/x-ndjson`) for streams without end.
 - **Errors** of one type for the API, with its exact JSON, given to the

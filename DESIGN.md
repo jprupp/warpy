@@ -282,6 +282,7 @@ jsonListStrict  :: Json a -> Response [a]         -- the same bytes, whole: a li
 jsonLinesStrict :: Json a -> Response [a]
 jsonStream :: Json w -> JsonForm a -> Response (Stream a)   -- a JSON value made of items
 octets    :: ByteString -> Schema -> Response (Stream ByteString)   -- bytes of a content type
+hexText   :: ByteString -> Schema -> Response (Stream ByteString)   -- bytes as hexadecimal text
 text      :: Codec o -> Response o                -- 200, text/plain; charset=utf-8
 bytes     :: ByteString -> Schema -> Response LazyByteString   -- 200, raw bytes
 statuses  :: [(Status, Text)] -> (o -> Status) -> Response o -> Response o
@@ -357,7 +358,7 @@ whole, so the wire does not change: an array is `[`, items between commas,
 `]`; `jsonLines` is one value and a newline for each; `HexString` is a JSON
 string of the hexadecimal of the bytes, the store's raw blocks; `InField`
 puts any of them under the first field of an object, `{"result": ...}`; and
-`octets` is bytes as they are.
+`octets` is bytes as they are, `hexText` the same bytes as hexadecimal text.
 
 **Streams inside objects.** A block of Blockchain.info is an object of
 fixed fields and one long field, its transactions; a list of blocks is a
