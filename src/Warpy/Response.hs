@@ -107,7 +107,8 @@ import Warpy.Codec (Codec (..))
 import Warpy.Json (Json (..), decodeJson, encodeJson, list)
 import Warpy.Schema (Schema)
 import Warpy.Stream
-  ( Form (..),
+  ( Encoded (..),
+    Form (..),
     Framing (..),
     JsonForm (..),
     Stream (..),
@@ -277,10 +278,14 @@ framedBody fr = \case
   InHand ys -> Bytes (B.toLazyByteString (fr.before <> fr.page ys <> fr.after))
   -- each page is encoded by its action, to its last byte, in the thread
   -- that reads it: pages read ahead are encoded on as many cores
-  Paged n ps -> InPieces (Pieces fr.before fr.between fr.after n (map (>>= traverse encoded) ps))
+  Paged n ps -> InPieces (Pieces fr.before fr.between fr.after n (map (>>= traverse (encoded . fr.page)) ps))
+  -- the bytes at hand go out as they are, where the form writes JSON items
+  PagedEncoded n ps ->
+    let page = maybe (fr.page . map (.value)) (. map (.bytes)) fr.pageOfJson
+     in InPieces (Pieces fr.before fr.between fr.after n (map (>>= traverse (encoded . page)) ps))
   where
-    encoded ys = do
-      let page = B.toLazyByteString (fr.page ys)
+    encoded b = do
+      let page = B.toLazyByteString b
       _ <- evaluate (L.length page)
       return page
 
@@ -293,6 +298,7 @@ framedBody fr = \case
 -- answered as one; after it, the end of the connection.
 placedBody :: JsonForm a -> Stream a -> Payload
 placedBody g = \case
+  PagedEncoded n ps -> placedBody g (Paged n (map (fmap (fmap (map (.value)))) ps))
   InHand ys -> either (error . notOfForm) (Bytes . B.toLazyByteString) (written g ys)
   Paged n ps -> case writerOf g of
     Writer opening s0 bytesOf place close -> Prepared $ do

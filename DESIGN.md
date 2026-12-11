@@ -377,6 +377,16 @@ passes the state on (a `TVar` of the response, which the payload
 before its head or a second head in one object, is an error: before the
 status, answered as one; after it, a cut connection. Readers read the head
 whole, under the bound of an item, then stream the items of its field.
+**Bytes at hand.** A stored transaction is serialized; its JSON is the
+hexadecimal of those bytes. Decoding it into a `Tx` only for the codec to
+serialize it again tripled the CPU time of the store's serialized
+transactions of a block (3.0 ms a request on master, 9.7 to 10.6 ms on the
+branch, a block of 3,017). `streamEncoded` takes `Encoded` items: the bytes
+that the codec writes for the item, and the item itself, lazy. Lists and
+lines of JSON send the bytes as they are; the other forms, and `drain`,
+use the item. The type of the stream does not change, so the client and
+the documentation are those of `Stream Tx`; that the bytes are the codec's
+is the handler's promise, which a test of the application checks.
 **Rejected: a way out to `Outgoing` for such answers**, the way the store
 first sent them: JP, "It shouldn't be a unicorn". `wholeItems` and `jsonItems` read a form from
 a body already whole: the `receive` of a stream's response, and a JSON-RPC

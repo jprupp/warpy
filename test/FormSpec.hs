@@ -112,6 +112,24 @@ spec = do
       property $ \(sizes :: [Positive Int]) (xs :: [Int]) -> ioProperty $ do
         out <- sentBytes (FormJson (ArrayOf intJson)) (paged (map getPositive sizes) xs)
         return (out === A.encode xs)
+  describe "items whose bytes are at hand" $ do
+    -- bytes that the codec would not write, to see that they go out as
+    -- they are
+    let at x = Encoded (B.intDec (x * 10)) x
+    it "go out as they are in a list and in lines" $ do
+      sentBytes (FormJson (ArrayOf intJson)) (streamEncoded [return [at 1, at 2], return [], return [at 3]])
+        `shouldReturn` "[10,20,30]"
+      sentBytes (FormLines intJson) (streamEncoded [return [at 1], return [at 2]]) `shouldReturn` "10\n20\n"
+      sentBytes (FormJson (InField "result" (ArrayOf intJson))) (streamEncoded [return [at 1]])
+        `shouldReturn` "{\"result\":[10]}"
+    it "are written from their values where the form does not write JSON items" $ do
+      let hexAt b = Encoded "\"ignored\"" b
+      sentBytes (FormJson (InField "result" HexString)) (streamEncoded [return [hexAt "\1\2"], return [hexAt "\255"]])
+        `shouldReturn` "{\"result\":\"0102ff\"}"
+      sentBytes (FormJson block) (streamEncoded [return [Encoded "x" (Opens (Head "x" 1)), Encoded "y" (Inside 2)]])
+        `shouldReturn` "{\"name\":\"x\",\"height\":1,\"tx\":[2]}"
+    it "are their values when drained" $
+      drain (readingAhead 1 (streamEncoded [return [at 1, at 2], return [at 3]])) `shouldReturn` [1, 2, 3]
   describe "an object of a head and a streamed field" $ do
     it "is written as aeson writes it, whole and in pages" $
       property $ \(sizes :: [Positive Int]) (n :: Int) (xs :: [Int]) -> ioProperty $ do

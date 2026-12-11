@@ -54,8 +54,10 @@
 module Warpy.Stream
   ( -- * Streams
     Stream (..),
+    Encoded (..),
     stream,
     streamUntil,
+    streamEncoded,
     streamOf,
     readingAhead,
     defaultReadAhead,
@@ -114,6 +116,26 @@ data Stream a
     -- network; an action that gives 'Nothing' ends the stream there, and
     -- the actions after it are not run
     Paged !Int [IO (Maybe [a])]
+  | -- | 'Paged', of items whose bytes are at hand: each a t'Encoded'
+    PagedEncoded !Int [IO (Maybe [Encoded a])]
+
+-- | An item with the bytes that its codec writes for it, already at hand:
+-- a transaction stored serialized, whose JSON is the hexadecimal of those
+-- bytes. A list or lines of JSON sends the bytes as they are, with no
+-- decoding and no encoding again; the item itself, lazy, is decoded only
+-- if read ('drain', or a form that does not write items as JSON). The
+-- bytes must be those that the codec of the response writes for the item:
+-- the stream keeps its type, and the client reads them with that codec.
+data Encoded a = Encoded
+  { -- | the JSON of the item, as its codec writes it
+    bytes :: !Builder,
+    -- | the item
+    value :: a
+  }
+
+-- | 'stream' of items whose bytes are at hand.
+streamEncoded :: [IO [Encoded a]] -> Stream a
+streamEncoded = PagedEncoded defaultReadAhead . map (fmap Just)
 
 -- | Pages of items, each read by an action, 'defaultReadAhead' ahead.
 stream :: [IO [a]] -> Stream a
@@ -133,6 +155,7 @@ streamOf = InHand
 readingAhead :: Int -> Stream a -> Stream a
 readingAhead n = \case
   Paged _ ps -> Paged n ps
+  PagedEncoded _ ps -> PagedEncoded n ps
   s -> s
 
 -- | Four pages read ahead: enough to keep the reading and the network both
@@ -146,6 +169,7 @@ drain :: Stream a -> IO [a]
 drain = \case
   InHand xs -> return xs
   Paged _ ps -> go ps
+  PagedEncoded _ ps -> go (map (fmap (fmap (map (.value)))) ps)
   where
     go [] = return []
     go (p : more) =
@@ -212,7 +236,10 @@ data Framing a = Framing
   { before :: Builder,
     between :: Builder,
     after :: Builder,
-    page :: [a] -> Builder
+    page :: [a] -> Builder,
+    -- | a page of the JSON of its items, at hand as t'Encoded' items, for the forms
+    -- whose items are written as JSON: lists and lines
+    pageOfJson :: Maybe ([Builder] -> Builder)
   }
 
 -- | How a form is written, when its separators depend on nothing but the
@@ -221,13 +248,15 @@ data Framing a = Framing
 framing :: Form a -> Framing a
 framing = \case
   FormJson f -> jsonFraming f
-  FormLines j -> Framing mempty mempty mempty (foldMap (\x -> E.fromEncoding (j.encode x) <> "\n"))
-  FormOctets -> Framing mempty mempty mempty (foldMap B.byteString)
+  FormLines j ->
+    let line b = b <> "\n"
+     in Framing mempty mempty mempty (foldMap (line . E.fromEncoding . j.encode)) (Just (foldMap line))
+  FormOctets -> Framing mempty mempty mempty (foldMap B.byteString) Nothing
   where
     jsonFraming :: JsonForm b -> Framing b
     jsonFraming = \case
-      ArrayOf j -> Framing "[" "," "]" (commaSeparated . map (E.fromEncoding . j.encode))
-      HexString -> Framing "\"" mempty "\"" (foldMap B.byteStringHex)
+      ArrayOf j -> Framing "[" "," "]" (commaSeparated . map (E.fromEncoding . j.encode)) (Just commaSeparated)
+      HexString -> Framing "\"" mempty "\"" (foldMap B.byteStringHex) Nothing
       InField k f ->
         let r = jsonFraming f
          in r {before = "{" <> E.fromEncoding (E.text k) <> ":" <> r.before, after = r.after <> "}"}

@@ -35,7 +35,8 @@ import Warpy.Schema
 import Warpy.Socket
 -- the streams and their forms; the readers stay in "Warpy.Stream"
 import Warpy.Stream
-  ( Form (..),
+  ( Encoded (..),
+    Form (..),
     JsonForm (..),
     Part (..),
     Stream (..),
@@ -43,6 +44,7 @@ import Warpy.Stream
     drain,
     readingAhead,
     stream,
+    streamEncoded,
     streamOf,
     streamUntil,
   )

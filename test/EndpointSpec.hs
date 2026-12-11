@@ -131,4 +131,4 @@ spec = do
     bytesOf = BS.pack
     inHand = \case
       InHand xs -> Just xs
-      Paged _ _ -> Nothing
+      _ -> Nothing
