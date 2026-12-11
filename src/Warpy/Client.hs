@@ -190,6 +190,9 @@ module Warpy.Client
     Exchanged (..),
     exchange,
     exchangeWith,
+    Exchange (..),
+    withExchange,
+    withExchangeWith,
   )
 where
 
@@ -220,6 +223,7 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.Char (isDigit, toLower)
+import Data.Functor ((<&>))
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf)
 import Data.Text (Text)
@@ -259,6 +263,7 @@ import Network.HTTP.Types
     methodTrace,
     queryTextToQuery,
     renderQuery,
+    status200,
   )
 import Network.Socket qualified as S
 import Network.Socket.ByteString qualified as SB
@@ -915,7 +920,10 @@ streamCall c e i act sending = case requestOf c e i of
               Right body -> return (Right (Left (refusal c st hs body), AnswerOf st hs))
           Just _ -> do
             writeIORef begun True
-            (next, failed) <- puller bound (e.response.receive st got) st form (H.responseBody res)
+            let whole bytes = case e.response.receive st got bytes of
+                  Just (Right items) -> Right items
+                  _ -> Left Nothing
+            (next, failed) <- puller (endpointFailing st) bound whole form (H.responseBody res)
             x <- act next
             failed >>= \case
               Just failure -> return (Right (Left failure, Final))
@@ -937,34 +945,48 @@ data Pull a
   | -- | the stream ended, or failed
     Over
 
+-- | How the failures of a stream are told: an item or an answer over the
+-- bound, bytes not of the form, and a connection that ended.
+data Failing f = Failing
+  { tooLarge :: Int -> f,
+    undecodable :: Text -> f,
+    unanswered :: Text -> f
+  }
+
+-- | The failures of the stream of an endpoint, answered with a status.
+endpointFailing :: Status -> Failing (Failure e)
+endpointFailing st = Failing AnswerTooLarge (Undecodable st) Unanswered
+
 -- | The puller of a body: an action that gives the next item, and one that
 -- says, at the end, whether the stream failed. Before its first item, an
--- answer that is not of the form is read whole and decoded by the
--- response.
+-- answer that is not of the form is read whole and decoded by the function
+-- given, which gives the items, a failure of its own, or 'Nothing' for the
+-- reader's.
 puller ::
+  Failing f ->
   Maybe Int ->
-  (L.ByteString -> Maybe (Either Text (Stream a))) ->
-  Status ->
+  (L.ByteString -> Either (Maybe f) (Stream a)) ->
   Form a ->
   H.BodyReader ->
-  IO (IO (Maybe a), IO (Maybe (Failure e)))
-puller bound whole st form reader = do
+  IO (IO (Maybe a), IO (Maybe f))
+puller failing bound whole form reader = do
   queue <- newIORef []
   state <- newIORef (Pulling (readerOf bound form) (Just (0, [])))
   failure <- newIORef Nothing
   let over n = maybe False (n >) bound
       fail' f = writeIORef failure (Just f) >> writeIORef state Over >> return Nothing
       cut = \case
-        ItemTooLarge n -> fail' (AnswerTooLarge n)
-        NotOfForm why -> fail' (Undecodable st why)
+        ItemTooLarge n -> fail' (failing.tooLarge n)
+        NotOfForm why -> fail' (failing.undecodable why)
       handOver items s = writeIORef state s >> writeIORef queue items >> next
       -- before the first item: the whole body, decoded by the response
       wholeOr why (_, kept) =
         readRest (fmap (subtract (sum (map BS.length kept))) bound) >>= \case
-          Left n -> fail' (AnswerTooLarge n)
+          Left n -> fail' (failing.tooLarge n)
           Right rest -> case whole (L.fromChunks (reverse kept) <> rest) of
-            Just (Right s) -> drain s >>= \items -> handOver items Over
-            _ -> cut why
+            Right s -> drain s >>= \items -> handOver items Over
+            Left (Just f) -> fail' f
+            Left Nothing -> cut why
       readRest b = go 0 []
         where
           go size chunks = do
@@ -982,14 +1004,14 @@ puller bound whole st form reader = do
               Over -> return Nothing
               s ->
                 try (H.brRead reader) >>= \case
-                  Left (ex :: H.HttpException) -> fail' (Unanswered (either id id (classify ex)))
+                  Left (ex :: H.HttpException) -> fail' (failing.unanswered (either id id (classify ex)))
                   Right chunk -> step s chunk
       step s chunk = case s of
         Over -> return Nothing
         Ending
           | BS.null chunk -> writeIORef state Over >> return Nothing
           | BS.all blank chunk -> next
-          | otherwise -> fail' (Undecodable st "bytes after the end of the answer")
+          | otherwise -> fail' (failing.undecodable "bytes after the end of the answer")
         Pulling r kept
           | BS.null chunk -> case r.ends of
               Right items -> handOver items Over
@@ -1008,7 +1030,7 @@ puller bound whole st form reader = do
                   More r' -> handOver items (Pulling r' kept')
                   Done rest
                     | BS.all blank rest -> handOver items Ending
-                    | otherwise -> writeIORef queue items >> fail' (Undecodable st "bytes after the end of the answer")
+                    | otherwise -> writeIORef queue items >> fail' (failing.undecodable "bytes after the end of the answer")
   return (next, readIORef failure)
   where
     blank b = b == 32 || b == 10 || b == 13 || b == 9
@@ -1199,10 +1221,80 @@ attemptExchange t req =
         readBody t.settings.maxAnswer req res >>= \case
           Left n -> return (OversizedAnswer n, Final)
           Right body -> return (Answered st (lookup hContentType hs) body, AnswerOf st hs)
-    exchangeFailure = \case
-      H.HttpExceptionRequest _ (H.ResponseBodyTooShort _ _) ->
-        (CutShort, MaybeSent "the answer ended before the length it announced")
-      ex -> either (\why -> (NotConnected why, NotSent why)) (\why -> (NoAnswer why, MaybeSent why)) (classify ex)
+
+-- | What an exception of http-client says of an exchange.
+exchangeFailure :: H.HttpException -> (Exchanged, Seen)
+exchangeFailure = \case
+  H.HttpExceptionRequest _ (H.ResponseBodyTooShort _ _) ->
+    (CutShort, MaybeSent "the answer ended before the length it announced")
+  ex -> either (\why -> (NotConnected why, NotSent why)) (\why -> (NoAnswer why, MaybeSent why)) (classify ex)
+
+-- | How 'withExchange' reads an answer, and tells its failures.
+data Exchange f a = Exchange
+  { -- | the form of an answer of 200
+    form :: Form a,
+    -- | the failure of an outcome that is not an answer of 200: an answer
+    -- of another status, read whole, or no whole answer; an answer of 200
+    -- that ends, or grows past the bound, while it is read
+    failed :: Exchanged -> f,
+    -- | the failure of bytes that are not of the form, and why
+    malformed :: Text -> f,
+    -- | an answer of 200 that is not of the form before its first item,
+    -- read whole: its items, a failure, or 'Nothing' for 'malformed'
+    whole :: L.ByteString -> Either (Maybe f) (Stream a)
+  }
+
+-- | 'exchange' with an answer of 200 read one item at a time, as
+-- 'withCall' reads a stream: for a protocol over HTTP whose answers may be
+-- large, such as the result of a call of JSON-RPC ("Warpy.Rpc"). The
+-- action is given @next@, which gives the next item, and 'Nothing' after
+-- the last; the connection is open while it runs. Any other outcome is a
+-- failure, and the action does not run.
+withExchange ::
+  Transport -> ByteString -> ByteString -> L.ByteString -> Exchange f a -> (IO (Maybe a) -> IO r) -> IO (Either f r)
+withExchange t m ct bytes x act =
+  once t (Left . x.failed . notConnected) (attemptEach t x act) (exchangeRequest t m ct bytes)
+
+-- | 'withExchange' with the wrapper of 'callWith', which acts only on what
+-- comes before the action starts.
+withExchangeWith ::
+  Recovery ->
+  Transport ->
+  ByteString ->
+  ByteString ->
+  L.ByteString ->
+  Exchange f a ->
+  (IO (Maybe a) -> IO r) ->
+  IO (Either f r)
+withExchangeWith p t m ct bytes x act =
+  recovering p t (Left . x.failed . notConnected) (attemptEach t x act) (exchangeRequest t m ct bytes)
+
+-- | Send a request of 'withExchange', and read its answer.
+attemptEach :: Transport -> Exchange f a -> (IO (Maybe a) -> IO r) -> H.Request -> IO (Either f r, Seen)
+attemptEach t x act req = do
+  begun <- newIORef False
+  let answer' = H.withResponse req t.manager $ \res -> do
+        let st = H.responseStatus res
+            hs = H.responseHeaders res
+        if st /= status200
+          then
+            readBody bound req res >>= \case
+              Left n -> return (Left (x.failed (OversizedAnswer n)), Final)
+              Right body -> return (Left (x.failed (Answered st (lookup hContentType hs) body)), AnswerOf st hs)
+          else do
+            writeIORef begun True
+            (next, failure) <- puller failing bound x.whole x.form (H.responseBody res)
+            r <- act next
+            failure >>= \case
+              Just f -> return (Left f, Final)
+              Nothing -> return (Right r, Final)
+      -- items may have been handed over: the answer is not asked again
+      thrown (out, seen) = readIORef begun <&> \started -> (Left (x.failed out), if started then Final else seen)
+  (answer' `catch` \(ex :: H.HttpException) -> thrown (exchangeFailure ex))
+    `catch` \(CannotConnect why) -> thrown (NotConnected why, NotSent why)
+  where
+    bound = t.settings.maxAnswer
+    failing = Failing (x.failed . OversizedAnswer) x.malformed (x.failed . NoAnswer)
 
 -- | What one request came to, as the wrapper of 'callWith' reads it.
 data Seen

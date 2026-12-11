@@ -1,3 +1,7 @@
+-- 'rpc', 'rpcWith' and 'one' carry the constraint 'Whole', which their bodies
+-- do not use: it is there to refuse a stream at compile time.
+{-# OPTIONS_GHC -Wno-redundant-constraints #-}
+
 -- |
 -- Module      : Warpy.Rpc
 -- Copyright   : (c) 2026 JP Rupp
@@ -38,6 +42,17 @@
 -- not JSON-RPC, or no answer. Which error codes mean what, such as the
 -- -28 of a node that warms up, is the application's.
 --
+-- = Large results
+--
+-- A method whose result may be large, as the bytes of a block in
+-- hexadecimal or the ids of a mempool, is a 'streamMethod': its result is
+-- a t'Stream', read one item at a time from the field @result@ of the
+-- answer ('withRpc', 'rpcEach'), with memory bounded by a chunk and an
+-- item whatever the size of the answer. The field must come first in the
+-- answer, as Bitcoin Core and Bitcoin Cash Node write it; an answer that
+-- has an error instead is read whole. 'rpc' does not compile on such a
+-- method: 'rpcStrict' reads it whole, and says so.
+--
 -- = Batches
 --
 -- A t'Batch' is an applicative of calls sent in one request: each call
@@ -47,7 +62,9 @@
 module Warpy.Rpc
   ( -- * Methods
     Method (..),
+    ResultForm (..),
     method,
+    streamMethod,
     Params (..),
     param,
     optionalParam,
@@ -60,6 +77,12 @@ module Warpy.Rpc
     RpcFailure (..),
     rpc,
     rpcWith,
+
+    -- * Large results
+    withRpc,
+    withRpcWith,
+    rpcEach,
+    rpcStrict,
 
     -- * Batches
     Batch,
@@ -74,14 +97,25 @@ import Data.Aeson qualified as A
 import Data.Aeson.Encoding qualified as E
 import Data.Aeson.Types (parseEither)
 import Data.ByteString.Lazy qualified as L
+import Data.IORef (atomicModifyIORef', newIORef)
 import Data.List (sortOn)
 import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Network.HTTP.Types (Status (..), methodPost)
-import Warpy.Client (Exchanged (..), Recovery, Transport, exchange, exchangeWith)
+import Warpy.Client
+  ( Exchange (..),
+    Exchanged (..),
+    Recovery,
+    Transport,
+    exchange,
+    exchangeWith,
+    withExchange,
+    withExchangeWith,
+  )
 import Warpy.Json (Json (..), decodeJsonValue)
 import Warpy.Schema (Schema)
+import Warpy.Stream (Form (..), JsonForm (..), Stream (..), Whole, drain, jsonItems)
 
 -- | The parameters of a method whose input is @p@, building an @a@.
 data Params p a = Params
@@ -125,14 +159,30 @@ data Method p r = Method
   { name :: !Text,
     summary :: !Text,
     params :: Params p p,
-    result :: Json r,
+    -- | read the result whole
+    result :: Value -> Either Text r,
+    -- | how the result is read: whole, or one item at a time
+    resultForm :: ResultForm r,
     -- | the codes of the errors that it may answer, and what they mean
     errorCodes :: ![(Int, Text)]
   }
 
+-- | How the result of a method is read.
+data ResultForm r where
+  -- | whole, as one JSON value
+  OneValue :: ResultForm r
+  -- | one item at a time, from a JSON value of a form
+  StreamOf :: JsonForm a -> ResultForm (Stream a)
+
 -- | A method: its name, summary, parameters and the codec of its result.
 method :: Text -> Text -> Params p p -> Json r -> Method p r
-method n s ps r = Method n s ps r []
+method n s ps r = Method n s ps (decodeJsonValue r) OneValue []
+
+-- | A method whose result is a stream of the items of a JSON value of a
+-- form: @streamMethod \"getblock\" s ps HexString@ for the bytes of a
+-- block, @ArrayOf hashJson@ for a list of ids.
+streamMethod :: Text -> Text -> Params p p -> JsonForm a -> Method p (Stream a)
+streamMethod n s ps f = Method n s ps (fmap InHand . jsonItems f) (StreamOf f) []
 
 -- | The parameters of an input, by position, trailing ones without a value
 -- left out.
@@ -250,26 +300,28 @@ sendWith p t = exchangeWith p t methodPost "application/json"
 
 -- | Send a request object or a batch, and read the JSON of the answer.
 send :: Sending -> RpcClient -> E.Encoding -> IO (Either RpcFailure Value)
-send sending c request =
-  sending c.transport (E.encodingToLazyByteString request) >>= \case
-    CutShort -> return (Left RpcCutShort)
-    OversizedAnswer n -> return (Left (RpcTooLarge n))
-    NoAnswer why -> return (Left (RpcNoAnswer why))
-    NotConnected why -> return (Left (RpcUnreachable why))
-    Answered st _ body
-      -- a node answers its errors with a body of JSON-RPC under 500 or 404,
-      -- and refuses without one (401, 403)
-      | L.null body ->
-          return (Left (if st.statusCode == 200 then RpcMalformed "an empty answer" else RpcRefused st ""))
-      | otherwise -> return $ case A.eitherDecode body of
-          Right v -> Right v
-          Left why
-            | st.statusCode == 200 -> Left (RpcMalformed (T.pack why))
-            | otherwise -> Left (RpcRefused st (L.take 1000 body))
+send sending c object = answerOf <$> sending c.transport (E.encodingToLazyByteString object)
+
+-- | The JSON of an answer, or why there is none.
+answerOf :: Exchanged -> Either RpcFailure Value
+answerOf = \case
+  CutShort -> Left RpcCutShort
+  OversizedAnswer n -> Left (RpcTooLarge n)
+  NoAnswer why -> Left (RpcNoAnswer why)
+  NotConnected why -> Left (RpcUnreachable why)
+  Answered st _ body
+    -- a node answers its errors with a body of JSON-RPC under 500 or 404,
+    -- and refuses without one (401, 403)
+    | L.null body -> Left (if st.statusCode == 200 then RpcMalformed "an empty answer" else RpcRefused st "")
+    | otherwise -> case A.eitherDecode body of
+        Right v -> Right v
+        Left why
+          | st.statusCode == 200 -> Left (RpcMalformed (T.pack why))
+          | otherwise -> Left (RpcRefused st (L.take 1000 body))
 
 -- | Call a method: one request, sent once, as 'Warpy.Client.call' sends
 -- one.
-rpc :: RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
+rpc :: (Whole r) => RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
 rpc = rpcBy sendOnce
 
 -- | Call a method with the wrapper of 'Warpy.Client.callWith': a 503 or a
@@ -280,19 +332,82 @@ rpc = rpcBy sendOnce
 -- JSON-RPC is a @POST@. An error object of the server is an answer, never
 -- recovered: which codes mean "not now", as the -28 of a node that warms
 -- up, is the application's.
-rpcWith :: Recovery -> RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
+rpcWith :: (Whole r) => Recovery -> RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
 rpcWith p = rpcBy (sendWith p)
 
 -- | Call a method, its request sent by a function.
 rpcBy :: Sending -> RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
-rpcBy sending c m p =
-  send sending c (requestObject c.envelope 0 m.name (positional m.params p)) >>= \case
-    Left failure -> return (Left failure)
-    Right v -> return $ case readAnswer v of
-      Left why -> Left (RpcMalformed why)
-      Right a -> case a.outcome of
-        Left err -> Left (RpcFailed err)
-        Right r -> either (Left . RpcMalformed) Right (decodeJsonValue m.result r)
+rpcBy sending c m p = (>>= resultOf m) <$> send sending c (request c m p)
+
+-- | The request object of a call.
+request :: RpcClient -> Method p r -> p -> E.Encoding
+request c m p = requestObject c.envelope 0 m.name (positional m.params p)
+
+-- | The result of a call, from the JSON of its answer.
+resultOf :: Method p r -> Value -> Either RpcFailure r
+resultOf m v = case readAnswer v of
+  Left why -> Left (RpcMalformed why)
+  Right a -> case a.outcome of
+    Left err -> Left (RpcFailed err)
+    Right r -> either (Left . RpcMalformed) Right (m.result r)
+
+-- | Call a method whose result is a stream, and read it with an action
+-- that pulls its items, as 'Warpy.Client.withCall' reads the stream of an
+-- endpoint: the action is given @next@, which gives the next item, and
+-- 'Nothing' after the last; the connection is open while it runs. What is
+-- held is a chunk of the answer and an item.
+--
+-- A failure in the middle of the result (a connection cut, bytes that do
+-- not decode, an item over the bound) makes @next@ give 'Nothing', and the
+-- call 'Left' with the failure, whatever the action gave. An answer with an
+-- error, or of a status other than 200, is read whole (in the bound on
+-- answers), and the action does not run.
+withRpc :: RpcClient -> Method p (Stream a) -> p -> (IO (Maybe a) -> IO x) -> IO (Either RpcFailure x)
+withRpc = withRpcBy Nothing
+
+-- | 'withRpc' with the wrapper of 'Warpy.Client.callWith', as 'rpcWith'
+-- sends a call, which acts only on what comes before the action starts.
+withRpcWith :: Recovery -> RpcClient -> Method p (Stream a) -> p -> (IO (Maybe a) -> IO x) -> IO (Either RpcFailure x)
+withRpcWith p = withRpcBy (Just p)
+
+-- | Hand the items of the result of a call to the callback one at a time,
+-- as they come, until the result ends or the callback gives 'False' (the
+-- connection is then closed).
+rpcEach :: RpcClient -> Method p (Stream a) -> p -> (a -> IO Bool) -> IO (Either RpcFailure ())
+rpcEach c m p each = withRpc c m p loop
+  where
+    loop next = next >>= maybe (return ()) (\x -> each x >>= \more -> if more then loop next else return ())
+
+-- | Call a method whose result is a stream, and read it whole, in the
+-- bound on answers, as 'rpc' reads a result. The name says the cost.
+rpcStrict :: RpcClient -> Method p (Stream a) -> p -> IO (Either RpcFailure [a])
+rpcStrict c m p = rpcBy sendOnce c m p >>= traverse drain
+
+-- | A call of a method whose result is a stream, once or with the wrapper.
+withRpcBy ::
+  Maybe Recovery -> RpcClient -> Method p (Stream a) -> p -> (IO (Maybe a) -> IO x) -> IO (Either RpcFailure x)
+withRpcBy recovery c m p act = case m.resultForm of
+  -- a result read whole, then handed over
+  OneValue ->
+    rpcBy (maybe sendOnce sendWith recovery) c m p >>= \case
+      Left failure -> return (Left failure)
+      Right s -> do
+        rest <- drain s >>= newIORef
+        Right <$> act (atomicModifyIORef' rest (\case [] -> ([], Nothing); y : ys -> (ys, Just y)))
+  StreamOf f ->
+    let x =
+          Exchange
+            { form = FormJson (InField "result" f),
+              failed = \ex -> either id (either id (const (RpcMalformed "a result that is not an error")) . resultOf m) (answerOf ex),
+              malformed = RpcMalformed,
+              -- an answer whose result is not first, or that has an error
+              -- instead
+              whole = \body -> either (const (Left Nothing)) (either (Left . Just) Right . resultOf m) (A.eitherDecode body)
+            }
+        bytes = E.encodingToLazyByteString (request c m p)
+     in case recovery of
+          Nothing -> withExchange c.transport methodPost "application/json" bytes x act
+          Just policy -> withExchangeWith policy c.transport methodPost "application/json" bytes x act
 
 -- | Calls sent in one request, each with its own answer.
 data Batch a = Batch
@@ -314,10 +429,10 @@ instance Applicative Batch where
       return (f x, rest')
 
 -- | One call in a batch: its result, or the server's error for it.
-one :: Method p r -> p -> Batch (Either RpcError r)
+one :: (Whole r) => Method p r -> p -> Batch (Either RpcError r)
 one m p = Batch [(m.name, positional m.params p)] $ \case
   Left err : rest -> Right (Left err, rest)
-  Right v : rest -> (\r -> (Right r, rest)) <$> decodeJsonValue m.result v
+  Right v : rest -> (\r -> (Right r, rest)) <$> m.result v
   [] -> Left "fewer answers than calls"
 
 -- | Send a batch. The answers are matched to the calls by their ids, in

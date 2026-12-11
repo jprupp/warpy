@@ -68,6 +68,7 @@ module Warpy.Stream
     Framing (..),
     framing,
     wholeItems,
+    jsonItems,
 
     -- * Reading
     Reader (..),
@@ -208,19 +209,20 @@ framing = \case
 -- | The items of a whole body of a form, or why it is not one.
 wholeItems :: Form a -> L.ByteString -> Either Text [a]
 wholeItems = \case
-  FormJson f -> \bytes -> either (Left . T.pack) (valueItems f) (A.eitherDecode bytes)
+  FormJson f -> \bytes -> either (Left . T.pack) (jsonItems f) (A.eitherDecode bytes)
   FormLines j -> mapM (decodeJson j) . filter (not . L.all blank) . L.split 10
   FormOctets -> \bytes -> Right [L.toStrict bytes | not (L.null bytes)]
-  where
-    valueItems :: JsonForm b -> Value -> Either Text [b]
-    valueItems f v = case (f, v) of
-      (ArrayOf j, _) -> decodeJsonValue (list j) v
-      (HexString, String t) -> (\b -> [b | not (BS.null b)]) . fst <$> unhex BS.empty (TE.encodeUtf8 t) True
-      (HexString, _) -> Left "not a string of hexadecimal"
-      (InField k g, Object o) -> case KM.lookup (K.fromText k) o of
-        Just inner -> valueItems g inner
-        Nothing -> Left ("no field " <> k)
-      (InField k _, _) -> Left ("not an object with a field " <> k)
+
+-- | The items of a JSON value of a form, or why it is not one.
+jsonItems :: JsonForm a -> Value -> Either Text [a]
+jsonItems f v = case (f, v) of
+  (ArrayOf j, _) -> decodeJsonValue (list j) v
+  (HexString, String t) -> (\b -> [b | not (BS.null b)]) . fst <$> unhex BS.empty (TE.encodeUtf8 t) True
+  (HexString, _) -> Left "not a string of hexadecimal"
+  (InField k g, Object o) -> case KM.lookup (K.fromText k) o of
+    Just inner -> jsonItems g inner
+    Nothing -> Left ("no field " <> k)
+  (InField k _, _) -> Left ("not an object with a field " <> k)
 
 -- | Why a stream cannot be read on.
 data Cut
