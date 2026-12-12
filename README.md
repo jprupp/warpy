@@ -331,7 +331,8 @@ haskoin-store runs on it. Not done yet: authentication (designed in
 
 ## Building and testing
 
-Nix is the builder for everyday work, chosen in `haskell-dev.toml`. Stack and Cabal work too, and are tested before a release.
+Nix is the builder for everyday work, chosen in `haskell-dev.toml`. Stack and Cabal work too, and are tested before a
+release.
 
 **With Nix.**
 
@@ -345,7 +346,8 @@ nix build .#docs      # the Haddock pages
 
 **With Stack.** `stack build` and `stack test`, on the snapshot of `stack.yaml`.
 
-**With Cabal.** `cabal build` and `cabal test`: the `.cabal` file is in the repository (generated from `package.yaml` by hpack).
+**With Cabal.** `cabal build` and `cabal test`: the `.cabal` file is in the repository (generated from `package.yaml`
+by hpack).
 
 **The project's own checks** run on Nix, because `haskell-dev.toml` says `builder = "nix"`: `haskell-dev test` and `haskell-dev docs` of [haskell-dev](https://github.com/jprupp/tools) build with Nix, run the tests and check the comments. `--stack` or `--cabal` on the command line runs them with Stack or Cabal instead.
 
