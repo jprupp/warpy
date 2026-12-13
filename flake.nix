@@ -36,22 +36,9 @@
               revised = revision: cabal: hl.overrideCabal { inherit revision; editedCabalFile = cabal; };
               c = { };
             in {
-              time-manager = hackage "time-manager" "0.4.2"
-                "sha256-tbSqIQWrhEh6rYaKqyRugRNpaBlDkE5xq1/QRLEfIo8=";
-              # three tests of warp call curl, which its build lacks
-              warp = hl.dontCheck (hackage "warp" "3.4.17"
-                "sha256-J6uZtwoJ25G9aJ6IRKu1+Z/m5+4EoI/ZMEtLOScwaCs=");
               # rebuilt because network is: three tests of TLS 1.3 session
               # resumption failed in one of two runs, randomised
               tls = hl.dontCheck prev.tls;
-              fast-logger = hackage "fast-logger" "3.2.9"
-                "sha256-hLjBona2BHNQnUZfp/+QZvB5EwCw3HyAXtV9FcYRsZ0=";
-              network-run = revised "2" "7ab437ee06b989bd8f1db52d8f8d0364001c26d6cfee047c9ac42664964b64ff"
-                (hackage "network-run" "0.6.0" "sha256-1XUy8niuPIdjgoEyx7r9ruAE0EKK9GfjSVygLwUsOP8=");
-              http2 = hackage "http2" "5.4.9"
-                "sha256-mwfT7tLhlLccNe3MRKn/6sJ2MmGogf+7GpT1ntFGAZg=";
-              http-semantics = hackage "http-semantics" "0.4.2"
-                "sha256-S/14+gi+H4KTZEAKrx8TJgZgZHgsnFvDbYLG97J1xXs=";
               network = hackage "network" "3.2.12.0"
                 "sha256-OLWecRLDgqq9CmlS8XVnNtx/7bU0XWKIVRG8hJFunyQ=";
               # Nix runs the tests of the package in its build (doCheck, the

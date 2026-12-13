@@ -24,8 +24,6 @@ cabal.project.local~
 .ghc.environment.*
 TAGS
 tags
-# The work folder of the benchmarks, when they are built apart
-.stack-work-bench/
 # The work folder of the release build (haskell-dev, of jprupp/tools)
 .stack-work-release/
 .haskell-dev/
