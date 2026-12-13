@@ -99,6 +99,7 @@ import Data.ByteString.Lazy qualified as L
 import Data.ByteString.Unsafe qualified as BU
 import Data.Foldable (foldlM, toList)
 import Data.Kind (Constraint, Type)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -437,6 +438,13 @@ readerOf bound = \case
           ends = if BS.null carry then Right [] else Left (NotOfForm "hexadecimal of an odd length")
         }
 
+-- | The cut for a size over the bound, if there is a bound and the size
+-- passes it.
+overBound :: Maybe Int -> Int -> Maybe Cut
+overBound bound n = case bound of
+  Just b | n > b -> Just (ItemTooLarge b)
+  _ -> Nothing
+
 -- | A reader of a JSON form.
 jsonReader :: Maybe Int -> JsonForm a -> Reader a
 jsonReader bound = \case
@@ -451,46 +459,44 @@ jsonReader bound = \case
 linesReader :: Maybe Int -> Json a -> Reader a
 linesReader bound j = go 0 []
   where
-    over n = maybe False (n >) bound
     -- the bytes of the line being read, newest first, and how many
     go size partial = Reader {feed, ends = lineItems [L.fromChunks (reverse partial)]}
       where
         feed chunk = case BS.split 10 chunk of
           [] -> Right ([], More (go size partial))
           [only]
-            | over (size + BS.length only) -> Left (ItemTooLarge (maybe 0 id bound))
+            | Just cut <- overBound bound (size + BS.length only) -> Left cut
             | otherwise -> Right ([], More (go (size + BS.length only) (only : partial)))
           first : rest ->
             let ended = L.fromChunks (reverse (first : partial)) : map L.fromStrict (init rest)
                 lastPart = last rest
                 next
-                  | over (BS.length lastPart) = Left (ItemTooLarge (maybe 0 id bound))
+                  | Just cut <- overBound bound (BS.length lastPart) = Left cut
                   | otherwise = Right $ More (go (BS.length lastPart) [lastPart])
              in upTo item (filter (not . L.all blank) ended) next
     lineItems ls = mapM item (filter (not . L.all blank) ls)
     item l
-      | over (fromIntegral (L.length l)) = Left (ItemTooLarge (maybe 0 id bound))
+      | Just cut <- overBound bound (fromIntegral (L.length l)) = Left cut
       | otherwise = either (Left . NotOfForm) Right (decodeJson j l)
 
 -- | A reader of a JSON array, item by item.
 itemsReader :: Maybe Int -> Json a -> Reader a
 itemsReader bound j = go startScan
   where
-    over n = maybe False (n >) bound
     go s =
       Reader
         { feed = \chunk -> case scan s chunk of
             Left why -> Left (NotOfForm why)
             Right (s', raw, rest) ->
               let next
-                    | over (sum (map BS.length s'.partial)) = Left (ItemTooLarge (maybe 0 id bound))
+                    | Just cut <- overBound bound (sum (map BS.length s'.partial)) = Left cut
                     | s'.finished = Right (Done rest)
                     | otherwise = Right (More (go s'))
                in upTo item raw next,
           ends = Left (NotOfForm "the list ends before its end")
         }
     item raw
-      | over (fromIntegral (L.length raw)) = Left (ItemTooLarge (maybe 0 id bound))
+      | Just cut <- overBound bound (fromIntegral (L.length raw)) = Left cut
       | otherwise = either (Left . NotOfForm) Right (decodeJson j raw)
 
 -- | The items of a chunk, decoded in order. A failure after the first item
@@ -575,8 +581,8 @@ scan s0 chunk = go s0 0 0 []
     -- are most of a list, and few have a backslash
     nextInString i =
       let rest = BU.unsafeDrop i chunk
-          quote = maybe (BS.length rest) id (BS.elemIndex 34 rest)
-       in i + maybe quote id (BS.elemIndex 92 (BS.take quote rest))
+          quote = fromMaybe (BS.length rest) (BS.elemIndex 34 rest)
+       in i + fromMaybe quote (BS.elemIndex 92 (BS.take quote rest))
     structural b = b == 34 || b == 44 || b == 91 || b == 93 || b == 123 || b == 125
     -- the item that ends at byte i, if it is not blank (the end of an empty
     -- array)
@@ -670,7 +676,7 @@ fieldReader bound k inner = opening BS.empty
     closing s bytes = case closeScan' s bytes of
       Left why -> Left (NotOfForm why)
       Right (Left s')
-        | maybe False (s'.size >) bound -> Left (ItemTooLarge (maybe 0 id bound))
+        | Just cut <- overBound bound s'.size -> Left cut
         | otherwise -> Right ([], More (Reader (closing s') (Left (NotOfForm "the object ends before its end"))))
       Right (Right rest) -> Right ([], Done rest)
 
@@ -694,7 +700,6 @@ headedReader :: Maybe Int -> Json h -> Text -> Reader a -> Reader (Part h a)
 headedReader bound j k inner = heading BS.empty
   where
     key = L.toStrict (B.toLazyByteString (E.fromEncoding (E.text k)))
-    over n = maybe False (n >) bound
     heading held =
       Reader
         { feed = \chunk ->
@@ -702,7 +707,7 @@ headedReader bound j k inner = heading BS.empty
              in case fieldAt key bytes of
                   Left why -> Left (NotOfForm why)
                   Right Nothing
-                    | over (BS.length bytes) -> Left (ItemTooLarge (maybe 0 id bound))
+                    | Just cut <- overBound bound (BS.length bytes) -> Left cut
                     | otherwise -> Right ([], More (heading bytes))
                   Right (Just (at, after)) -> do
                     let fields = BS.dropWhileEnd (\w -> blank w || w == 44) (BS.take at bytes)
@@ -719,7 +724,7 @@ headedReader bound j k inner = heading BS.empty
     closing c bytes = case closeScan' c bytes of
       Left why -> Left (NotOfForm why)
       Right (Left c')
-        | over c'.size -> Left (ItemTooLarge (maybe 0 id bound))
+        | Just cut <- overBound bound c'.size -> Left cut
         | otherwise -> Right ([], More (Reader (closing c') (Left (NotOfForm "the object ends before its end"))))
       Right (Right rest) -> Right ([], Done rest)
 

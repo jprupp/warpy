@@ -228,6 +228,7 @@ import Data.Conduit (ConduitT, yield)
 import Data.Functor ((<&>))
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -359,19 +360,12 @@ data TransportSettings = TransportSettings
 -- Bitcoin Cash can ever have: 2,000 MB, the ceiling of its adaptive limit
 -- on the size of a block (@MAX_CONSENSUS_BLOCK_SIZE@ of Bitcoin Cash Node).
 --
--- How it was found (11 Dec 2026, Bitcoin Cash Node 29.2.0 on regtest and
--- haskoin-store 3.0.0): the most JSON for its bytes comes from a block of
--- the smallest standard transactions, one input of 43 bytes and one output
--- of 32 (pay-to-script-hash), 85 bytes in all, every output spent later.
--- For each byte of such a block, haskoin-store's
--- @\/blockchain\/rawblock\/:block@ gave 10.31 bytes of JSON and
--- @\/transactions\/block\/:block@ 9.60; the node's own @getblock@ gave
--- 12.90 at verbosity 3, 9.55 at 2 and 2.00 at 0 (hexadecimal). On mainnet a
--- few bytes more go in each transaction (longer addresses, heights,
--- amounts), so 11 for the store and 13.5 for the node. Twice 2,000 MB at 11
--- is 44 GB (41 GiB), at 13.5 54 GB (50.3 GiB); the next power of two is
--- 64 GiB. On a machine whose @Int@ has fewer than 37 bits, the bound is the
--- largest @Int@.
+-- The most JSON for its bytes comes from a block of the smallest standard
+-- transactions (85 bytes, every output spent later): about 11 bytes of
+-- JSON for each byte of block from haskoin-store and 13.5 from Bitcoin
+-- Cash Node's @getblock@ at verbosity 3. Twice 2,000 MB at 13.5 is 54 GB,
+-- and the next power of two is 64 GiB. On a machine whose @Int@ has fewer
+-- than 37 bits, the bound is the largest @Int@.
 --
 -- The bound is a ceiling, not memory set aside: an answer of a few kilobytes
 -- costs what it did. But 'call' and 'exchange' hold the whole answer, so one
@@ -431,7 +425,7 @@ newTransport s url = case H.parseRequest (T.unpack url) of
         ctx <- if H.secure req then Just <$> NC.initConnectionContext else return Nothing
         m <-
           H.newManager
-            (managerSettings s)
+            managerSettings
               { H.managerRawConnection = return (\_ host port -> connectTcp host port >>= socketConnection),
                 H.managerTlsConnection = return $ \_ host port -> case ctx of
                   Just c -> tlsConnection c store host port >>= fromTls
@@ -463,7 +457,7 @@ unixTransport s file url = case H.parseRequest (T.unpack url) of
   Left _ -> return (Left ("not a URL: " <> url))
   Right req -> do
     let raw _ _ _ = openUnix file >>= socketConnection
-    m <- H.newManager (managerSettings s) {H.managerRawConnection = return raw}
+    m <- H.newManager managerSettings {H.managerRawConnection = return raw}
     return (Right (Transport m req s (Just file) Nothing Nothing))
 
 -- | The authorities of settings, if they name a file, or why it holds none.
@@ -497,8 +491,8 @@ readAuthorities s = case s.authorities of
 -- included; on @https@ it fails every call, since these managers cannot
 -- tunnel; and on a Unix socket it writes requests for a proxy that is not
 -- there. warpy's transports take no proxy, for @http@ and @https@ alike.
-managerSettings :: TransportSettings -> H.ManagerSettings
-managerSettings _ =
+managerSettings :: H.ManagerSettings
+managerSettings =
   H.managerSetProxy H.noProxy H.defaultManagerSettings {H.managerRetryableException = const False}
 
 -- | Why a connection was not made: nothing of the request was sent.
@@ -998,13 +992,14 @@ puller failing bound whole form reader = do
       handOver items s = writeIORef state s >> writeIORef queue items >> next
       -- before the first item: the whole body, decoded by the response
       wholeOr why (_, kept) =
-        readRest (fmap (subtract (sum (map BS.length kept))) bound) >>= \case
+        readRest (sum (map BS.length kept)) >>= \case
           Left n -> fail' (failing.tooLarge n)
           Right rest -> case whole (L.fromChunks (reverse kept) <> rest) of
             Right s -> drain s >>= \items -> handOver items Over
             Left (Just f) -> fail' f
             Left Nothing -> cut why
-      readRest b = go 0 []
+      -- the rest of the body, the bytes already kept counted against the bound
+      readRest already = go already []
         where
           go size chunks = do
             chunk <- H.brRead reader
@@ -1012,7 +1007,9 @@ puller failing bound whole form reader = do
               then return (Right (L.fromChunks (reverse chunks)))
               else
                 let size' = size + BS.length chunk
-                 in if maybe False (size' >) b then return (Left (maybe 0 id bound)) else go size' (chunk : chunks)
+                 in case bound of
+                      Just b | size' > b -> return (Left b)
+                      _ -> go size' (chunk : chunks)
       next =
         readIORef queue >>= \case
           x : xs -> writeIORef queue xs >> return (Just x)
@@ -1515,7 +1512,7 @@ recovering p t unreadable attempt first = go (Tally 1 0 0 0 False [key first]) f
           | otherwise -> stop ("no whole answer came to " <> once' <> ", which may have run: " <> why)
         AnswerOf st hs -> do
           asked <- maybe (return Nothing) (retryAfter p.clock) (lookup hRetryAfter hs)
-          let notNow = again (maybe backoff' id asked) (Waiting st)
+          let notNow = again (fromMaybe backoff' asked) (Waiting st)
           case st.statusCode of
             code
               | code `elem` [301, 302, 303, 307, 308],
@@ -1548,7 +1545,8 @@ recovering p t unreadable attempt first = go (Tally 1 0 0 0 False [key first]) f
         | n.sent >= p.maxRequests -> stop (boundOfRequests n)
         | Just wait <- asked, n.waited + wait > toInteger p.maxWaiting -> stop (tooLong wait n)
         | otherwise -> do
-            let wait = maybe 0 id asked
+            -- no wait asked is no time waited
+            let wait = fromMaybe 0 asked
             mapM_ (\w -> p.onStep (Waiting st (fromInteger w)) >> p.sleep (fromInteger w)) asked
             p.onStep (Following st (H.method next) (T.pack (snd (key next))))
             go
