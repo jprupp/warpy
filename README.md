@@ -24,8 +24,7 @@ routes st = [serve getBlock (blockHandler st)]
 
 No type-level lists, no type classes to write, no monad transformers: an
 endpoint is a record, a request is an applicative, handlers are `IO`
-functions, and failures of a call are values. `DESIGN.md` says why, and what
-was rejected.
+functions, and failures of a call are values. The rules are in `DESIGN.md`.
 
 ## Two packages
 
@@ -179,8 +178,7 @@ gave up. `withCallWith`, `callEachWith`, `callStrictWith`,
 `callStrictChoiceWith`, `connectWith` and, for JSON-RPC, `rpcWith`,
 `withRpcWith` and `runBatchWith` do the same,
 and a stream or a channel is recovered only before its first item. Every rule,
-with its section of RFC 9110, and what was rejected, is in `DESIGN.md`,
-section 6.
+with its section of RFC 9110, is in `DESIGN.md`.
 
 ## Streams
 
@@ -217,7 +215,7 @@ bytes as hexadecimal text (`hexText`).
 A response that is small by nature is described whole (`jsonListStrict`,
 `jsonLinesStrict`) and read with `call`. JSON-RPC has the same: a method
 made by `streamMethod` is read with `withRpc` or `rpcEach`, and with
-`rpcStrict` whole. `DESIGN.md`, section 2, has the design.
+`rpcStrict` whole. `DESIGN.md` has the design.
 
 ## Documenting an API
 
@@ -228,18 +226,21 @@ the endpoint's own types, written by its own codecs, so that the file
 cannot disagree with what the server sends:
 
 ```haskell
-getItem :: Endpoint ItemId Item
+getItem :: Endpoint GetItem Item
 getItem =
-  exampleAnswers [Item 7 "lamp"]                                  -- as the response writes them, at their status
-    . documentError apiErrors "No item has this number." NotFound  -- an error in this endpoint's words
-    . describedAs "An item, by the number on its label."
-    $ get "An item" (segment "item" *> capture "id" (withCodecExamples [7] itemId) id) (json itemJson)
-
-postNote :: Endpoint Note NoteId
-postNote =
-  exampleRequests [Note "Buy milk"]                               -- the body of this input, as the client writes it
-    $ post "Keep a note" (segment "notes" *> body (jsonBody 1000 noteJson) id) (json noteIdJson)
+  exampleAnswers [Item (ItemId 7) "lamp" ["light"] (Just 1200)]  -- as the response writes them
+    . documentError toyErrors "No item has this number." NotFound  -- an error in this endpoint's words
+    $ get "An item by its number" request (json itemJson)
+  where
+    request =
+      GetItem
+        <$ segment "item"
+        <*> capture "id" (withCodecExamples [ItemId 7] itemId) (.id)
+        <*> flag "brief" "Leave the tags out" (.brief)
 ```
+
+This is `getItem` of `test/Toy.hs`, which the tests compile. `exampleRequests`
+does the same for the body of an input.
 
 - A parameter's example is given where it is used, to its codec
   (`withCodecExamples`), and rendered by it; the codecs of warpy have none.
@@ -259,8 +260,7 @@ postNote =
     send r >>= (`shouldSatisfy` statusIsSuccessful)
   ```
 
-  `DESIGN.md`, section 7, has what Swagger UI fills, as observed by
-  `scripts/swagger-trials.js` in the page.
+  `scripts/swagger-trials.js` observes what Swagger UI fills in the page.
 - A header that some errors carry, as `Retry-After` on a 503, is an
   `ErrorHeader` of the API's `Errors`: the server sends the value that it
   gives for an error, and the documentation shows it at its statuses.
@@ -275,62 +275,38 @@ postNote =
 
 ## What it does
 
-- **Requests** of path segments, captures, query parameters (required,
-  optional, with a default that the documentation shows, repeated, a list in
-  one parameter split on any of a set of characters), headers, and a body of
-  JSON, text or bytes, with a limit. Strict codecs: a number too large for its
-  type is refused, never wrapped. A codec may refuse to write a value
-  (`refusing`), and the client then fails the call before sending it.
-  The refusals of a parameter may be worded by the endpoint (`refusedWith`).
-- **Responses** encoded from aeson's `Encoding`, never through a `Value`;
-  statuses and headers chosen by the value (a health report answered 503 with
-  its body); text; bytes; two forms that a parameter chooses; streams (`Stream`:
-  `jsonList`, `jsonLines`, `jsonStream`, `octets`, `hexText`) that the server sends in
-  pieces and the client reads one item at a time, in constant memory; JSON
-  values one a line (`application/x-ndjson`) for streams without end.
+- **Requests** of path segments, captures, query parameters, headers and a
+  body of JSON, text or bytes, with a limit. Strict codecs: a number too
+  large for its type is refused, never wrapped.
+- **Responses** encoded from aeson's `Encoding`, with statuses and headers
+  chosen by the value; text, bytes, two forms that a parameter chooses, and
+  streams read one item at a time in constant memory.
 - **Errors** of one type for the API, with its exact JSON, given to the
   client as values.
-- **A law** for every request: what the server parses is what the client
-  rendered (`requestRoundTrips`), to run as a property test.
+- **A law** for every request, `requestRoundTrips`: what the server parses is
+  what the client rendered. Run it as a property test.
 - **WebSocket endpoints** with typed messages each way.
 - **The OpenAPI file**, as JSON and as YAML, checked against the official
   schemas of OpenAPI 3.1 in the tests, and the property `conforms` that holds
-  a hand-written schema to its encoder. Schemas of strings by pattern
-  (`Warpy.Pattern`, checked by the validator), objects extended with fields
-  (`withFields`), and the JSON codecs `nullableJson` and `booleanJson`.
-- **The client** over TCP with keepalive, TLS or a Unix socket (a listener
-  that is busy makes a connection wait for room, as a blocking socket does,
-  until the call's bound or its cancellation; `openUnix` gives such a
-  connection to a client of another protocol), WebSocket over TLS included,
-  trusting the system's certificate authorities or a private one, with a
-  bound on a call that the caller gives (none unless given), a bound on the
-  size of an answer (64 GiB unless the settings say otherwise: each answer,
-  each item of a stream and each WebSocket message; the failure is
-  `AnswerTooLarge`), and credentials
-  that never show in a log or a failure and may be read again before each
-  request (a node's cookie file). A transport goes straight to its server:
-  it ignores the proxies that `http_proxy` and `https_proxy` name in the
-  environment, so that its credential never goes to one. A call sends one
-  request; `callWith`
-  recovers what HTTP says can be recovered: "not now" with `Retry-After`,
-  redirects under safe rules, a server not reached, a request that may be
-  sent twice and got no answer, a cookie that changed.
+  a hand-written schema to its encoder.
+- **The client** over TCP, TLS or a Unix socket, with bounds on a call and on
+  the size of an answer (`maxAnswer`), credentials that never show in a log,
+  and `callWith`, which recovers what HTTP says can be recovered. It ignores
+  the proxies named in the environment.
 - **JSON-RPC methods as values** (`Warpy.Rpc`), with typed parameters and
-  results, batches whose calls each have their own answer, and failures that
-  tell a server's error from a refusal, an answer cut short and no answer,
+  results, batches, and failures that tell a server's error from a refusal,
   over the same transports.
 
 ## Status
 
 Young: version 0.1.0, not on Hackage yet. It was built for
-[haskoin-store](https://github.com/haskoin/haskoin-store), which runs on it
-with its HTTP API unchanged on the wire. Not done yet: authentication
-(designed in `DESIGN.md`), OpenRPC and a JSON-RPC server (designed).
+[haskoin-store](https://github.com/haskoin/haskoin-store), which runs on it.
+Not built: authentication, OpenRPC, a JSON-RPC server.
 
 ## Building and testing
 
-Nix is the builder for everyday work, chosen in `haskell-dev.toml`. Stack and Cabal work too, and are tested before a
-release.
+Nix is the builder for everyday work, chosen in `haskell-dev.toml`. Stack and Cabal work too: CI builds
+with Stack on every push, and both are tested before a release.
 
 **With Nix.**
 
@@ -342,7 +318,12 @@ nix develop -c cabal test      # build and test with Cabal in it, offline
 nix develop -c cabal haddock   # the Haddock pages
 ```
 
-`nix build` builds the library and runs its test suite in Nix's sandbox (nixpkgs' default `doCheck`): a failing test fails the build. To use the package from another flake, add `inputs.warpy.url = "github:jprupp/warpy";` and take `warpy.packages.${system}.default`. `flake.nix` names the project's binary cache, `https://packages.haskoin.com/nix`; Nix uses it only for a user it trusts, or with `--accept-flake-config`. Nix sees only the files that git knows: `git add -N` a new file before a build.
+`nix build` builds the library and runs its test suite in Nix's sandbox (nixpkgs' default
+`doCheck`): a failing test fails the build. To use the package from another flake, add
+`inputs.warpy.url = "github:jprupp/warpy";` and take `warpy.packages.${system}.default`. `flake.nix`
+names the project's binary cache, `https://packages.haskoin.com/nix`; Nix uses it only for a user it
+trusts, or with `--accept-flake-config`. Nix sees only the files that git knows: `git add -N` a new
+file before a build.
 
 **With Stack.** `stack build` and `stack test`, on the snapshot of `stack.yaml`.
 
