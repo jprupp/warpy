@@ -323,7 +323,7 @@ data BodyCodec a = BodyCodec
     -- API's error for 'BodyTooLarge'
     maxBytes :: !Int,
     parse :: L.ByteString -> Either Text a,
-    -- | write a value that 'refuse' does not refuse
+    -- | write a value that @refuse@ does not refuse
     render :: a -> L.ByteString,
     -- | why a value cannot be written, if it cannot, as the codec of a
     -- parameter says ('Warpy.Codec.refuse')
