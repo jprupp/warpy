@@ -144,8 +144,8 @@
 -- it and an asynchronous exception ends it. 'callEachWith' recovers only
 -- what comes before the first item of a list, 'connectWith' only the
 -- handshake of a WebSocket, and 'exchangeWith' (with "Warpy.Rpc"'s
--- @rpcWith@) a request of another protocol, as a @POST@. DESIGN.md
--- gives the reason for each rule.
+-- @rpcWith@) a request of another protocol, as a @POST@. The section
+-- "Calls that recover" of DESIGN.md gives the reason for each rule.
 module Warpy.Client
   ( -- * Transport
     Transport,
