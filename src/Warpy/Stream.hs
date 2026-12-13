@@ -410,8 +410,8 @@ data Reader a = Reader
   }
 
 -- | A reader of a form, under a bound on the bytes of an item, if any:
--- an item, a line, or the bytes of either not complete yet, longer than
--- the bound cut the reading with 'ItemTooLarge'. The bytes of a 'HexString',
+-- an item or a line, complete or not yet, that is longer than the bound
+-- cuts the reading with 'ItemTooLarge'. The bytes of a 'HexString',
 -- 'FormOctets' or 'FormHex' stream are handed over as they come, and need no
 -- bound.
 readerOf :: Maybe Int -> Form a -> Reader a

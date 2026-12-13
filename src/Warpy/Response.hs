@@ -32,7 +32,8 @@
 --
 -- = Streams
 --
--- A response made by 'jsonList', 'jsonLines', 'jsonStream' or 'octets' is a
+-- A response made by 'jsonList', 'jsonLines', 'jsonStream', 'octets' or
+-- 'hexText' is a
 -- t'Warpy.Stream.Stream': the server sends it page by page as its handler
 -- reads it (@Warpy.Server@ of warpy-server), and the client reads it one
 -- item at a time ('Warpy.Client.callEach', 'Warpy.Client.withCall'). Its

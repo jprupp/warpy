@@ -76,7 +76,8 @@
 --
 -- An endpoint whose answer is a t'Warpy.Stream.Stream' (a list of
 -- 'Warpy.Response.jsonList', lines of 'Warpy.Response.jsonLines', bytes of
--- 'Warpy.Response.octets' or 'Warpy.Response.jsonStream') is read as it
+-- 'Warpy.Response.octets' or 'Warpy.Response.hexText', or
+-- 'Warpy.Response.jsonStream') is read as it
 -- comes, in the memory of one item, so that a list of a million entries
 -- costs no more than one: 'withCall' pulls the items, 'withSource' gives
 -- them as a Conduit source, and 'callEach' hands them to a callback. The
