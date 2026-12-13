@@ -691,7 +691,7 @@ which needs little beyond what http-client brings.
 | warpy-server | `Warpy.Server.Router`, `Warpy.Server.Pieces` | the trie; sending a stream's pages |
 | warpy-server | `Warpy.Docs`, `Warpy.Cors`, `Warpy.Compression` | the documentation site; CORS; compression |
 
-**Dependencies** (exact lists in each `package.yaml`): `warpy` stands on
+**Dependencies** (exact lists in each `package.yaml`, every one with an upper bound: the next major version above what the Stack snapshot and the Nix pin build with): `warpy` stands on
 aeson, http-client, conduit, websockets and the TLS stack, opening its TLS
 connections itself (for keepalive and `wss`) rather than through
 http-client-tls. `warpy-server` adds warp, wai, wai-websockets, file-embed

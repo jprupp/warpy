@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Upper bounds on every dependency (the next major version above what the
+  Stack snapshot and the Nix pin build with).
 - Endpoints as values (`Endpoint i o`), described with an applicative request
   (`Request i a`) of path segments, captures, query parameters, headers and a
   body, each read with a codec (`Codec a`) that the server parses with, the
