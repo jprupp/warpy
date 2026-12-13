@@ -38,7 +38,6 @@
 -- An endpoint whose codecs depend on something known at start, such as the
 -- network that decides how an address is written, is a function that makes
 -- the endpoint: @getAddrBalance :: Network -> Endpoint Address Balance@.
--- DESIGN.md, section 1, says why this and not a type parameter.
 module Warpy.Endpoint
   ( -- * Endpoints
     Endpoint (..),

@@ -13,7 +13,7 @@
 -- = Why a type of its own, with a validator
 --
 -- The schemas of an API's types are written by hand beside their encoders,
--- which stay as fast as they are (see DESIGN.md, section 7). What keeps a
+-- which stay as fast as they are. What keeps a
 -- hand-written schema true is a property test: random values, encoded by
 -- the real encoder, must validate against the schema. That needs a
 -- validator, and no maintained validator of JSON Schema 2020-12 exists in

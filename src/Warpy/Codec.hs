@@ -247,7 +247,7 @@ mapCodec n to from c =
     }
 
 -- | A codec that ignores white space in what it reads, around and inside:
--- the store reads the hexadecimal of a transaction so, broken over lines.
+-- for example hexadecimal broken over lines.
 spaced :: Codec a -> Codec a
 spaced c = c {parse = c.parse . T.filter (not . isSpace)}
 

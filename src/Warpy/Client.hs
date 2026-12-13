@@ -29,7 +29,7 @@
 -- connection or a Unix socket, a bound on the time of a call, whether each
 -- call has a connection of its own, and the credentials. A t'Client' is a
 -- transport and the codec of the API's errors. The transport is apart so
--- that a client of JSON-RPC (DESIGN.md, section 15) can share it: the same
+-- that a client of JSON-RPC can share it: the same
 -- base URL, socket, TLS and credentials.
 --
 -- = Failures are values
@@ -144,8 +144,8 @@
 -- it and an asynchronous exception ends it. 'callEachWith' recovers only
 -- what comes before the first item of a list, 'connectWith' only the
 -- handshake of a WebSocket, and 'exchangeWith' (with "Warpy.Rpc"'s
--- @rpcWith@) a request of another protocol, as a @POST@. DESIGN.md,
--- section 6, gives the reason for each rule.
+-- @rpcWith@) a request of another protocol, as a @POST@. DESIGN.md
+-- gives the reason for each rule.
 module Warpy.Client
   ( -- * Transport
     Transport,
@@ -355,17 +355,10 @@ data TransportSettings = TransportSettings
   }
   deriving stock (Show)
 
--- | 64 GiB: the bound of 'defaultTransportSettings' on one answer. It is
--- at least twice the most detailed answer about the largest block that
--- Bitcoin Cash can ever have: 2,000 MB, the ceiling of its adaptive limit
--- on the size of a block (@MAX_CONSENSUS_BLOCK_SIZE@ of Bitcoin Cash Node).
---
--- The most JSON for its bytes comes from a block of the smallest standard
--- transactions (85 bytes, every output spent later): about 11 bytes of
--- JSON for each byte of block from haskoin-store and 13.5 from Bitcoin
--- Cash Node's @getblock@ at verbosity 3. Twice 2,000 MB at 13.5 is 54 GB,
--- and the next power of two is 64 GiB. On a machine whose @Int@ has fewer
--- than 37 bits, the bound is the largest @Int@.
+-- | 64 GiB: the bound of 'defaultTransportSettings' on one answer. A block
+-- of 2,000 MB, at most 13.5 bytes of JSON for each byte of block, twice, and
+-- the next power of two. On a machine whose @Int@ has fewer than 37 bits,
+-- the bound is the largest @Int@.
 --
 -- The bound is a ceiling, not memory set aside: an answer of a few kilobytes
 -- costs what it did. But 'call' and 'exchange' hold the whole answer, so one
