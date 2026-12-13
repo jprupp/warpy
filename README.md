@@ -17,7 +17,8 @@ how to get started.
 - **`warpy`** (this repository) holds everything a program that only calls
   an API needs: the endpoint descriptions, the codecs, the schemas, the
   OpenAPI generator, the client on http-client, and JSON-RPC. It does not
-  compile Warp. `import Warpy` brings in all of it but `Warpy.Rpc`.
+  compile Warp. `import Warpy` brings in all of it but `Warpy.Rpc`,
+  `Warpy.Pattern` and `Warpy.Tree`.
 - **[`warpy-server`](https://github.com/jprupp/warpy-server)** serves the
   same values on Warp. Its README has a complete server and its client.
 

@@ -450,9 +450,9 @@ transports.
 ### Transports
 
 `newTransport` (`http`, `https`) and `unixTransport` take
-`TransportSettings` and a base URL. `defaultTransportSettings`: no time
-bound, kept connections, no credential, the system's authorities, answers
-up to 64 GiB.
+`TransportSettings` and a base URL (`unixTransport` a socket path too).
+`defaultTransportSettings`: no time bound, kept connections, no
+credential, the system's authorities, answers up to 64 GiB.
 
 - **Connections**: warpy opens its own (TCP, TLS over it, or a Unix socket;
   a busy Unix listener makes the connection wait, not fail). `connectTcp`
