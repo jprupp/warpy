@@ -20,9 +20,9 @@
 -- Haskell. So the schema is a small algebraic type, the part of JSON Schema
 -- that describes the JSON of an API, and its validator is a page of code
 -- that checks exactly what the type can say. Anything the type cannot say
--- (a regular expression, for instance) is left out rather than written
--- and not checked: t'Str' has a 'Charset' instead of a pattern, because
--- a character set can be checked and rendered both.
+-- is left out rather than written and not checked: t'Str' has a 'Charset'
+-- and a "Warpy.Pattern", not a regular expression of any dialect, because
+-- both can be checked and rendered.
 --
 -- = Names
 --

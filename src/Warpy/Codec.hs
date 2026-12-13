@@ -137,8 +137,8 @@ digits t
   | otherwise = Left "not made of decimal digits"
 
 -- | A natural number of a type with bounds, refused if it does not fit.
--- The type must not be able to hold negative numbers below zero that its
--- decimal digits cannot write: it is for 'Data.Word.Word32' and the like.
+-- The type must be unsigned, as 'Data.Word.Word32' is: its decimal digits
+-- cannot write a negative number.
 bounded :: forall a. (Integral a, Bounded a, Show a) => Text -> Codec a
 bounded n =
   Codec

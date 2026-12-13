@@ -81,7 +81,7 @@ import Data.ByteString.Lazy qualified as L
 import Data.CaseInsensitive qualified as CI
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (listToMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Scientific (Scientific)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -578,7 +578,7 @@ examplesMap xs =
 -- | The name of an operation in the file: its own, or made of its method
 -- and its path.
 operationName :: Operation -> Text
-operationName o = maybe defaultId id o.operationId
+operationName o = fromMaybe defaultId o.operationId
   where
     defaultId =
       T.toLower (TE.decodeLatin1 o.method)

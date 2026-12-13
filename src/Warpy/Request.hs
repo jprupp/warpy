@@ -101,6 +101,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as L
 import Data.CaseInsensitive qualified as CI
 import Data.Either (isRight)
+import Data.Foldable (traverse_)
 import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -223,9 +224,7 @@ segment t = Request [PSegment t] (const (Right ()))
 -- | Fixed segments, written as a path: @path "block\/best"@. Empty segments
 -- are dropped.
 path :: Text -> Request i ()
-path t = traverse_' segment (filter (not . T.null) (T.splitOn "/" t))
-  where
-    traverse_' f = foldr (\x acc -> f x *> acc) (pure ())
+path t = traverse_ segment (filter (not . T.null) (T.splitOn "/" t))
 
 -- | A segment of the path that holds a value. By default a segment that
 -- does not parse is no match for the route: the router tries the next one
@@ -324,7 +323,7 @@ data BodyCodec a = BodyCodec
     -- API's error for 'BodyTooLarge'
     maxBytes :: !Int,
     parse :: L.ByteString -> Either Text a,
-    -- | write a value that the next field does not refuse
+    -- | write a value that 'refuse' does not refuse
     render :: a -> L.ByteString,
     -- | why a value cannot be written, if it cannot, as the codec of a
     -- parameter says ('Warpy.Codec.refuse')
