@@ -99,7 +99,7 @@ import Data.Aeson.Types (parseEither)
 import Data.ByteString.Lazy qualified as L
 import Data.IORef (atomicModifyIORef', newIORef)
 import Data.List (sortOn)
-import Data.Maybe (isNothing)
+import Data.Maybe (fromMaybe, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Network.HTTP.Types (Status (..), methodPost)
@@ -188,7 +188,7 @@ streamMethod n s ps f = Method n s ps (fmap InHand . jsonItems f) (StreamOf f) [
 -- left out.
 positional :: Params p a -> p -> [E.Encoding]
 positional ps p =
-  map (maybe E.null_ id) . reverse . dropWhile isNothing . reverse $ [w p | (_, _, _, w) <- ps.fields]
+  map (fromMaybe E.null_) . reverse . dropWhile isNothing . reverse $ [w p | (_, _, _, w) <- ps.fields]
 
 -- | Whether the parameters that the client writes for an input read back
 -- as the input: the law of a method, for a property test.
@@ -283,7 +283,7 @@ readAnswer = either (Left . T.pack) Right . parseEither (A.withObject "answer" p
       e <- o .:? "error"
       case e of
         Just err | err /= Null -> Answer i . Left <$> errorObject err
-        _ -> Answer i . Right . maybe Null id <$> o .:? "result"
+        _ -> Answer i . Right . fromMaybe Null <$> o .:? "result"
     errorObject = A.withObject "error" $ \o -> RpcError <$> o .: "code" <*> o .: "message" <*> o .:? "data"
 
 -- | How a request goes: once ('exchange'), or with the wrapper of
