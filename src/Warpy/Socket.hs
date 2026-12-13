@@ -41,7 +41,6 @@ import Warpy.Request (Request)
 data SocketEndpoint i up down = SocketEndpoint
   { summary :: !Text,
     description :: !(Maybe Text),
-    tags :: ![Text],
     request :: Request i i,
     up :: Json up,
     down :: Json down
@@ -50,7 +49,7 @@ data SocketEndpoint i up down = SocketEndpoint
 -- | A WebSocket endpoint: its summary, request, and the codecs of the
 -- messages that the client sends and that the server sends.
 websocket :: Text -> Request i i -> Json up -> Json down -> SocketEndpoint i up down
-websocket s req u d = SocketEndpoint s Nothing [] req u d
+websocket s req u d = SocketEndpoint s Nothing req u d
 
 -- | Describe a WebSocket endpoint at length.
 describedSocket :: Text -> SocketEndpoint i up down -> SocketEndpoint i up down
