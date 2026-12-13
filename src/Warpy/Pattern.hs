@@ -163,9 +163,10 @@ repeatFrom lo hi q s
 
 -- | The regular expression of a pattern, anchored at both ends, in the
 -- syntax that ECMA-262, the dialect of JSON Schema, reads as Python and
--- PCRE do: @^m(?:\/[0-9]+'?)*$@.
+-- PCRE do: @^m(?:\/[0-9]+'?)*$@. Alternatives are grouped, so that the anchors
+-- bind the whole of them.
 patternText :: Pattern -> Text
-patternText p = "^" <> body p <> "$"
+patternText p = "^" <> inSequence p <> "$"
   where
     body = \case
       PLiteral t -> T.concatMap escape t

@@ -74,6 +74,7 @@ spec = do
       P.patternText base58 `shouldBe` "^[1-9A-HJ-NP-Za-km-z]+$"
       P.patternText (P.times 64 (Just 64) (P.charIn [('0', '9'), ('a', 'f')])) `shouldBe` "^[0-9a-f]{64}$"
       P.patternText (P.literal "a.b" <> P.alternatives [P.literal "x", P.literal "yz"]) `shouldBe` "^a\\.b(?:x|yz)$"
+      P.patternText (P.alternatives [P.literal "x", P.literal "yz"]) `shouldBe` "^(?:x|yz)$"
     it "repeats a pattern that matches nothing without looping" $
       P.matches (P.anyNumberOf (P.anyNumberOf (P.literal "a"))) "aaab" `shouldBe` False
     it "is a mistake for a count below zero, or a most below the least" $ do
