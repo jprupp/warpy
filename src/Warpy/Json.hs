@@ -17,8 +17,7 @@
 -- aeson's are: the client has the time. The schema is written beside them
 -- by hand, and 'conforms' is the property that holds it to the encoder:
 -- what the encoder writes validates against the schema, and decodes back
--- to the value. DESIGN.md, section 7, says why this was chosen over one
--- codec from which encoder, decoder and schema all come.
+-- to the value.
 --
 -- = Context
 --

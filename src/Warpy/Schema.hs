@@ -291,11 +291,10 @@ matching p s = case s.shape of
 -- the schema it extends; 'named' gives it one.
 --
 -- The schema is written out whole, not as an @allOf@ of the other and the
--- new fields: an object schema that refuses other fields (all but those of
--- 'openObject') would refuse the new fields inside an @allOf@, which every
--- validator of JSON Schema reads so. A schema that is not an object, or a
--- field that it has already, is a mistake in the program, which stops it
--- with 'error' the first time the schema is used.
+-- new fields, which a validator would refuse as unexpected fields of the
+-- other object. A schema that is not an object, or a field that it has
+-- already, is a mistake in the program, which stops it with 'error' the
+-- first time the schema is used.
 withFields :: [Field] -> Schema -> Schema
 withFields fs s = case s.shape of
   SObject old open

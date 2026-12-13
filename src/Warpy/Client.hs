@@ -145,7 +145,7 @@
 -- what comes before the first item of a list, 'connectWith' only the
 -- handshake of a WebSocket, and 'exchangeWith' (with "Warpy.Rpc"'s
 -- @rpcWith@) a request of another protocol, as a @POST@. DESIGN.md,
--- section 6, gives the reason for each rule, and what was rejected.
+-- section 6, gives the reason for each rule.
 module Warpy.Client
   ( -- * Transport
     Transport,
@@ -569,13 +569,8 @@ foreign import ccall interruptible "connect"
 -- The package network makes its sockets non-blocking, and on Linux a
 -- non-blocking @connect@ to a Unix stream socket whose listener has a full
 -- queue (its backlog) does not wait: it fails at once with EAGAIN. A
--- blocking one sleeps in the kernel until the listener accepts. There is
--- no event to wait for instead: such a socket polls as writable (and as
--- hung up) from the start and after every accept, so 'S.threadWaitWrite'
--- would return at once and a loop would spin. And a retry on EAGAIN after
--- a pause would invent a timer for what the kernel does with none, and
--- would let the listener serve later arrivals first. So this makes the
--- call the blocking way: the socket is blocking for the one call of
+-- blocking one sleeps in the kernel until the listener accepts. So this
+-- makes the call the blocking way: the socket is blocking for the one call of
 -- @connect@, which is an interruptible foreign call, and non-blocking
 -- again after it, as the IO manager of GHC needs it for the reads and the
 -- writes.
@@ -904,11 +899,11 @@ streamCall c e i act sending = case requestOf c e i of
   Left failure -> return (Left failure)
   Right req -> case e.response.streaming of
     -- a response made by hand, with no form: read whole, then handed over
-    NotAStream -> sending (wholeThen req) req
+    NotAStream -> sending wholeThen req
     AStream form -> sending (attempt form) req
   where
     bound = c.transport.settings.maxAnswer
-    wholeThen _ req' = do
+    wholeThen req' = do
       (r, seen) <- strictAttempt c e req'
       case r of
         Left failure -> return (Left failure, seen)

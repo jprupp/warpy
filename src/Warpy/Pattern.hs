@@ -19,19 +19,14 @@
 -- > base58 = P.oneOrMore (P.charIn [('1', '9'), ('A', 'H'), ('J', 'N'), ('P', 'Z'), ('a', 'k'), ('m', 'z')])
 -- > path = P.literal "m" <> P.anyNumberOf (P.literal "/" <> P.oneOrMore P.digit <> P.perhaps (P.literal "'"))
 --
--- = Why not a regular expression in a string
+-- = The subset
 --
 -- JSON Schema says that a @pattern@ is a regular expression of ECMA-262,
--- the language of JavaScript. Matching that language in Haskell takes a
--- library of regular expressions in another dialect (POSIX, PCRE), whose
--- differences from ECMA-262 would make the validator accept what another
--- validator refuses, or the reverse; or a parser of ECMA-262 of warpy's own,
--- with its lookaheads, back-references, Unicode classes and flags.
---
--- What the schemas of an API need is much less: characters from ranges,
--- literal text, sequences, alternatives and repetitions. That subset means
--- the same in every dialect, so warpy keeps to it, by construction: a
--- t'Pattern' cannot say more. Its text ('patternText') is anchored at both
+-- the language of JavaScript. What the schemas of an API need is much less:
+-- characters from ranges, literal text, sequences, alternatives and
+-- repetitions. That subset means the same in every dialect, so warpy keeps
+-- to it, by construction: a t'Pattern' cannot say more. Its text
+-- ('patternText') is anchored at both
 -- ends, as a schema's pattern of a whole value must be (a JSON Schema
 -- @pattern@ matches anywhere in the string otherwise), and uses only what
 -- ECMA-262, Python and PCRE read alike. Its matcher ('matches') is a few
@@ -39,8 +34,7 @@
 -- disagree with a matcher that prefers some: the question is only whether
 -- the whole text matches. A pattern that needs more than the subset is
 -- written as a format of a string, which the documentation shows and the
--- validator does not check, rather than as a pattern that warpy would
--- check differently from others.
+-- validator does not check.
 --
 -- Two edges remain where readers differ, outside what a schema of an API
 -- meets: Python's @$@ also matches before a final newline, so a validator

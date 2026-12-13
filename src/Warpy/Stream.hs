@@ -44,13 +44,6 @@
 -- that reads it whole is 'Warpy.Client.callStrict', a name that says what
 -- it costs. A response that is small by nature is described whole
 -- ('Warpy.Response.jsonListStrict').
---
--- = Alternatives
---
--- A Conduit or a lazy list as the handler's answer was rejected: the first
--- leaves the server no way to read ahead nor to answer an error with its
--- status before the first byte, and the second throws its errors from pure
--- code. A list of actions is the plainest thing that a paged query gives.
 module Warpy.Stream
   ( -- * Streams
     Stream (..),

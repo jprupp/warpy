@@ -32,11 +32,9 @@
 -- has 'id' for a selector; an endpoint with none has a request of type
 -- @Request () ()@, made of 'segment's.
 --
--- The order of the pieces matters for the path only: the path is the
--- segments and captures in the order written. A parameter error is the
--- first that the pieces meet, in the order written, which is how an
--- application keeps the error that it answers today for a request with two
--- wrong parameters.
+-- The order of the pieces matters for the path, which is the segments and
+-- captures in the order written, and for the parameter error: the first
+-- that the pieces meet, in the order written.
 --
 -- = Why selectors
 --
@@ -45,8 +43,7 @@
 -- holds the two together, that parsing what was rendered gives the input
 -- back, is checked by a property test of every endpoint
 -- ('Warpy.Endpoint.requestRoundTrips'). A selector that points at the wrong
--- field of the same type fails it. Type-level lists, nested tuples and
--- partial isomorphisms were rejected: DESIGN.md, section 1, says why.
+-- field of the same type fails it.
 module Warpy.Request
   ( -- * Requests
     Request (..),
@@ -376,9 +373,8 @@ doc d r = r {pieces = map describe r.pieces}
       PHeader p h w -> PHeader p {description = Just d} h w
       other -> other
 
--- | Give the refusals of a part of a request the endpoint's own words:
--- what the server said of that parameter before it moved to warpy, when
--- the sentence is the endpoint's and not the API's. haskoin-store says
+-- | Give the refusals of a part of a request the endpoint's own words,
+-- when the sentence is the endpoint's and not the API's. haskoin-store says
 -- "invalid address" of Blockchain.info's @active@ and "Could not read
 -- parameter addresses" on @\/events@, where its other endpoints say
 -- "Invalid value for parameter addresses: ...".

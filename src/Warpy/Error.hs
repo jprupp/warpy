@@ -15,18 +15,14 @@
 -- An API speaks one format of errors, which its clients read with one
 -- decoder: haskoin-store answers every error as
 -- @{"error": "...", "message": "..."}@ with a status that the error decides.
--- So the error type belongs to the API, not to each endpoint: an
--- @Endpoint e i o@ would make every route, call and list of endpoints carry
--- it, for one type in each program.
+-- So the error type belongs to the API, not to each endpoint: an endpoint
+-- has two type parameters, its input and its output.
 --
 -- = Handlers throw
 --
 -- A handler stops early by throwing a value that 'caught' recognises, and
--- the server answers it with 'encode'. A handler in plain 'IO' that returned
--- @Either e o@ instead would make every helper that it calls thread the
--- error by hand, since warpy uses no monad transformer; throwing is how the
--- store's handlers work today. Anything else that a handler throws is given
--- to 'internal', which logs it and gives the error to answer.
+-- the server answers it with 'encode'. Anything else that a handler throws
+-- is given to 'internal', which logs it and gives the error to answer.
 --
 -- = Headers that the documentation shows
 --
@@ -136,10 +132,9 @@ data Place = InPath | InQuery | InHeader | InBody
 -- | What is wrong with a request, with what an error message needs: where
 -- the parameter is, its name, the text refused, the codec's reason, and the
 -- endpoint's own words for it if it has some ('Worded'). An application's
--- 'param' builds its sentences from these, as the server answered before
--- warpy if it has one: @Invalid _ n t _@ is enough to write "Invalid value
--- for parameter n: t", and 'Worded' carries a sentence that only one
--- endpoint says.
+-- 'param' builds its sentences from these: @Invalid _ n t _@ is enough to
+-- write "Invalid value for parameter n: t", and 'Worded' carries a sentence
+-- that only one endpoint says.
 data ParamError
   = -- | a parameter that must be there is not
     Missing !Place !Text

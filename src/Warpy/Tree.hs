@@ -9,7 +9,7 @@
 -- A JSON document whose objects keep their keys in the order written,
 -- rendered as JSON or as YAML.
 --
--- = Why not aeson's Value
+-- = Keys in order
 --
 -- An OpenAPI file is read by people as much as by programs, and its keys
 -- have an order that helps them: @openapi@, @info@, @paths@, then
@@ -17,12 +17,11 @@
 -- 'Data.Aeson.Value' keeps the keys of an object in a map, which sorts
 -- them. A t'Tree' is a list of pairs, so they come out as written.
 --
--- = Why a YAML writer of its own
+-- = YAML
 --
--- The @yaml@ package parses and writes YAML through libyaml, in C. Writing
--- the YAML of a tree of JSON takes a few dozen lines: block style for
--- objects and arrays, and every string quoted as JSON quotes it, which is a
--- valid double-quoted scalar of YAML. 'toYaml' never needs to know the rules
+-- 'toYaml' writes block style for objects and arrays, and every string
+-- quoted as JSON quotes it, which is a valid double-quoted scalar of YAML.
+-- It never needs to know the rules
 -- of plain scalars, which are where YAML is hard (@no@, @1e3@, @0x10@ and
 -- @2026-12-05@ are not strings to a reader of YAML 1.1). Keys are written
 -- plain only when they are made of letters, digits and underscores and
