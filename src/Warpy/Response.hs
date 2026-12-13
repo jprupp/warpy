@@ -28,9 +28,7 @@
 -- @rawtx@ answers JSON or, with @format=hex@, text, 'choice' joins two
 -- responses: the server writes the one that the value is, the client reads
 -- by the content type of the answer, and the documentation lists both.
--- There is no negotiation on @Accept@: no client of the store needs it, and
--- an answer that depended on a header would be harder to document and to
--- cache.
+-- There is no negotiation on @Accept@.
 --
 -- = Streams
 --
@@ -290,10 +288,15 @@ framedBody fr = \case
     let page = maybe (fr.page . map (.value)) (. map (.bytes)) fr.pageOfJson
      in InPieces (Pieces fr.before fr.between fr.after n (map (>>= traverse (encoded . page)) ps))
   where
-    encoded b = do
-      let page = B.toLazyByteString b
-      _ <- evaluate (L.length page)
-      return page
+    encoded = forcedBytes
+
+-- | The bytes of a builder, built whole before they are given: so that the
+-- thread that reads a page also encodes it.
+forcedBytes :: Builder -> IO L.ByteString
+forcedBytes b = do
+  let l = B.toLazyByteString b
+  _ <- evaluate (L.length l)
+  return l
 
 -- | The body of a stream of a form whose separators depend on the items
 -- before them ('placed'). The pages are read and their items encoded in
@@ -318,25 +321,20 @@ placedBody g = \case
           leave i st = atomically (writeTVar turn (i + 1, st))
           page i p = do
             got <- p
-            encodedItems <- traverse (traverse (\y -> (,) y <$> orFail (bytesOf y) >>= forced)) got
+            encodedItems <- traverse (traverse (\y -> (,) y <$> (orFail (bytesOf y) >>= forcedBytes))) got
             waitFor i >>= \case
               Nothing -> leave i Nothing >> return Nothing
               Just s -> case encodedItems of
-                Nothing -> do
-                  end <- orFail (close s)
-                  leave i Nothing
-                  Just <$> lazily end
+                Nothing -> finish i s
                 Just items -> do
                   (out, s') <- orFail (placeAll s items)
                   leave i (Just s')
-                  Just <$> lazily out
-          final i =
-            waitFor i >>= \case
-              Nothing -> return Nothing
-              Just s -> do
-                end <- orFail (close s)
-                leave i Nothing
-                Just <$> lazily end
+                  Just <$> forcedBytes out
+          finish i s = do
+            end <- orFail (close s)
+            leave i Nothing
+            Just <$> forcedBytes end
+          final i = waitFor i >>= maybe (return Nothing) (finish i)
           actions = go 0 ps
             where
               go i [] = [final i]
@@ -351,14 +349,6 @@ placedBody g = \case
               go (acc <> sep <> B.lazyByteString b) s' rest
   where
     orFail = either (throwIO . userError . notOfForm) return
-    forced (y, b) = do
-      let l = B.toLazyByteString b
-      _ <- evaluate (L.length l)
-      return (y, l)
-    lazily b = do
-      let l = B.toLazyByteString b
-      _ <- evaluate (L.length l)
-      return l
 
 -- | Why a stream cannot be written.
 notOfForm :: Text -> String
