@@ -59,36 +59,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parameter has no examples, and `withCodecExamples` no longer adds them
   there. The codecs of warpy (`natural`, `bounded`, `bool`, `hex`,
   `enumCodec`, and so `flag`) have no examples, which Swagger UI sent when
-  a reader tried an operation (`limit=0`, `brief=true`).
+  a reader tried an operation.
 - The file writes what Swagger UI needs to send valid requests: one example
   as `example`, in the schema of a parameter, which Swagger UI shows as the
-  field filled and nothing more, and sends even over a default, where a map
-  of one example named `example1` showed a list to choose from beside the
-  field (several examples are still a map, named by their values,
-  shortened); the example of a list in one parameter as an array of its
-  items (Swagger UI left the field empty), no empty default (it says no
-  more than leaving the parameter out), a default above 2^53 as a string, the example `""` for a
-  body of text without one (Swagger UI sent the word `string`), and, for
-  the form of an endpoint answered under `POST` too, only the required
-  fields and those with an example, each with it, and the others named in
-  its description (Swagger UI filled and sent every field).
+  field filled and nothing more, and sends even over a default (several
+  examples are a map, named by their values, shortened); the example of a
+  list in one parameter as an array of its items, no empty default, a
+  default above 2^53 as a string, the example `""` for a body of text
+  without one, and, for the form of an endpoint answered under `POST` too,
+  only the required fields and those with an example, each with it, and the
+  others named in its description.
 
 - `call`, `withCall`, `callEach`, `callStrict`, `connect`, `exchange` and
-  `withExchange` send one request and follow no redirect. Before,
-  http-client followed up to ten by itself: it sent the request again,
-  turned a `POST` into a `GET` after a 302 or a 303, and sent the
-  `Authorization` header to whatever host the `Location` named. A
+  `withExchange` send one request and follow no redirect. A
   redirect that the endpoint does not list is now the failure `Redirected`,
   with its status and its `Location` (`exchange` gives it as `Answered`).
 - `connect` lets an asynchronous exception (a `cancel`) through instead of
   making it an `Unanswered` failure.
 - A transport no longer uses a proxy named in the environment (`http_proxy`,
   `https_proxy`, `no_proxy`, in either case): every request goes straight
-  to the host of its URL, or to its Unix socket. Before, it did on plain
-  `http`, sending its credential there in clear; it failed every `https`
-  call as `Unreachable` ("TLS is not supported"); and it broke requests
-  over a Unix socket, written for a proxy with the whole URL as their
-  target.
+  to the host of its URL, or to its Unix socket.
 
 ### Added
 
@@ -109,23 +99,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `maxAnswer` of `TransportSettings`, the most bytes of one answer that a
   client reads, 64 GiB in `defaultTransportSettings` (`defaultMaxAnswer`),
   `Nothing` for no bound. The default is 64 GiB, at least twice the most
-  detailed answer about the largest block that Bitcoin Cash can ever have,
-  2,000 MB (the ceiling of its adaptive limit). Measured on a block of the
-  smallest standard transactions (85 bytes, every output spent), the
-  store's `/blockchain/rawblock/:block` gives 10.31 bytes of JSON for each
-  byte of block and the node's `getblock` at verbosity 3 gives 12.90; with
-  room for mainnet's longer addresses and amounts, 11 and 13.5. Twice
-  2,000 MB at 13.5 is 54 GB, and the next power of two is 64 GiB. The
-  bound is a ceiling, not memory set aside, but `call` holds the whole
-  answer: read whole blocks as a stream (`withCall`, `callEach`), and set a
-  lower bound on a small machine. (A first version took 512 MiB, for a block
-  of 32 MiB.) It bounds the body of `call`, `callStrict` and `exchange`,
+  detailed answer about the largest block that Bitcoin Cash can ever have
+  (2,000 MB, the ceiling of its adaptive limit) as JSON, at most 13.5 bytes
+  for each byte of block. The bound is a ceiling, not memory set aside,
+  but `call` holds the whole answer: read whole blocks as a stream
+  (`withCall`, `callEach`), and set a lower bound on a small machine. It bounds the body of `call`, `callStrict` and `exchange`,
   each item of a stream and the bytes of an item not ended yet, and each
   message and frame of a WebSocket (which ends with `Closed 1009`). A
   `Content-Length` over it fails before the body is read. The new failures
   are `AnswerTooLarge` (`Failure`), `OversizedAnswer` (`Exchanged`) and
-  `RpcTooLarge` (`RpcFailure`); `callWith` does not repeat them. Before, a
-  server that sent without end filled the client's memory. Code that builds
+  `RpcTooLarge` (`RpcFailure`); `callWith` does not repeat them. Code that builds
   `TransportSettings` by position needs the new last field.
 - `trialRequests` and `trialTarget`: the request that the page of the
   reference sends for each operation when a reader tries it without typing,
@@ -217,7 +200,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `EachRequest` credentials, read before each request, and `basicFile`
   for a file of `user:password` such as a node's cookie file.
 - WebSocket over TLS (`wss`) in `connect`, for a base URL of `https`.
-- crypton-connection and tls in place of http-client-tls.
+
 - `authorities` of `TransportSettings`: the certificate authorities of a
   server, as a file of PEM, in place of the system's, for a private
   authority. There is no setting that turns the check of a certificate off.
