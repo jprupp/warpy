@@ -605,7 +605,7 @@ the test of its codec) in the order the routes were given, and the routes
 that end there, by method.
 
 - **Cost.** One map lookup per segment, and a codec test for each capture
-  tried. The store's router today tries its 90 routes one after another.
+  tried.
 - **Overlap.** A fixed segment wins over a capture: `/block/best` is never
   read as a block hash. Among captures, a segment goes to the first whose
   codec accepts it; if the rest of the path then fails to match, the next
@@ -709,8 +709,7 @@ are:
   context `r`: parsing, the handler, and the response, which is sent inside
   `around`, so that a streamed answer is still inside whatever `around` set
   up. The store puts admission there (`Haskoin.Store.Web.Admission`), the
-  view of the database that one request reads from (made per request today
-  by `routerScoped`), timing, logging and the retries of a fleet member. `r`
+  view of the database that one request reads from, timing, logging and the retries of a fleet member. `r`
   is that per-request state. The rest of the work takes, besides `r`, the
   function that the server answers with: `around` passes its own `respond`,
   or `observing record respond`, which tells `record` the status, the bytes
@@ -1502,44 +1501,27 @@ others), and the page shows its description.
 
 ## 10. Authentication
 
-Designed now, implemented later. Sources read on 2026-12-05:
+Designed now, implemented later:
 
-- **People in browsers: passkeys**, which are WebAuthn credentials. Web
-  Authentication Level 3 became a W3C Recommendation on 25 August 2026
-  ([W3C news](https://www.w3.org/news/2026/web-authentication-an-api-for-accessing-public-key-credentials-level-3-is-now-a-w3c-recommendation/),
-  [FIDO Alliance](https://fidoalliance.org/webauthn-level-3-is-now-a-w3c-recommendation/)).
-  A passkey signs in; it does not authorise each request. After the
-  ceremony the server issues a session cookie or a token, and the API sees
-  that. The ceremonies (options, then verification of the signed response)
-  are two ordinary JSON endpoints plus a relying-party library, such as
-  [webauthn](https://hackage.haskell.org/package/webauthn) on Hackage
-  (relying party of WebAuthn Level 2, 0.12.0.0 of September 2026).
-- **Machine clients of JSON-RPC over HTTP: bearer tokens.** The Model
-  Context Protocol, the newest widely deployed JSON-RPC-over-HTTP protocol,
-  specifies OAuth 2.1 for its HTTP transport
-  ([MCP authorization, 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)):
-  the server is an OAuth resource server, a client sends `Authorization:
-  Bearer <token>` on every request and never in the query string, the
-  server checks that the token was issued for it (audience, RFC 8707),
-  answers 401 with `WWW-Authenticate: Bearer resource_metadata="..."` and
-  serves its Protected Resource Metadata (RFC 9728) so that a client finds
-  the authorization server; 403 with `error="insufficient_scope"` for a
-  token with too little scope. OAuth 2.1 is still an Internet-Draft
-  ([draft-ietf-oauth-v2-1](https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/),
-  revision 17, October 2026, submitted to the IESG); the current RFC
-  practice is RFC 6749/6750 with the Security BCP, RFC 9700 (January 2025),
-  which recommends sender-constrained tokens (mutual TLS, RFC 8705, or DPoP,
-  RFC 9449). Node software takes simpler forms: Ethereum's Engine API
-  authenticates JSON-RPC with a JWT signed with a shared 256-bit secret
-  (HS256, `iat` within 60 seconds), on each HTTP request and once at a
-  WebSocket's upgrade
-  ([execution-apis](https://github.com/ethereum/execution-apis/blob/main/src/engine/authentication.md));
-  Bitcoin Core uses HTTP Basic with a cookie file or `rpcauth`. API keys in
-  a header remain common for public APIs.
+- **People in browsers: passkeys** (WebAuthn, Level 3 a W3C Recommendation
+  since 25 August 2026). A passkey signs in; it does not authorise each
+  request. After the ceremony the server issues a session cookie or a
+  token, and the API sees that. The ceremonies are two ordinary JSON
+  endpoints plus a relying-party library, such as
+  [webauthn](https://hackage.haskell.org/package/webauthn).
+- **Machine clients of JSON-RPC over HTTP: bearer tokens**, as the Model
+  Context Protocol specifies
+  ([MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)):
+  `Authorization: Bearer <token>` on every request, never in the query
+  string; 401 with `WWW-Authenticate: Bearer resource_metadata="..."`
+  (RFC 9728), 403 with `error="insufficient_scope"` for a token with too
+  little scope. Node software takes simpler forms: Ethereum's Engine API
+  signs a JWT with a shared secret, on each HTTP request and once at a
+  WebSocket's upgrade; Bitcoin Core uses HTTP Basic with a cookie file or
+  `rpcauth`. API keys in a header remain common for public APIs.
 - **OpenAPI** describes these as security schemes: `http` (`basic`,
-  `bearer` with a `bearerFormat`), `apiKey` (header, query or cookie),
-  `mutualTLS`, `oauth2` and `openIdConnect`; 3.2 adds `oauth2MetadataUrl`
-  and the device flow ([OpenAPI 3.2.0](https://spec.openapis.org/oas/v3.2.0.html)).
+  `bearer`), `apiKey` (header, query or cookie), `mutualTLS`, `oauth2` and
+  `openIdConnect`.
 
 **What warpy will ship.** A security requirement is a piece of the request,
 like a header, so the input type holds the credential and the client sends

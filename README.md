@@ -322,12 +322,10 @@ postNote =
 
 ## Status
 
-Young: version 0.1.0, not on Hackage yet. It is being built for
-[haskoin-store](https://github.com/haskoin/haskoin-store), whose HTTP API must
-stay the same on the wire when it moves onto warpy: that API is the list of
-requirements, and `DESIGN.md` follows it. Expect the API to change until
-haskoin-store runs on it. Not done yet: authentication (designed in
-`DESIGN.md`), OpenRPC and a JSON-RPC server (designed).
+Young: version 0.1.0, not on Hackage yet. It was built for
+[haskoin-store](https://github.com/haskoin/haskoin-store), which runs on it
+with its HTTP API unchanged on the wire. Not done yet: authentication
+(designed in `DESIGN.md`), OpenRPC and a JSON-RPC server (designed).
 
 ## Building and testing
 
