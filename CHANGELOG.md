@@ -7,6 +7,20 @@ released with the same version.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Removed
+
+- The field `tags` of `SocketEndpoint`: nothing read it, and no function
+  could set it.
+
+### Fixed
+
+- `Warpy.Pattern.patternText` groups top-level alternatives, so that the
+  anchors bind all of them: `^(?:a|b)$`, no longer `^a|b$`.
+- A body read in pieces by a client, over the bound on answers, reports the
+  bound that was set, not 0 when none was.
+
 ## [0.1.0]
 
 ### Changed
