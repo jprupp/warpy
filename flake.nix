@@ -24,28 +24,14 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           hl = pkgs.haskell.lib.compose;
-          # The versions that stack.yaml's snapshot names and nixpkgs lacks
-          # or has older, as haskoin-store's flake has them, so that both
-          # share their builds: from Hackage by the hash of the release
-          # archive, since the copy of Hackage's index in nixpkgs 26.11 is
-          # older than some of them.
-          overlay = final: prev:
-            let
-              hackage = pkg: ver: sha256: final.callHackageDirect { inherit pkg ver sha256; } { };
-              # a revision of Hackage: the hash of the revised .cabal
-              revised = revision: cabal: hl.overrideCabal { inherit revision; editedCabalFile = cabal; };
-              c = { };
-            in {
-              # rebuilt because network is: three tests of TLS 1.3 session
-              # resumption failed in one of two runs, randomised
-              tls = hl.dontCheck prev.tls;
-              network = hackage "network" "3.2.12.0"
-                "sha256-OLWecRLDgqq9CmlS8XVnNtx/7bU0XWKIVRG8hJFunyQ=";
-              # Nix runs the tests of the package in its build (doCheck, the
-              # default of nixpkgs). The source is only what the build and the
-              # tests read, so that a change of the README builds nothing.
-              warpy = final.callCabal2nix "warpy" testSource c;
-            };
+          # Built against nixpkgs' own Haskell set: no Hackage overrides,
+          # nothing without its tests. Nix runs the tests of the package in its
+          # build (doCheck, the default of nixpkgs). The source is only what
+          # the build and the tests read, so that a change of the README
+          # builds nothing.
+          overlay = final: prev: {
+            warpy = final.callCabal2nix "warpy" testSource { };
+          };
           librarySource = lib.fileset.toSource {
             root = ./.;
             fileset = lib.fileset.unions [
