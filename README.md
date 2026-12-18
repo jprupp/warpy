@@ -138,15 +138,15 @@ Not built: authentication, OpenRPC, a JSON-RPC server.
 
 ## Building and testing
 
-Nix builds the package by default (`haskell-dev.toml`). Stack and Cabal
-work too: CI builds with Stack on every push.
+Nix builds the package by default (`haskell-dev.toml`). Stack
+works too: CI builds with Stack on every push.
 
 **With Nix.**
 
 ```sh
 nix build                      # builds the library and runs its tests
 nix develop                    # a shell with GHC, every dependency, cabal-install and hpack
-nix develop -c cabal test      # build and test with Cabal in it, offline
+haskell-dev test               # build and test, offline
 nix develop -c cabal haddock   # the Haddock pages
 ```
 
@@ -156,15 +156,14 @@ binary cache, `https://packages.haskoin.com/nix`; Nix uses it only for a user
 it trusts, or with `--accept-flake-config`. Nix sees only the files that git
 knows: `git add -N` a new file before a build.
 
-**With Stack or Cabal.** `stack build` and `stack test` use the snapshot of
-`stack.yaml`; `cabal build` and `cabal test` use `warpy.cabal`, which hpack
-generates from `package.yaml`.
+**With Stack.** `stack build` and `stack test` use the snapshot of
+`stack.yaml`.
 
 **The checks of the project** are `haskell-dev test` (the tests) and
 `haskell-dev docs` (the comments), from
 [haskell-dev](https://github.com/jprupp/tools). They run in the flake's
-development shell; `--stack` or `--cabal` on the command line uses Stack or
-Cabal instead.
+development shell; `--stack` on the command line uses Stack
+instead.
 
 The tests need no server package: the client talks over real sockets to a
 few lines of HTTP in `test/TestServer.hs`. They check the OpenAPI file
