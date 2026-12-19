@@ -19,7 +19,9 @@
 --
 -- warpy has no server of its own: its tests must not need warp, which is
 -- what the package warpy-server brings. This is not a server for anything
--- else: no chunks in requests, no keep-alive, no pipelining.
+-- else: no chunks in requests, no pipelining, and no keep-alive but in
+-- 'withKeepingServer' and 'withKeepingTlsServer', which answer one request
+-- after another on a connection and close the idle ones when the test says.
 module TestServer
   ( Req (..),
     Resp (..),
@@ -34,6 +36,8 @@ module TestServer
     newScript,
     withScriptServer,
     withTlsServer,
+    withKeepingServer,
+    withKeepingTlsServer,
     withLateServer,
     Handled (..),
     endpoints,
@@ -42,9 +46,9 @@ where
 
 import Control.Concurrent (forkIO)
 import Control.Concurrent.Async (async, cancel, withAsync)
-import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
+import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, readMVar, takeMVar)
 import Control.Exception (IOException, SomeException, bracket, finally, handle, try)
-import Control.Monad (forever, void)
+import Control.Monad (forM_, forever, void, when)
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -53,7 +57,7 @@ import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.CaseInsensitive (CI)
 import Data.CaseInsensitive qualified as CI
-import Data.IORef (atomicModifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.Text (Text)
 import Network.HTTP.Types (Status (..), decodePathSegments, parseQueryText)
 import Network.Socket qualified as S
@@ -231,18 +235,76 @@ withScriptServer script = withRawServer (serveOrHangUp script.serve)
 -- fixtures of warpy-server's tests.
 withTlsServer :: Script -> (Int -> IO a) -> IO a
 withTlsServer script act = do
-  credential <-
-    TLS.credentialLoadX509 "test/data/test-server.pem" "test/data/test-server-key.pem" >>= either fail return
-  let shared = (TLS.serverShared TLS.defaultParamsServer) {TLS.sharedCredentials = TLS.Credentials [credential]}
-      params = TLS.defaultParamsServer {TLS.serverShared = shared}
-      -- a client that refuses the certificate ends the handshake: no
-      -- failure of the server
-      each conn = handle (\(_ :: SomeException) -> return ()) $ do
+  params <- tlsParams
+  -- a client that refuses the certificate ends the handshake: no failure
+  -- of the server
+  let each conn = handle (\(_ :: SomeException) -> return ()) $ do
         ctx <- TLS.contextNew conn params
         TLS.handshake ctx
         serveOver (TLS.recvData ctx) (TLS.sendData ctx . L.fromStrict) script.serve
         TLS.bye ctx
   withRawServer each act
+
+-- | The parameters of the servers over TLS: the certificate of
+-- @test\/data\/test-server.pem@ and its key.
+tlsParams :: IO TLS.ServerParams
+tlsParams = do
+  credential <-
+    TLS.credentialLoadX509 "test/data/test-server.pem" "test/data/test-server-key.pem" >>= either fail return
+  let shared = (TLS.serverShared TLS.defaultParamsServer) {TLS.sharedCredentials = TLS.Credentials [credential]}
+  return TLS.defaultParamsServer {TLS.serverShared = shared}
+
+-- | Run a server on a port of the loopback that keeps its connections, as a
+-- server of HTTP\/1.1 does: it answers one request after another on each,
+-- and writes no @Connection: close@. The function answers a request, or
+-- gives 'Nothing' to close its connection without an answer.
+--
+-- The action gets the port, and an action that closes every connection
+-- open then, as a server closes a connection that was idle for too long:
+-- for a client that kept the connection of an answered call and writes its
+-- next request on it. Each is closed when that action returns, so that no
+-- request written after it is read. Run it between requests: it waits for
+-- a connection whose request is being answered.
+withKeepingServer :: (Req -> IO (Maybe Resp)) -> (Int -> IO () -> IO a) -> IO a
+withKeepingServer handler act = do
+  open <- newIORef []
+  let each conn =
+        kept open conn (S.shutdown conn S.ShutdownBoth) $
+          serveKept (SB.recv conn 4096) (SB.sendAll conn) handler
+  withRawServer each (\port -> act port (closeKept open))
+
+-- | 'withKeepingServer' over TLS, with the certificate of 'withTlsServer'.
+-- A connection is closed as a server of TLS closes an idle one: with the
+-- alert that says so (@close_notify@), then the connection under it.
+withKeepingTlsServer :: (Req -> IO (Maybe Resp)) -> (Int -> IO () -> IO a) -> IO a
+withKeepingTlsServer handler act = do
+  params <- tlsParams
+  open <- newIORef []
+  let each conn = handle (\(_ :: SomeException) -> return ()) $ do
+        ctx <- TLS.contextNew conn params
+        TLS.handshake ctx
+        kept open conn (TLS.bye ctx >> S.shutdown conn S.ShutdownBoth) $
+          serveKept (TLS.recvData ctx) (TLS.sendData ctx . L.fromStrict) handler
+  withRawServer each (\port -> act port (closeKept open))
+
+-- | The connections that a keeping server has open: how to end each, and
+-- what is filled once it is closed.
+type Kept = IORef [(IO (), MVar ())]
+
+-- | Serve a connection of a keeping server, which is closed at the end.
+kept :: Kept -> S.Socket -> IO () -> IO () -> IO ()
+kept open conn end serve = do
+  closed <- newEmptyMVar
+  atomicModifyIORef' open (\cs -> ((end, closed) : cs, ()))
+  (serve `finally` S.close conn) `finally` putMVar closed ()
+
+-- | End every connection of a keeping server, and wait until each is
+-- closed. One that its client closed already is ended in vain.
+closeKept :: Kept -> IO ()
+closeKept open = do
+  connections <- atomicModifyIORef' open ([],)
+  forM_ connections $ \(end, _) -> handle (\(_ :: SomeException) -> return ()) end
+  forM_ connections $ \(_, closed) -> readMVar closed
 
 -- | Run an action with a port of the loopback that refuses connections, as
 -- a port where nothing listens, and an action that makes a script's
@@ -289,7 +351,18 @@ serveOrHangUp handler conn = serveOver (SB.recv conn 4096) (SB.sendAll conn) han
 -- | Read one request with a function that gives the next bytes (none at
 -- the end), and answer it or not with a function that sends bytes.
 serveOver :: IO ByteString -> (ByteString -> IO ()) -> (Req -> IO (Maybe Resp)) -> IO ()
-serveOver recv sendAll handler = do
+serveOver recv sendAll handler = void (serveOne False recv sendAll handler)
+
+-- | Read requests one after another, as 'serveOver' reads one, and answer
+-- each on the connection, which stays open for the next: until the client
+-- or the server ends the connection, or a request gets no answer.
+serveKept :: IO ByteString -> (ByteString -> IO ()) -> (Req -> IO (Maybe Resp)) -> IO ()
+serveKept recv sendAll handler = serveOne True recv sendAll handler >>= (`when` serveKept recv sendAll handler)
+
+-- | Read one request and answer it or not: whether it was answered. The
+-- answer says @Connection: close@ unless the connection is kept.
+serveOne :: Bool -> IO ByteString -> (ByteString -> IO ()) -> (Req -> IO (Maybe Resp)) -> IO Bool
+serveOne keep recv sendAll handler = do
   (headBytes, rest) <- readHead ""
   let ls = C.lines (C.filter (/= '\r') headBytes)
   case ls of
@@ -304,15 +377,17 @@ serveOver recv sendAll handler = do
             ]
           len = maybe 0 (maybe 0 fst . C.readInt) (lookup "Content-Length" hs)
       b <- readBody len rest
-      handler (Req m target' hs b) >>= mapM_ answer
-    [] -> return ()
+      handler (Req m target' hs b) >>= maybe (return False) (\r -> answer r >> return True)
+    [] -> return False
   where
+    closing = ["Connection: close" | not keep]
     answer r
       | ("Transfer-Encoding", "chunked") `elem` r.headers = do
           let headLines =
                 ["HTTP/1.1 " <> C.pack (show r.status) <> " " <> r.reason]
                   <> [k <> ": " <> v | (k, v) <- r.headers]
-                  <> ["Connection: close", "", ""]
+                  <> closing
+                  <> ["", ""]
           sendAll (BS.intercalate "\r\n" headLines)
           mapM_ (\b -> sendAll (C.pack (showHex (BS.length b) "") <> "\r\n" <> b <> "\r\n")) (filter (not . BS.null) r.pieces)
           sendAll "0\r\n\r\n"
@@ -321,7 +396,9 @@ serveOver recv sendAll handler = do
               headLines =
                 ["HTTP/1.1 " <> C.pack (show r.status) <> " " <> r.reason]
                   <> [k <> ": " <> v | (k, v) <- r.headers]
-                  <> ["Content-Length: " <> C.pack (show total), "Connection: close", "", ""]
+                  <> ["Content-Length: " <> C.pack (show total)]
+                  <> closing
+                  <> ["", ""]
           sendAll (BS.intercalate "\r\n" headLines)
           mapM_ sendAll r.pieces
     readHead acc = case BS.breakSubstring "\r\n\r\n" acc of

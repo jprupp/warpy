@@ -177,7 +177,13 @@ data Failure e
     Undecodable !Status !Text
   | -- | nothing was sent, and why: no connection was made (refused, no
     -- route, no address, TLS, a URL that is none), or the credential could
-    -- not be read. The server did nothing: a call may be made again
+    -- not be read. The server did nothing: a call may be made again.
+    --
+    -- One case differs. A request of an idempotent method that a kept
+    -- connection failed is sent again on a new connection
+    -- ('Warpy.Client.call'); when that connection is not made, this is the
+    -- failure, and the first sending may have reached the server. Such a
+    -- call may still be made again: twice does what once does
     Unreachable !Text
   | -- | the request was sent, or may have been, and no whole answer came,
     -- and why: the connection ended, the bound on the call passed. The

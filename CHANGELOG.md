@@ -7,6 +7,16 @@ released with the same version.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- A call with an idempotent method (`GET`, `HEAD`, `PUT`, `DELETE`, `OPTIONS`,
+  `TRACE`) is sent again on a new connection when the kept connection it was
+  written on fails before any answer, as one that the server closed while it
+  was idle does. It failed with `Unanswered` before. Any other call is still
+  sent once. A transport keeps the connections of the two kinds apart.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added
