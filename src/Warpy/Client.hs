@@ -38,8 +38,9 @@
 -- in the API's type; an answer that is no answer of the endpoint; a body
 -- that does not decode; a server never reached, so that nothing was sent;
 -- a request sent that got no answer, so that the server may have done it;
--- or a redirect, with where it points. 'call' sends one request, never two,
--- and follows no redirect: whether a call may be made again is for the
+-- or a redirect, with where it points. 'call' follows no redirect, and
+-- sends its request once, but for a kept connection that the server closed
+-- (\"Connections\", below): whether a call may be made again is for the
 -- caller to know, or for 'callWith' to decide by the rules below. No
 -- exception comes out of a call for anything that the network or the
 -- server does.
@@ -59,6 +60,21 @@
 -- before each request ('EachRequest'), as a node's cookie file must be. No failure holds the
 -- credentials: the errors of http-client are described by what went wrong,
 -- never by the request, whose headers hold them.
+--
+-- A connection is kept after a call, for the next one, for about 30
+-- seconds, and a server closes a connection that was idle about as long
+-- (Warp, Bitcoin Core and Bitcoin Cash Node: 30 seconds). So a client that
+-- pauses that long writes its next request on a connection that the server
+-- has closed, and the request fails before any answer. A request whose
+-- method is idempotent (RFC 9110, section 9.2.2: @GET@, @HEAD@, @PUT@,
+-- @DELETE@, @OPTIONS@, @TRACE@) is then sent again on a new connection, as
+-- RFC 9112, section 9.3.1, allows, and the caller sees only the answer.
+-- Any other request is sent once and fails with 'Unanswered': the failure
+-- looks the same when the server ran the request and died, and only the
+-- caller knows whether a @POST@ may run twice. Nothing is sent again after
+-- the bound on a call passed, after a failure on a connection that the
+-- call opened itself, or once an answer began. 'connectionPerCall' keeps
+-- no connection, so that none of this applies.
 --
 -- = The size of an answer
 --
@@ -86,7 +102,7 @@
 --
 -- = Calls that recover
 --
--- 'call' sends one request and says what came of it. Some answers say what
+-- 'call' sends its request and says what came of it. Some answers say what
 -- to do next for the call to succeed: wait and ask again, ask at another
 -- address, ask again with a credential read afresh. 'callWith' takes those
 -- steps, by the rules of HTTP (RFC 9110), within the bounds of a
@@ -379,8 +395,22 @@ defaultTransportSettings :: TransportSettings
 defaultTransportSettings = TransportSettings Nothing False Nothing Nothing (Just defaultMaxAnswer)
 
 -- | Where and how requests go.
+--
+-- A transport keeps its connections between calls in two sets, one for
+-- each rule of sending (\"Connections\", in the header of this module): a
+-- request whose method is idempotent and one whose method is not never
+-- share a connection. A program that sends both to one server holds a
+-- connection of each set.
 data Transport = Transport
-  { manager :: !H.Manager,
+  { -- | the connections of the requests that are sent once, whatever comes
+    -- of them: those whose method is not idempotent
+    sendingOnce :: !H.Manager,
+    -- | the connections of the requests that are sent again, on a new
+    -- connection, when a kept one fails them before any answer: those
+    -- whose method is idempotent. Apart from those of 'sendingOnce': a
+    -- manager of http-client has one rule for all its connections
+    -- ('managerSettings')
+    sendingAgain :: !H.Manager,
     -- | the request of the base URL, which every call extends
     base :: !H.Request,
     settings :: !TransportSettings,
@@ -397,7 +427,7 @@ data Transport = Transport
 -- time that a call waits for its answer: for one call that the protocol
 -- bounds otherwise. 'Nothing' waits as long as the server takes.
 withTimeout :: Maybe Int -> Transport -> Transport
-withTimeout bound t = Transport t.manager t.base t.settings {timeout = bound} t.unixPath t.tlsContext t.authorityStore
+withTimeout bound t = t {settings = t.settings {timeout = bound}}
 
 -- | A transport to a base URL, @http:\/\/@ or @https:\/\/@, or why the URL is
 -- none or the file of 'authorities' holds none. Connections are TCP with
@@ -417,15 +447,15 @@ newTransport s url = case H.parseRequest (T.unpack url) of
         -- TLS only for https: it loads the certificates of the system,
         -- megabytes that a client of a node on the same machine does not need
         ctx <- if H.secure req then Just <$> NC.initConnectionContext else return Nothing
-        m <-
-          H.newManager
-            managerSettings
-              { H.managerRawConnection = return (\_ host port -> connectTcp host port >>= socketConnection),
-                H.managerTlsConnection = return $ \_ host port -> case ctx of
-                  Just c -> tlsConnection c store host port >>= fromTls
-                  Nothing -> throwIO (CannotConnect "TLS for a base URL of http")
-              }
-        return (Right (Transport m req s Nothing ctx store))
+        let connecting ms =
+              ms
+                { H.managerRawConnection = return (\_ host port -> connectTcp host port >>= socketConnection),
+                  H.managerTlsConnection = return $ \_ host port -> case ctx of
+                    Just c -> tlsConnection c store host port >>= fromTls
+                    Nothing -> throwIO (CannotConnect "TLS for a base URL of http")
+                }
+        (once', again) <- newManagers connecting
+        return (Right (Transport once' again req s Nothing ctx store))
   where
     show' :: SomeException -> String
     show' = takeWhile (/= '\n') . show
@@ -451,8 +481,8 @@ unixTransport s file url = case H.parseRequest (T.unpack url) of
   Left _ -> return (Left ("not a URL: " <> url))
   Right req -> do
     let raw _ _ _ = openUnix file >>= socketConnection
-    m <- H.newManager managerSettings {H.managerRawConnection = return raw}
-    return (Right (Transport m req s (Just file) Nothing Nothing))
+    (once', again) <- newManagers (\ms -> ms {H.managerRawConnection = return raw})
+    return (Right (Transport once' again req s (Just file) Nothing Nothing))
 
 -- | The authorities of settings, if they name a file, or why it holds none.
 readAuthorities :: TransportSettings -> IO (Either Text (Maybe CertificateStore))
@@ -465,19 +495,56 @@ readAuthorities s = case s.authorities of
       Right Nothing -> Left (T.pack file <> " holds no certificate")
       Right (Just store) -> Right (Just store)
 
--- | What the managers of every transport have: a request is never sent
--- twice ('H.managerRetryableException'), no proxy is taken from the
+-- | The two managers of a transport: the one that sends a request once
+-- ('sendingOnce'), then the one that sends it again when a kept connection
+-- fails it ('sendingAgain'). They are alike but for that
+-- ('managerSettings'), and open their connections as the function given
+-- sets. A manager costs little: a table of idle connections, and a thread
+-- that closes them, asleep while there are none.
+newManagers :: (H.ManagerSettings -> H.ManagerSettings) -> IO (H.Manager, H.Manager)
+newManagers connecting = (,) <$> made False <*> made True
+  where
+    made = H.newManager . connecting . managerSettings
+
+-- | What the managers of every transport have: no proxy is taken from the
 -- environment ('H.noProxy'), and the bound on a call is set on each
--- request ('httpRequest').
+-- request ('httpRequest'). The argument says whether the manager sends a
+-- request again when a kept connection fails it
+-- ('H.managerRetryableException'), which is all that tells the two
+-- managers of a transport apart.
 --
--- http-client sends a request again, on a new connection, when a
--- connection kept from an earlier call fails before any answer, whatever
--- its method. A server that closes an idle connection makes that safe; a
--- server that ran the call and died without answering does not, and the
--- second attempt would then fail to connect, and say that nothing was sent
--- of a call that may have run. warpy sends once, and says what happened:
--- the caller knows whether its call may be made twice (RFC 9110, section
--- 9.2.2, leaves it to a client that knows).
+-- http-client keeps an idle connection for 30 to 35 seconds. Warp closes
+-- one that was idle for 30 seconds, and so do Bitcoin Core and Bitcoin Cash
+-- Node. A client that pauses about that long between two calls writes its
+-- next request on a connection that the server has closed, and the request
+-- fails before any answer. For that, http-client sends a request again, on
+-- a new connection, when a connection kept from an earlier call fails it
+-- before the head of an answer came whole, whatever its method, and again
+-- until the connection is one that the request opened. What it takes for a
+-- closed connection is its own rule, kept as it is: an error of the system
+-- on the connection, no byte of an answer, or an answer that ends inside
+-- its head. A bound that passed is not one: the server may be at work.
+--
+-- The failure looks the same when the server ran the call and died without
+-- answering, so that sending again may run a call twice. Only a request
+-- that may run twice with the effect of once goes through the manager that
+-- sends again: one of an idempotent method ('responding'), as RFC 9112,
+-- section 9.3.1, allows a client. Every other request goes through the
+-- manager that never sends twice, and its caller is told 'Unanswered': it
+-- knows whether its call may be made twice (RFC 9110, section 9.2.2,
+-- leaves it to a client that knows).
+--
+-- Sending every request once, as warpy did, failed a @GET@ after each
+-- pause of the caller, and 'callWith' could not stand in: it cannot tell a
+-- kept connection from a new one, so it waits its backoff, and it repeats
+-- a bound that passed. One manager with a rule for each request is not
+-- what http-client offers: the rule belongs to the manager. Hence two
+-- managers, and connections that the two kinds of requests do not share.
+--
+-- One cost: a request that is sent again and then finds no connection is
+-- reported as 'Unreachable', which says that nothing was sent, though its
+-- first sending may have reached a server that died. It is an idempotent
+-- request, so that making it again, as 'Unreachable' allows, is safe.
 --
 -- http-client's default managers send requests through the proxies that
 -- @http_proxy@ and @https_proxy@ name in the environment. On plain @http@
@@ -485,9 +552,22 @@ readAuthorities s = case s.authorities of
 -- included; on @https@ it fails every call, since these managers cannot
 -- tunnel; and on a Unix socket it writes requests for a proxy that is not
 -- there. warpy's transports take no proxy, for @http@ and @https@ alike.
-managerSettings :: H.ManagerSettings
-managerSettings =
-  H.managerSetProxy H.noProxy H.defaultManagerSettings {H.managerRetryableException = const False}
+managerSettings :: Bool -> H.ManagerSettings
+managerSettings again =
+  H.managerSetProxy H.noProxy H.defaultManagerSettings {H.managerRetryableException = closed}
+  where
+    closed
+      | again = H.managerRetryableException H.defaultManagerSettings
+      | otherwise = const False
+
+-- | Send a request and run an action with its response, through the
+-- manager of its method: the one that sends again on a new connection, when
+-- a kept one fails the request before any answer, for an idempotent method
+-- ('idempotent'), and the one that sends once for any other. The method is
+-- read here, from the request that goes, since a redirect that 'callWith'
+-- follows may change it (a 303 turns a @POST@ into a @GET@).
+responding :: Transport -> H.Request -> (H.Response H.BodyReader -> IO a) -> IO a
+responding t req = H.withResponse req (if H.method req `elem` idempotent then t.sendingAgain else t.sendingOnce)
 
 -- | Why a connection was not made: nothing of the request was sent.
 newtype CannotConnect = CannotConnect Text
@@ -665,8 +745,9 @@ newClient errs s url = fmap (`Client` errs) <$> newTransport s url
 -- without the credential, which is added as it is sent ('authorized'), so
 -- that a request that a redirect sends to another origin goes without it.
 -- http-client follows no redirect of it ('H.redirectCount' is 0): it goes
--- once, where it was meant to go. Its body is in memory, so that the
--- wrapper of 'callWith' may send it again.
+-- where it was meant to go. Its body is in memory, so that it may be sent
+-- again, by the wrapper of 'callWith' or on a new connection
+-- ('responding').
 httpRequest :: Transport -> ByteString -> Rendered -> H.Request
 httpRequest t m r =
   t.base
@@ -704,10 +785,19 @@ authorizing t = case t.settings.credential of
         | outer -> act >>= either (return . Left) (value False)
         | otherwise -> return (Left "a credential read at each request gave another to read")
 
--- | Call an endpoint: send one request, and read its answer. A redirect is
+-- | Call an endpoint: send its request, and read its answer. A redirect is
 -- not followed: it is the failure 'Redirected', with where it points.
 -- 'callWith' follows redirects, and sends again what the server or the
 -- network says may be sent again.
+--
+-- The request is sent once, with one exception: a request of an idempotent
+-- method (@GET@, @HEAD@, @PUT@, @DELETE@, @OPTIONS@, @TRACE@) that was
+-- written on a connection kept from an earlier call, and that the
+-- connection failed before any answer, is sent again on a new connection.
+-- That is what a server that closed the idle connection does to it; the
+-- caller sees only the answer. A request of another method is never sent
+-- twice: it fails with 'Unanswered'. The same holds for every call of this
+-- module but 'connect', which opens a connection of its own.
 call :: (Whole o) => Client e -> Endpoint i o -> i -> IO (Either (Failure e) o)
 call c e i = either (return . Left) (once c.transport noCredential (attemptCall c e)) (requestOf c e i)
 
@@ -725,7 +815,7 @@ noCredential why = Left (Unreachable ("no credentials: " <> why))
 -- | Send the request of a call, and read the whole answer.
 attemptCall :: Client e -> Endpoint i o -> H.Request -> IO (Either (Failure e) o, Seen)
 attemptCall c e req =
-  reaching (H.withResponse req c.transport.manager $ \res -> Right . (,,) (H.responseStatus res) (H.responseHeaders res) <$> readBody c.transport.settings.maxAnswer req res) >>= \case
+  reaching (responding c.transport req whole) >>= \case
     Left failure -> return (Left failure, seenOf failure)
     Right (_, _, Left n) -> return (Left (AnswerTooLarge n), Final)
     Right (st, hs, Right body) ->
@@ -734,6 +824,9 @@ attemptCall c e req =
         -- an answer of the endpoint's own status, which does not decode
         Left failure@(Undecodable _ _) -> (Left failure, Final)
         Left failure -> (Left failure, AnswerOf st hs)
+  where
+    whole res =
+      Right . (,,) (H.responseStatus res) (H.responseHeaders res) <$> readBody c.transport.settings.maxAnswer req res
 
 -- | The body of a response, read to its end: or, when it is over the bound
 -- on answers, the bound ('Left'), with the rest unread. A @Content-Length@
@@ -907,7 +1000,7 @@ streamCall c e i act sending = case requestOf c e i of
           return (Right x, seen)
     attempt form req = do
       begun <- newIORef False
-      r <- reaching $ H.withResponse req c.transport.manager $ \res -> do
+      r <- reaching $ responding c.transport req $ \res -> do
         let st = H.responseStatus res
             hs = H.responseHeaders res
             got = lookup hContentType hs
@@ -1199,7 +1292,12 @@ data Exchanged
 -- request, whose headers hold the credentials.
 --
 -- The request is sent once, and a redirect is not followed: it is an
--- answer like any other. 'exchangeWith' sends it with the wrapper.
+-- answer like any other. 'exchangeWith' sends it with the wrapper. Only a
+-- request of an idempotent method, written on a kept connection that
+-- fails it before any answer, is sent again, on a new connection, as
+-- 'call' sends it: a @POST@, as JSON-RPC sends, never is. When that new
+-- connection is not made, the outcome is 'NotConnected', though the first
+-- sending may have reached the server.
 exchange :: Transport -> ByteString -> ByteString -> L.ByteString -> IO Exchanged
 exchange t m ct bytes = once t notConnected (attemptExchange t) (exchangeRequest t m ct bytes)
 
@@ -1218,7 +1316,7 @@ attemptExchange t req =
     `catch` \(CannotConnect why) -> return (NotConnected why, NotSent why)
   where
     answer' = do
-      H.withResponse req t.manager $ \res -> do
+      responding t req $ \res -> do
         let st = H.responseStatus res
             hs = H.responseHeaders res
         readBody t.settings.maxAnswer req res >>= \case
@@ -1276,7 +1374,7 @@ withExchangeWith p t m ct bytes x act =
 attemptEach :: Transport -> Exchange f a -> (IO (Maybe a) -> IO r) -> H.Request -> IO (Either f r, Seen)
 attemptEach t x act req = do
   begun <- newIORef False
-  let answer' = H.withResponse req t.manager $ \res -> do
+  let answer' = responding t req $ \res -> do
         let st = H.responseStatus res
             hs = H.responseHeaders res
         if st /= status200
@@ -1321,7 +1419,8 @@ seenOf = \case
 
 -- | Send a request once, with the transport's credential read for it: what
 -- 'call' does. The first function gives the result of a credential that
--- cannot be read.
+-- cannot be read. The attempt itself may send an idempotent request again
+-- on a new connection ('responding').
 once :: Transport -> (Text -> a) -> (H.Request -> IO (a, Seen)) -> H.Request -> IO a
 once t unreadable attempt req =
   authorizing t >>= \case

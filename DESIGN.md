@@ -459,6 +459,11 @@ credential, the system's authorities, answers up to 64 GiB.
   and `openUnix` offer them to other protocols.
 - **Keepalive** on every TCP connection, with the system's timing, so a
   call to a vanished machine ends. warpy invents no timer.
+- **Kept connections**: a connection stays open after a call, for the
+  next one, for about 30 seconds. A transport keeps two sets of them, one
+  for the calls that may be sent again when a kept connection fails and
+  one for those that may not ([Calls and failures](#calls-and-failures)):
+  a `GET` and a `POST` never share a connection.
 - **`timeout`**: `Nothing` waits as long as the server takes; a protocol
   that has a bound gives it. `withTimeout` changes it for some calls.
 - **`connectionPerCall`**: `Connection: close`, a connection per call, for
@@ -480,7 +485,7 @@ credential, the system's authorities, answers up to 64 GiB.
 
 ### Calls and failures
 
-`call` renders the request, sends it once, and reads the answer with the
+`call` renders the request, sends it, and reads the answer with the
 response codec, or with the error codec for a status the response does
 not list. Every failure is a value (`Failure e`, `Warpy.Error`):
 
@@ -496,10 +501,42 @@ not list. Every failure is a value (`Failure e`, `Warpy.Error`):
 | `AnswerTooLarge bound` | the answer, or one item, is over `maxAnswer` |
 
 `Unreachable` means the call may safely be made again; `Unanswered` that
-it may have run. To keep that true, `call` never sends twice (http-client's
-retry on a stale connection is off) and follows no redirect (which could
-turn a `POST` into a `GET` or carry `Authorization` to another host).
-Retries and redirects are `callWith`'s, asked for by name.
+it may have run. To keep that true, `call` follows no redirect (which could
+turn a `POST` into a `GET` or carry `Authorization` to another host) and
+sends its request once, but for the one case below. Retries and redirects
+are `callWith`'s, asked for by name.
+
+**A kept connection that the server closed.** The client keeps an idle
+connection for 30 to 35 seconds, and a server closes one that was idle
+about as long (Warp, Bitcoin Core and Bitcoin Cash Node: 30 seconds). A
+client that pauses that long between two calls writes its next request on
+a connection that the server has closed, and the request fails before any
+answer. The rule, which RFC 9112 (section 9.3.1) allows a client:
+
+- A call with an idempotent method (`GET`, `HEAD`, `PUT`, `DELETE`,
+  `OPTIONS`, `TRACE`: twice does what once does) may be sent again on a
+  new connection when a kept one fails before any answer. The caller sees
+  only the answer.
+- Any other call is sent once. It fails with `Unanswered`: the failure
+  looks the same when the server ran the call and died, and only the
+  caller knows whether a `POST` may run twice.
+
+Never sent again: a call whose bound passed (`timeout`), since the server
+may be at work on it; a call that failed on a connection it opened
+itself; a call whose answer began. `connectionPerCall` keeps no
+connection, so the rule never acts there, and a WebSocket opens its own.
+
+This is not a step of `callWith`: there is no wait, the hook is not told,
+and the bounds do not count it. `callWith` could not do it: it cannot tell
+a kept connection from a new one, so it would wait its backoff after each
+pause of the caller, and it repeats a call whose bound passed. The retry
+is http-client's, which decides it for a whole set of kept connections,
+not for one request: hence the two sets of a transport.
+
+One cost: when the new connection cannot be made, the failure is
+`Unreachable`, though the first sending may have reached a server that
+then died. The call is idempotent, so making it again, as `Unreachable`
+allows, is still safe.
 
 **Streams.** `withCall` gives an action a pull reader (`Nothing` after the
 last item); the connection closes when the action ends, read to the end

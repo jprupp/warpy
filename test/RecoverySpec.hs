@@ -1,9 +1,10 @@
 module RecoverySpec (spec) where
 
 import Control.Concurrent (threadDelay)
-import Control.Concurrent.Async (async, cancel, waitCatch)
-import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
-import Control.Monad (forM_, unless, void)
+import Control.Concurrent.Async (async, cancel, replicateConcurrently, waitCatch)
+import Control.Concurrent.MVar (modifyMVar, newEmptyMVar, newMVar, putMVar, readMVar, takeMVar)
+import Control.Exception (finally)
+import Control.Monad (forM_, unless, void, when)
 import Data.Aeson qualified as A
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString (ByteString)
@@ -16,6 +17,7 @@ import Data.Time (UTCTime (..), fromGregorian)
 import Network.HTTP.Types
   ( methodGet,
     methodPost,
+    status200,
     status302,
     status307,
     status401,
@@ -104,6 +106,11 @@ moved code location = bare code [("Location", location)]
 heightOk, noteOk :: Scripted
 heightOk = Reply (respond 200 "text/plain; charset=utf-8" "100")
 noteOk = Reply (respond 200 "application/json" "{\"id\":\"0102ff\",\"new\":false}")
+
+-- | The answer of 'height' on a connection made after the first: another
+-- height, so that a test tells the two answers apart.
+heightNext :: Scripted
+heightNext = Reply (respond 200 "text/plain; charset=utf-8" "101")
 
 -- | The note that the tests post.
 note :: ByteString
@@ -467,6 +474,105 @@ spec = do
       r' `shouldBe` Right (False, "0102ff")
       length reqs' `shouldBe` 2
 
+  -- The server answers a call and keeps the connection, and so does the
+  -- client. Then the server closes it, as it does to a connection idle for
+  -- too long, and the client writes its next request on it.
+  describe "a kept connection that the server closed" $ do
+    it "fails a POST as unanswered, and the server gets no second request" $ do
+      script <- newScript [noteOk, noteOk]
+      withKeepingServer script.serve $ \port closeIdle -> do
+        c <- clientAt defaultTransportSettings (local port)
+        call c postNote note `shouldReturn` Right (False, "0102ff")
+        closeIdle
+        call c postNote note >>= (`shouldSatisfy` isUnanswered)
+        length <$> script.received `shouldReturn` 1
+    it "gives a GET its answer, sent again on a new connection" $ do
+      script <- newScript [heightOk, heightNext]
+      withKeepingServer script.serve $ \port closeIdle -> do
+        c <- clientAt defaultTransportSettings (local port)
+        call c height () `shouldReturn` Right 100
+        closeIdle
+        call c height () `shouldReturn` Right 101
+        length <$> script.received `shouldReturn` 2
+    it "gives a GET its answer when three kept connections were all closed" $ do
+      script <- newScript [heightOk, heightOk, heightOk, heightNext]
+      arrived <- newMVar (0 :: Int)
+      together <- newEmptyMVar
+      -- the first three requests are answered once all three have come, so
+      -- that each has a connection of its own
+      let gathered req = do
+            n <- modifyMVar arrived (\k -> return (k + 1, k + 1))
+            when (n == 3) (putMVar together ())
+            when (n <= 3) (readMVar together)
+            script.serve req
+      withKeepingServer gathered $ \port closeIdle -> do
+        c <- clientAt defaultTransportSettings (local port)
+        replicateConcurrently 3 (call c height ()) `shouldReturn` [Right 100, Right 100, Right 100]
+        closeIdle
+        call c height () `shouldReturn` Right 101
+        length <$> script.received `shouldReturn` 4
+    it "gives a GET its answer over TLS" $ do
+      script <- newScript [heightOk, heightNext]
+      withKeepingTlsServer script.serve $ \port closeIdle -> do
+        let settings = defaultTransportSettings {authorities = Just "test/data/test-ca.pem"}
+        c <- clientAt settings ("https://localhost:" <> T.pack (show port) <> "/")
+        call c height () `shouldReturn` Right 100
+        closeIdle
+        call c height () `shouldReturn` Right 101
+        length <$> script.received `shouldReturn` 2
+    it "gives callWith the answer of a GET with no wait and no step" $ do
+      rec <- recorded
+      script <- newScript [heightOk, heightNext]
+      withKeepingServer script.serve $ \port closeIdle -> do
+        c <- clientAt defaultTransportSettings (local port)
+        callWith rec.policy c height () `shouldReturn` Right 100
+        closeIdle
+        callWith rec.policy c height () `shouldReturn` Right 101
+        rec.waits `shouldReturn` []
+        rec.steps `shouldReturn` []
+    it "does not send a GET again when the bound on the call passes: the server got it" $ do
+      script <- newScript [heightOk, heightNext, heightNext]
+      answering <- newEmptyMVar
+      -- the second request is read, and answered only when the test ends
+      let slow req = do
+            r <- script.serve req
+            n <- length <$> script.received
+            when (n == 2) (readMVar answering)
+            return r
+      withKeepingServer slow $ \port _ -> do
+        Client t errs <- clientAt defaultTransportSettings (local port)
+        call (Client t errs) height () `shouldReturn` Right 100
+        r <- call (Client (withTimeout (Just 200000) t) errs) height () `finally` putMVar answering ()
+        r `shouldSatisfy` isUnanswered
+        length <$> script.received `shouldReturn` 2
+    it "fails a GET as unreachable when the server is gone: no new connection is made" $ do
+      script <- newScript [heightOk]
+      c <- withKeepingServer script.serve $ \port closeIdle -> do
+        c <- clientAt defaultTransportSettings (local port)
+        call c height () `shouldReturn` Right 100
+        closeIdle
+        return c
+      call c height () >>= (`shouldSatisfy` \case Left (Unreachable _) -> True; _ -> False)
+    -- the methods of RFC 9110, section 9.2.2, through 'exchange', which
+    -- takes any method
+    forM_ ["HEAD", "PUT", "DELETE", "OPTIONS", "TRACE"] $ \m ->
+      it ("gives " <> C.unpack m <> " its answer, sent again on a new connection") $ do
+        script <- newScript [bare 200 [], bare 200 []]
+        withKeepingServer script.serve $ \port closeIdle -> do
+          Right t <- newTransport defaultTransportSettings (local port)
+          exchange t m "application/json" "{}" `shouldReturn` Answered status200 Nothing ""
+          closeIdle
+          exchange t m "application/json" "{}" `shouldReturn` Answered status200 Nothing ""
+          map (.method) <$> script.received `shouldReturn` [m, m]
+    it "fails a PATCH with no answer, and the server gets no second request" $ do
+      script <- newScript [bare 200 [], bare 200 []]
+      withKeepingServer script.serve $ \port closeIdle -> do
+        Right t <- newTransport defaultTransportSettings (local port)
+        exchange t "PATCH" "application/json" "{}" `shouldReturn` Answered status200 Nothing ""
+        closeIdle
+        exchange t "PATCH" "application/json" "{}" >>= (`shouldSatisfy` \case NoAnswer _ -> True; _ -> False)
+        length <$> script.received `shouldReturn` 1
+
   describe "a credential read at each request" $ do
     it "is read again once after a 401, and the request sent again at once" $ do
       rec <- recorded
@@ -523,6 +629,18 @@ spec = do
         readIORef items `shouldReturn` 1
         readIORef connections `shouldReturn` 1
 
+    it "is asked again on a new connection when the server closed the kept one" $ do
+      script <- newScript [Reply items2, Reply items2]
+      withKeepingServer script.serve $ \port closeIdle -> do
+        c <- clientAt defaultTransportSettings (local port)
+        items <- newIORef []
+        let listed = callEach c numbers 2 (\x -> modifyIORef' items (x :) >> return True)
+        listed `shouldReturn` Right ()
+        closeIdle
+        listed `shouldReturn` Right ()
+        reverse <$> readIORef items `shouldReturn` [Number 1 1, Number 2 4, Number 1 1, Number 2 4]
+        length <$> script.received `shouldReturn` 2
+
   describe "a WebSocket" $ do
     it "is opened again after a 503 to its handshake, after the wait asked" $ do
       rec <- recorded
@@ -558,3 +676,11 @@ spec = do
         _ <- rpc (RpcClient t JsonRpc10) echo "hi"
         rpcWith (rec.policy) {repeatable = True} (RpcClient t JsonRpc10) echo "hi" `shouldReturn` Right "hi"
         length <$> script.received `shouldReturn` 4
+    it "sends a call once when the server closed its kept connection: it has no answer" $ do
+      script <- newScript [hi, hi]
+      withKeepingServer script.serve $ \port closeIdle -> do
+        Right t <- newTransport defaultTransportSettings (local port)
+        rpc (RpcClient t JsonRpc10) echo "hi" `shouldReturn` Right "hi"
+        closeIdle
+        rpc (RpcClient t JsonRpc10) echo "hi" >>= (`shouldSatisfy` \case Left (RpcNoAnswer _) -> True; _ -> False)
+        length <$> script.received `shouldReturn` 1
