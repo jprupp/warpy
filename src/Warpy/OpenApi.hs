@@ -567,7 +567,7 @@ examplesMap xs =
   where
     nameOf = \case
       TString t -> short t
-      x -> short (TE.decodeUtf8 (L.toStrict (A.encode (toValue x))))
+      x -> short (TE.decodeUtf8 (L.toStrict (toJsonBytes x)))
     short t = if T.length t > 40 then T.take 39 t <> "\x2026" else t
     -- a name that an earlier example has is told apart by its place
     unique ns =
