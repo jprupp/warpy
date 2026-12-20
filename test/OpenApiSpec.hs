@@ -16,15 +16,20 @@ import System.Process (readProcessWithExitCode)
 import Test.Hspec
 import Toy
 import Warpy
-import Warpy.Tree (Tree, toValue)
+import Warpy.Tree (Tree, toJsonBytes)
 
 -- | The toy API's file, as a JSON value.
 toyFile :: Either [T.Text] A.Value
-toyFile = toValue <$> openApi toyInfo toyErrors (describedApi Main)
+toyFile = valueOf <$> openApi toyInfo toyErrors (describedApi Main)
 
 -- | A test of the toy API's file.
 withFile :: (A.Value -> Expectation) -> Expectation
 withFile act = either (expectationFailure . T.unpack . T.unlines) act toyFile
+
+-- | The aeson value of a tree: what its JSON reads as, which forgets the
+-- order of the keys.
+valueOf :: Tree -> A.Value
+valueOf = either (error . ("valueOf: " <>)) id . A.eitherDecode . toJsonBytes
 
 -- | A test of the toy API's file, as warpy writes it.
 withTree :: (Tree -> Expectation) -> Expectation
@@ -104,7 +109,7 @@ spec = describe "the OpenAPI file" $ do
     case openApi toyInfo toyErrors [document (balances Main), document alias] of
       Left ps -> expectationFailure (T.unpack (T.unlines ps))
       Right tree -> do
-        let v = toValue tree
+        let v = valueOf tree
         at ["paths", "/compat/wallet", "get", "operationId"] v `shouldBe` Just "getWallet"
         at ["paths", "/compat/wallet", "post", "operationId"] v `shouldBe` Just "getWallet_post"
         at ["paths", "/compat/balance", "get", "operationId"] v `shouldSatisfy` isJust
@@ -164,7 +169,7 @@ spec = describe "the OpenAPI file" $ do
             at ["paths", "/word", "get", "parameters"]
               =<< either
                 (const Nothing)
-                (Just . toValue)
+                (Just . valueOf)
                 (openApi toyInfo toyErrors [document e])
       (map (at ["schema", "example"]) <$> (arrayAt =<< param)) `shouldBe` Just [Just "ok"]
       (map (at ["schema", "examples"]) <$> (arrayAt =<< param)) `shouldBe` Just [Nothing]
@@ -176,7 +181,7 @@ spec = describe "the OpenAPI file" $ do
             at ["paths", "/word", "get", "parameters"]
               =<< either
                 (const Nothing)
-                (Just . toValue)
+                (Just . valueOf)
                 (openApi toyInfo toyErrors [document e])
       (map (fmap sort . keysAt <=< at ["examples"]) <$> (arrayAt =<< param))
         `shouldBe` Just [Just [T.replicate 39 "a" <> "\x2026", "one"]]
@@ -189,7 +194,7 @@ spec = describe "the OpenAPI file" $ do
       let e = post "A note" (segment "note" *> body (textBody "text/plain" 100 hex) id) (text textCodec)
           content =
             at ["paths", "/note", "post", "requestBody", "content", "text/plain"]
-              =<< either (const Nothing) (Just . toValue) (openApi toyInfo toyErrors [document e])
+              =<< either (const Nothing) (Just . valueOf) (openApi toyInfo toyErrors [document e])
       (at ["example"] =<< content) `shouldBe` Just ""
     it "lists in the form of a POST the fields with an example or required, and names the others" $ withFile $ \v -> do
       let items = at ["paths", "/items", "post", "requestBody"] v
@@ -236,10 +241,10 @@ spec = describe "the OpenAPI file" $ do
   it "has every type documented" $
     undocumentedTypes (describedApi Main) `shouldBe` []
   it "is JSON that reads back as the tree, its keys in the order written" $ withTree $ \tree -> do
-    A.decode (openApiJson tree) `shouldBe` Just (toValue tree)
+    A.eitherDecode (openApiJson tree) `shouldBe` Right (valueOf tree)
     openApiJson tree `shouldSatisfy` L.isPrefixOf "{\"openapi\":\"3.1.1\",\"info\":{\"title\":"
   it "reads the same as YAML" $ withTree $ \tree -> do
-    either (Left . show) Right (Y.decodeEither' (L.toStrict (openApiYaml tree))) `shouldBe` Right (toValue tree)
+    either (Left . show) Right (Y.decodeEither' (L.toStrict (openApiYaml tree))) `shouldBe` Right (valueOf tree)
   it "refuses two operations with one name" $ do
     let twice = [document height, document (operation "get_compat_q_getblockcount" health)]
     openApi toyInfo toyErrors twice `shouldSatisfy` either (const True) (const False)

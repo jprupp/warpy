@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- `Warpy.Tree.toValue`, the second way to write a tree as JSON, next to
+  `toEncoding`. A tree that a caller needs as an aeson `Value` is
+  `decode (toJsonBytes tree)`. warpy has no `ToJSON` instance of its own and
+  writes every JSON body with an `Encoding`, so nothing else changes.
+
 ### Changed
 
 - A call with an idempotent method (`GET`, `HEAD`, `PUT`, `DELETE`, `OPTIONS`,
@@ -16,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   written on fails before any answer, as one that the server closed while it
   was idle does. It failed with `Unanswered` before. Any other call is still
   sent once. A transport keeps the connections of the two kinds apart.
+- The example names of an OpenAPI file's list of examples are written from the
+  tree's JSON with its keys in the order written, not sorted.
+- The toy JSON-RPC node of the tests answers with `Encoding`s.
 
 ## [0.1.0] - 2026-12-15
 

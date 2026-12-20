@@ -30,7 +30,6 @@
 module Warpy.Tree
   ( Tree (..),
     fromValue,
-    toValue,
     toEncoding,
     toJsonBytes,
     toYaml,
@@ -72,17 +71,6 @@ fromValue = \case
   Number n -> TNumber n
   Bool b -> TBool b
   Null -> TNull
-
--- | The aeson value of a tree, which forgets the order of the keys. A key
--- that comes twice keeps its last value.
-toValue :: Tree -> Value
-toValue = \case
-  TObject ps -> Object (KeyMap.fromList [(Key.fromText k, toValue v) | (k, v) <- ps])
-  TArray xs -> Array (V.fromList (map toValue xs))
-  TString s -> String s
-  TNumber n -> Number n
-  TBool b -> Bool b
-  TNull -> Null
 
 -- | The JSON of a tree, keys in their order.
 toEncoding :: Tree -> A.Encoding
