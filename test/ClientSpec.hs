@@ -1,8 +1,9 @@
 module ClientSpec (spec) where
 
 import Control.Concurrent (yield)
-import Control.Concurrent.Async (Async, async, asyncThreadId, cancel, poll, wait)
-import Control.Exception (IOException, bracket, catch, finally, try)
+import Control.Concurrent.Async (Async, AsyncCancelled (..), async, asyncThreadId, cancel, poll, wait, waitCatch)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
+import Control.Exception (IOException, bracket, catch, finally, fromException, try)
 import Control.Monad (forM_, replicateM, unless, void)
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString qualified as BS
@@ -291,10 +292,16 @@ spec = do
           sequence [ch.receive, ch.receive, ch.receive]
         r `shouldBe` Right [Message (Event "/events:a" 1), Message (Event "/events:b" 2), Closed 1000 "done"]
     it "lets the caller's timeout end it, not as a failure" $ do
-      -- a server that says nothing: the action waits for a message
-      withSocketServer (\_ conn -> void (WS.receiveDataMessage conn)) $ \port -> do
+      -- a server that says nothing: the action waits for a message, until
+      -- the caller ends it as a timeout would, once the server has the connection
+      entered <- newEmptyMVar
+      withSocketServer (\_ conn -> putMVar entered () >> void (WS.receiveDataMessage conn)) $ \port -> do
         c <- clientOf port
-        timeout 200000 (connect c events () (\ch -> ch.receive)) >>= (`shouldSatisfy` null)
+        waiting <- async (connect c events () (\ch -> ch.receive))
+        timeout 10000000 (takeMVar entered) `shouldReturn` Just ()
+        cancel waiting
+        -- the end came out as the exception of the caller, not as a failure of the call
+        waitCatch waiting >>= (`shouldSatisfy` either (\e -> fromException e == Just AsyncCancelled) (const False))
     it "gives a message that does not decode as garbled" $ do
       let server _ conn = WS.sendTextData conn ("{\"topic\":" :: Text) >> WS.sendClose conn ("" :: Text)
       withSocketServer server $ \port -> do
