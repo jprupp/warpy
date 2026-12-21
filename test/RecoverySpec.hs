@@ -1,6 +1,6 @@
 module RecoverySpec (spec) where
 
-import Control.Concurrent (threadDelay)
+import Backoff (idle)
 import Control.Concurrent.Async (async, cancel, replicateConcurrently, waitCatch)
 import Control.Concurrent.MVar (modifyMVar, newEmptyMVar, newMVar, putMVar, readMVar, takeMVar)
 import Control.Exception (finally)
@@ -287,7 +287,7 @@ spec = do
       length reqs'' `shouldBe` 2
     it "ends the call at once when the thread is cancelled during a wait" $ do
       entered <- newEmptyMVar
-      let p = defaultRecovery {sleep = \us -> putMVar entered () >> threadDelay us, maxWaiting = maxBound}
+      let p = defaultRecovery {sleep = \_ -> putMVar entered () >> idle, maxWaiting = maxBound}
       script <- newScript [later 429 "3600", heightOk]
       withScriptServer script $ \port -> do
         c <- clientAt defaultTransportSettings (local port)
