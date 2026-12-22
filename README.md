@@ -132,7 +132,7 @@ The exact types and functions are in the Haddock of each module.
 
 ## Status
 
-Young: version 0.1.0, not on Hackage yet. It was built for
+Young: version 0.2.0 in development (0.1.0 is on Hackage). It was built for
 [haskoin-store](https://github.com/haskoin/haskoin-store), which runs on it.
 Not built: authentication, OpenRPC, a JSON-RPC server.
 
