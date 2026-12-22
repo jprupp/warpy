@@ -1,5 +1,5 @@
 name: warpy
-version: 0.1.0
+version: 0.2.0
 synopsis: JSON web APIs as values, with their typed client and their OpenAPI file
 description: |
   An endpoint is a plain Haskell value: its method, path, parameters, body,
