@@ -13,6 +13,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as L
 import Data.Either (isLeft)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Word (Word8)
 import Test.Hspec
@@ -187,6 +188,16 @@ spec = do
         inOne <- sentBytes (FormJson block) (streamOf items)
         inPages <- sentBytes (FormJson block) (paged (map getPositive sizes) items)
         return (A.decode inOne === Just (A.decode expected :: Maybe A.Value) .&&. inPages === inOne)
+    it "is one piece for one page, and closed by its last page" $ do
+      let items = [Opens (Head "x" 1), Inside 2, Inside 3]
+          pieceCount ps = case ((streamed "application/json" "" string [] (FormJson block)).send (stream ps)).body of
+            Prepared set ->
+              set >>= \case
+                InPieces p -> length . takeWhile isJust <$> sequence p.actions
+                _ -> fail "not pieces"
+            _ -> fail "not set up"
+      pieceCount [return items] `shouldReturn` 1
+      pieceCount [return (take 2 items), return (drop 2 items)] `shouldReturn` 2
     it "keeps the order of the head's fields, and works with a head of no field" $ do
       fmap B.toLazyByteString (written block [Opens (Head "x" 1), Inside 2, Inside 3])
         `shouldBe` Right "{\"name\":\"x\",\"height\":1,\"tx\":[2,3]}"

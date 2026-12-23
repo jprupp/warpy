@@ -306,9 +306,10 @@ forced l = evaluate (L.length l) >> return l
 -- before them ('placed'). The pages are read and their items encoded in
 -- as many threads as are read ahead; each page then waits for the one
 -- before it to leave the state of the writer, puts its separators in, and
--- leaves the state for the next. The page that finds the end closes the
--- value. A stream that is not of the form is an error: before the status,
--- answered as one; after it, the end of the connection.
+-- leaves the state for the next. The last page closes the value, or the
+-- page that finds the end, so that a stream of one page is one piece. A
+-- stream that is not of the form is an error: before the status, answered
+-- as one; after it, the end of the connection.
 placedBody :: JsonForm a -> Stream a -> Payload
 placedBody g = \case
   PagedEncoded n ps -> placedBody g (Paged n (map (fmap (fmap (map (.value)))) ps))
@@ -324,26 +325,29 @@ placedBody g = \case
             check (k == i)
             return st
           leave i st = atomically (writeTVar turn (i + 1, st))
-          page i p = do
+          page i lastPage p = do
             got <- p
             encodedItems <- traverse (traverse (\y -> (,) y <$> (orFail (bytesOf y) >>= itemBytes))) got
             waitFor i >>= \case
               Nothing -> leave i Nothing >> return Nothing
               Just s -> case encodedItems of
-                Nothing -> finish i s
+                Nothing -> closing i mempty s
                 Just items -> do
                   (out, s') <- orFail (placeAll s items)
-                  leave i (Just s')
-                  Just <$> forcedBytes out
-          finish i s = do
+                  if lastPage
+                    then closing i out s'
+                    else leave i (Just s') >> Just <$> forcedBytes out
+          -- the bytes given, then what closes the value
+          closing i out s = do
             end <- orFail (close s)
             leave i Nothing
-            Just <$> forcedBytes end
-          final i = waitFor i >>= maybe (return Nothing) (finish i)
-          actions = go 0 ps
-            where
-              go i [] = [final i]
-              go i (p : rest) = page i p : go (i + 1) rest
+            Just <$> forcedBytes (out <> end)
+          actions = case ps of
+            [] -> [waitFor 0 >>= maybe (return Nothing) (closing 0 mempty)]
+            _ -> go 0 ps
+          go i = \case
+            [] -> []
+            p : rest -> page i (null rest) p : go (i + 1) rest
       return (InPieces (Pieces opening mempty mempty n actions))
       where
         placeAll s0' = go mempty s0'
