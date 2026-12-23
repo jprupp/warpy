@@ -204,7 +204,7 @@ separated seps c =
   Codec
     { name = "List of " <> c.name,
       schema = described ("Separated by " <> T.pack (quotedSeps seps)) (array c.schema),
-      parse = \t -> case mapM c.parse (T.split (`elem` seps) t) of
+      parse = \t -> case mapM c.parse (splitAtAny seps t) of
         Right (x : xs) -> Right (x :| xs)
         Right [] -> Left "an empty list"
         Left why -> Left why,
@@ -220,11 +220,18 @@ separatedOrEmpty seps c =
   Codec
     { name = "List of " <> c.name,
       schema = described ("Separated by " <> T.pack (quotedSeps seps)) (array c.schema),
-      parse = mapM c.parse . filter (not . T.null) . T.split (`elem` seps),
+      parse = mapM c.parse . filter (not . T.null) . splitAtAny seps,
       render = T.intercalate (T.pack (take 1 seps)) . map c.render,
       refuse = firstRefusal c,
       examples = [take 1 c.examples | not (null c.examples)]
     }
+
+-- | A text cut at each of some characters, as @T.split (`elem` seps)@ cuts
+-- it. 'T.splitOn' looks for one character many bytes at a time, where
+-- 'T.split' asks about every character: that was a tenth of the time of a
+-- request with 100 addresses.
+splitAtAny :: [Char] -> Text -> [Text]
+splitAtAny seps t = foldl' (\parts c -> concatMap (T.splitOn (T.singleton c)) parts) [t] seps
 
 -- | Why the first item of a list that a codec refuses cannot be written.
 firstRefusal :: Codec a -> [a] -> Maybe Text

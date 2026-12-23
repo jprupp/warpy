@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `separated` and `separatedOrEmpty` cut a long list several times faster.
 - A call with an idempotent method (`GET`, `HEAD`, `PUT`, `DELETE`, `OPTIONS`,
   `TRACE`) is sent again on a new connection when the kept connection it was
   written on fails before any answer, as one that the server closed while it

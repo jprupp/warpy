@@ -7,7 +7,7 @@ import Data.Word (Word16, Word32)
 import Numeric.Natural (Natural)
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
-import Test.QuickCheck (NonNegative (..))
+import Test.QuickCheck (NonNegative (..), elements, forAll, listOf, (===))
 import Warpy
 
 spec :: Spec
@@ -18,6 +18,9 @@ spec = do
     prop "bool" $ \b -> roundTrips bool b
     prop "hex" $ \ws -> roundTrips hex (BS.pack ws)
     prop "separated" $ \w ws -> roundTrips (separated "|," (bounded "Word16")) ((w :: Word16) :| ws)
+    prop "cuts a list at each separator, and only there" $
+      forAll (T.pack <$> listOf (elements "ab|,é")) $ \t ->
+        (separatedOrEmpty "|," textCodec).parse t === Right (filter (not . T.null) (T.split (`elem` ("|," :: [Char])) t))
     prop "separatedOrEmpty" $ \ws -> roundTrips (separatedOrEmpty "|," (bounded "Word16")) (ws :: [Word16])
     prop "enumCodec" $ \b -> roundTrips (enumCodec "Bit" [("zero", False), ("one", True)] bit) b
     it "at the edges that random values meet by chance only" $ do
