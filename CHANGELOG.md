@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- YAML: `openApiYaml` and `toYaml`. An OpenAPI file is JSON only.
 - `Warpy.Tree.toValue`, the second way to write a tree as JSON, next to
   `toEncoding`. A tree that a caller needs as a `Value` is
   `decode (toJsonBytes tree)`. warpy has no `ToJSON` instance of its own and
