@@ -51,7 +51,7 @@ blocks = InField "blocks" (ArrayOfParts block)
 itemsOf :: [(Head, [Int])] -> [Part Head Int]
 itemsOf = concatMap (\(h, xs) -> Opens h : map Inside xs)
 
--- | The value that aeson writes for a list of objects.
+-- | The value that the instances write for a list of objects.
 valueOf :: [(Head, [Int])] -> A.Value
 valueOf bs =
   A.object
@@ -185,7 +185,7 @@ spec = do
       L.take 2000 (encodeJson (list intJson) ([1000 .. 5000] <> error "read before it is sent"))
         `shouldBe` L.take 2000 (encodeJson (list intJson) [1000 .. 5000])
   describe "an object of a head and a streamed field" $ do
-    it "is written as aeson writes it, whole and in pages" $
+    it "is written as the instances write it, whole and in pages" $
       property $ \(sizes :: [Positive Int]) (n :: Int) (xs :: [Int]) -> ioProperty $ do
         let items = Opens (Head "x" n) : map Inside xs
             expected = A.encode (A.object ["name" A..= ("x" :: Text), "height" A..= n, "tx" A..= xs])
@@ -210,7 +210,7 @@ spec = do
       fmap B.toLazyByteString (written block [Opens (Head "x" 1)])
         `shouldBe` Right "{\"name\":\"x\",\"height\":1,\"tx\":[]}"
   describe "objects in a list in a field" $ do
-    it "is written as aeson writes it, whole and in pages" $
+    it "is written as the instances write it, whole and in pages" $
       property $
         forAll genBlocks $ \bs -> \(sizes :: [Positive Int]) -> ioProperty $ do
           inOne <- sentBytes (FormJson blocks) (streamOf (itemsOf bs))
@@ -223,7 +223,7 @@ spec = do
           return $
             readIn n (FormJson blocks) out === Right (itemsOf bs)
               .&&. wholeItems (FormJson blocks) out === Right (itemsOf bs)
-              -- as aeson writes it, with its own order of fields
+              -- as the instances write it, with its own order of fields
               .&&. readIn n (FormJson blocks) (A.encode (valueOf bs)) === Right (itemsOf bs)
     it "is an empty list for no item" $
       sentBytes (FormJson blocks) (paged [2] []) `shouldReturn` "{\"blocks\":[]}"

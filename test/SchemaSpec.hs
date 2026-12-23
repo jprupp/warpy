@@ -119,9 +119,9 @@ spec = do
       isError (withFields [field "ok" string] base).shape
       isError (withFields [field "text" string] string).shape
   describe "JSON values" $ do
-    prop "a Boolean conforms and writes what aeson writes" $ \b ->
+    prop "a Boolean conforms and writes what the instance writes" $ \b ->
       conforms booleanJson b === [] .&&. A.encodingToLazyByteString (booleanJson.encode b) === A.encode b
-    prop "a nullable value conforms and writes what aeson writes for a Maybe" $ \m ->
+    prop "a nullable value conforms and writes what the instance writes for a Maybe" $ \m ->
       let j = nullableJson (aeson "Count" (integerBetween (Just 0) Nothing))
           n = fmap getNonNegative m :: Maybe Integer
        in conforms j n === []

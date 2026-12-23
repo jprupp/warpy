@@ -23,7 +23,7 @@ toyFile = valueOf <$> openApi toyInfo toyErrors (describedApi Main)
 withFile :: (A.Value -> Expectation) -> Expectation
 withFile act = either (expectationFailure . T.unpack . T.unlines) act toyFile
 
--- | The aeson value of a tree: what its JSON reads as, which forgets the
+-- | The value of a tree: what its JSON reads as, which forgets the
 -- order of the keys.
 valueOf :: Tree -> A.Value
 valueOf = either (error . ("valueOf: " <>)) id . A.eitherDecode . toJsonBytes

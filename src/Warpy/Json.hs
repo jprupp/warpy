@@ -10,7 +10,7 @@
 --
 -- = The encoder stays the application's
 --
--- A t'Json' holds the encoder that the application already has, an aeson
+-- A t'Json' holds the encoder that the application already has, an
 -- t'Encoding' written directly to bytes, and never makes a 'Value' on the
 -- way: a server of long answers spends most of its time encoding, and a
 -- 'Value' in between costs it twice. The decoder is a 'Value' parser, as
