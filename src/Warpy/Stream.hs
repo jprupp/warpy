@@ -257,22 +257,34 @@ framing = \case
   FormJson f -> jsonFraming f
   FormLines j ->
     let line b = b <> "\n"
-     in Framing mempty mempty mempty (foldMap (line . A.fromEncoding . j.encode)) (Just (foldMap line))
+     in Framing mempty mempty mempty (inGroups (\x -> j.encode x <> A.unsafeBytes "\n")) (Just (foldMap line))
   FormOctets -> Framing mempty mempty mempty (foldMap B.byteString) Nothing
   FormHex -> Framing mempty mempty mempty (foldMap B.byteStringHex) Nothing
   where
     jsonFraming :: JsonForm b -> Framing b
     jsonFraming = \case
-      ArrayOf j -> Framing "[" "," "]" (commaSeparated . map (A.fromEncoding . j.encode)) (Just commaSeparated)
+      ArrayOf j -> Framing "[" "," "]" (items j.encode) (Just commaSeparated)
       HexString -> Framing "\"" mempty "\"" (foldMap B.byteStringHex) Nothing
       InField k f ->
         let r = jsonFraming f
          in r {before = "{" <> A.fromEncoding (A.text k) <> ":" <> r.before, after = r.after <> "}"}
       Headed {} -> error "Warpy.Stream.framing: a Headed form is written by writerOf"
       ArrayOfParts _ -> error "Warpy.Stream.framing: an ArrayOfParts form is written by writerOf"
+    items enc = \case
+      [] -> mempty
+      x : xs -> A.fromEncoding (enc x) <> inGroups (\y -> A.unsafeBytes "," <> enc y) xs
     commaSeparated = \case
       [] -> mempty
       x : xs -> x <> foldMap ("," <>) xs
+
+-- | Items written one after the other, 64 in each buffer: an 'A.Encoding' is
+-- written whole, so one for each item would take a buffer for each, and one
+-- for all of them would hold a long list in memory before its first byte is
+-- sent.
+inGroups :: (a -> A.Encoding) -> [a] -> Builder
+inGroups enc = \case
+  [] -> mempty
+  xs -> let (now, later) = splitAt 64 xs in A.fromEncoding (foldMap enc now) <> inGroups enc later
 
 -- | Whether the separators of a JSON form depend on the items before
 -- them: a form with 'Headed' or 'ArrayOfParts', which 'writerOf' writes;

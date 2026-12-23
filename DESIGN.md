@@ -194,8 +194,8 @@ replaces the content type.
 
 **JSON is written from an `Encoding` of `Data.Bytewise.Json`.** A `Json a` (`Warpy.Json`)
 holds an encoder, a decoder from `Value`, a schema, a name and examples.
-The server writes the encoding straight to the body, chunk by chunk; it
-never builds a `Value`.
+The encoding is written straight to bytes, whole before the first is sent; the
+server never builds a `Value`. A list of a stream is written 64 items at a time.
 
 **A parameter chooses the form of an answer, not `Accept`.** An endpoint
 that answers JSON or, with `format=hex`, hexadecimal text, has the

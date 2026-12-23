@@ -122,9 +122,10 @@ nullableJson j =
 jsonExamples :: [a] -> Json a -> Json a
 jsonExamples xs j = j {examples = xs}
 
--- | The JSON text of a value.
+-- | The JSON text of a value, written whole when its first byte is read, in
+-- the buffers of its t'Encoding', without a copy.
 encodeJson :: Json a -> a -> L.ByteString
-encodeJson j = builtBytes . A.fromEncoding . j.encode
+encodeJson j = A.encodingToLazyByteString . j.encode
 
 -- | The bytes of an answer that is sent whole, in chunks of 2 kB, 4 kB and
 -- 8 kB, then of the 32 kB of a chunk of a lazy byte string.
