@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.2.0 (unreleased)
 
+### Added
+
+- `streamOfEncoded`: a list in hand whose items are already written as JSON. It
+  is answered as `streamOf` answers its list, and no item is encoded again.
+- `Warpy.Json.builtBytes`: the bytes of an answer that is sent whole, built in
+  chunks of 2, 4 and 8 kB, then of 32 kB. Its first 14 kB go out in one send
+  with the head, and a short answer takes no large buffer.
+
 ### Removed
 
 - `Warpy.Tree.toValue`, the second way to write a tree as JSON, next to
@@ -19,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `separated` and `separatedOrEmpty` cut a long list several times faster.
+- A stream of parts that has one page is one piece: its closing bytes no longer
+  go out on their own.
 - A call with an idempotent method (`GET`, `HEAD`, `PUT`, `DELETE`, `OPTIONS`,
   `TRACE`) is sent again on a new connection when the kept connection it was
   written on fails before any answer, as one that the server closed while it
