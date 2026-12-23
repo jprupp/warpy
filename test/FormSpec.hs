@@ -171,15 +171,12 @@ spec = do
           `shouldBe` (inHand.status, inHand.headers, bodyBytes inHand.body)
         bodyBytes inHand.body `shouldBe` Just (A.encode xs)
   describe "the bytes of an answer sent whole" $ do
-    it "come in chunks of 2 kB at first, each then twice as large, up to 32 kB" $ do
+    it "come in chunks of 2 kB, 4 kB and 8 kB, which the server sends together, then of 32 kB" $ do
       let sizes n = map BS.length (L.toChunks (builtBytes (B.lazyByteString (L.replicate n 97))))
       sizes 100 `shouldBe` [100]
-      take 1 (sizes 2048) `shouldBe` [2048]
-      let long = sizes 200000
-      sum long `shouldBe` 200000
-      take 1 long `shouldBe` [2048]
-      zipWith (\a b -> b <= 2 * a) long (drop 1 long) `shouldSatisfy` and
-      maximum long `shouldSatisfy` (<= 32768)
+      sizes 2048 `shouldBe` [2048]
+      sizes 14288 `shouldBe` [2048, 4080, 8160]
+      sizes 100000 `shouldBe` [2048, 4080, 8160, 32752, 32752, 20208]
   describe "an object of a head and a streamed field" $ do
     it "is written as aeson writes it, whole and in pages" $
       property $ \(sizes :: [Positive Int]) (n :: Int) (xs :: [Int]) -> ioProperty $ do

@@ -129,8 +129,7 @@ encodeJson :: Json a -> a -> L.ByteString
 encodeJson j = builtBytes . E.fromEncoding . j.encode
 
 -- | The bytes of an answer that is sent whole, in chunks of 2 kB, 4 kB and
--- so on, each twice the one before, up to the 32 kB of a chunk of a lazy
--- byte string.
+-- 8 kB, then of the 32 kB of a chunk of a lazy byte string.
 --
 -- Most answers of an API are under 2 kB, and a buffer of that size is taken
 -- from the block of the core that runs. The first buffer of
@@ -138,14 +137,26 @@ encodeJson j = builtBytes . E.fromEncoding . j.encode
 -- own to the runtime, taken under a lock that all cores share, and copied
 -- into a second one to trim it. Nothing is trimmed here: the answer is sent
 -- and dropped at once.
+--
+-- 'Data.ByteString.Builder.lazyByteString', with which the server writes
+-- the answer, copies a chunk of up to 8160 bytes behind what is there
+-- already, and a longer one is a send of its own. So the first three chunks
+-- are no longer than that and go out with the head of the answer, and what
+-- follows them is in as few chunks as can be.
 builtBytes :: Builder -> L.ByteString
 builtBytes = BE.toLazyByteStringWith growing L.empty
   where
     growing = BI.customStrategy next firstSize (\_ _ -> False)
     next = \case
       Nothing -> BI.newBuffer firstSize
-      Just (full, least) -> BI.newBuffer (max least (min BE.defaultChunkSize (2 * BI.bufferSize full)))
+      Just (full, least) -> BI.newBuffer (max least (sizeAfter (BI.bufferSize full)))
     firstSize = 2048
+    sizeAfter size
+      | size < BE.smallChunkSize = BE.smallChunkSize
+      | size < mostCopied = mostCopied
+      | otherwise = BE.defaultChunkSize
+    -- the longest chunk that is copied
+    mostCopied = 2 * BE.smallChunkSize
 
 -- | A value from JSON text, or why it is not one.
 decodeJson :: Json a -> L.ByteString -> Either Text a
