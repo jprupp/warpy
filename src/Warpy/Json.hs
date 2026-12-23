@@ -96,7 +96,7 @@ list j =
 booleanJson :: Json Bool
 booleanJson = Json "Boolean" boolean A.bool A.parseJSON [True, False]
 
--- | A value of a codec, or @null@ for 'Nothing': the bytes that 'toEncoding'
+-- | A value of a codec, or @null@ for 'Nothing': the bytes that @toEncoding@
 -- writes for a 'Maybe' of a type, when the codec writes what the type's
 -- instance does. The documentation shows @null@ and the codec's first
 -- example.
