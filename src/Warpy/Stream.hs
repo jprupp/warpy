@@ -52,6 +52,7 @@ module Warpy.Stream
     streamUntil,
     streamEncoded,
     streamOf,
+    streamOfEncoded,
     readingAhead,
     defaultReadAhead,
     drain,
@@ -106,6 +107,8 @@ data Stream a
   = -- | items in hand, sent as one body: a list that the handler has
     -- already read, or what 'Warpy.Client.callStrict' read
     InHand [a]
+  | -- | 'InHand', of items whose bytes are at hand: each a t'Encoded'
+    EncodedInHand [Encoded a]
   | -- | pages of items, each read by an action, so many read ahead of the
     -- network; an action that gives 'Nothing' ends the stream there, and
     -- the actions after it are not run
@@ -145,6 +148,13 @@ streamUntil = Paged defaultReadAhead
 streamOf :: [a] -> Stream a
 streamOf = InHand
 
+-- | 'streamOf' of items whose bytes are at hand: the answer is the one that
+-- 'streamOf' gives for the items, headers included, without encoding them
+-- again. For a list that one read has given whole; 'streamEncoded' is for one
+-- that comes in pages, and the server cannot tell that it is short.
+streamOfEncoded :: [Encoded a] -> Stream a
+streamOfEncoded = EncodedInHand
+
 -- | How many pages the server reads ahead of the network.
 readingAhead :: Int -> Stream a -> Stream a
 readingAhead n = \case
@@ -162,6 +172,7 @@ defaultReadAhead = 4
 drain :: Stream a -> IO [a]
 drain = \case
   InHand xs -> return xs
+  EncodedInHand xs -> return (map (.value) xs)
   Paged _ ps -> go ps
   PagedEncoded _ ps -> go (map (fmap (fmap (map (.value)))) ps)
   where

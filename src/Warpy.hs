@@ -46,5 +46,6 @@ import Warpy.Stream
     stream,
     streamEncoded,
     streamOf,
+    streamOfEncoded,
     streamUntil,
   )

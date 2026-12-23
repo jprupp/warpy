@@ -6,6 +6,7 @@
 module FormSpec (spec) where
 
 import Control.Exception (SomeException, try)
+import Control.Monad (forM_)
 import Data.Aeson qualified as A
 import Data.Aeson.Encoding qualified as E
 import Data.ByteString qualified as BS
@@ -78,6 +79,10 @@ sentBytes f s = payload ((streamed "application/json" "" string [] f).send s).bo
         sent <- go False p.actions
         return (B.toLazyByteString (p.before <> sent <> p.after))
 
+-- | The bytes of a stream that is sent whole, 'Nothing' if it is not.
+whole :: Form a -> Stream a -> Maybe L.ByteString
+whole f s = bodyBytes ((streamed "application/json" "" string [] f).send s).body
+
 -- | Items cut into pages of the sizes given, in turn, with empty pages
 -- between.
 paged :: [Int] -> [a] -> Stream a
@@ -143,16 +148,45 @@ spec = do
         `shouldReturn` "{\"result\":\"0102ff\"}"
       sentBytes (FormJson block) (streamEncoded [return [Encoded "x" (Opens (Head "x" 1)), Encoded "y" (Inside 2)]])
         `shouldReturn` "{\"name\":\"x\",\"height\":1,\"tx\":[2]}"
-    it "are their values when drained" $
+    it "are their values when drained" $ do
       drain (readingAhead 1 (streamEncoded [return [at 1, at 2], return [at 3]])) `shouldReturn` [1, 2, 3]
+      drain (readingAhead 1 (streamOfEncoded [at 1, at 2, at 3])) `shouldReturn` [1, 2, 3]
+    it "go out as they are in one body, for a list in hand" $ do
+      whole (FormJson (ArrayOf intJson)) (streamOfEncoded [at 1, at 2, at 3]) `shouldBe` Just "[10,20,30]"
+      whole (FormJson (ArrayOf intJson)) (streamOfEncoded []) `shouldBe` Just "[]"
+      whole (FormLines intJson) (streamOfEncoded [at 1, at 2]) `shouldBe` Just "10\n20\n"
+      whole (FormJson (InField "result" (ArrayOf intJson))) (streamOfEncoded [at 1]) `shouldBe` Just "{\"result\":[10]}"
+    it "are written from their values in one body where the form does not write JSON items" $ do
+      whole FormHex (streamOfEncoded [Encoded "x" "\1\2", Encoded "y" "\255"]) `shouldBe` Just "0102ff"
+      whole (FormJson block) (streamOfEncoded [Encoded "x" (Opens (Head "x" 1)), Encoded "y" (Inside 2)])
+        `shouldBe` Just "{\"name\":\"x\",\"height\":1,\"tx\":[2]}"
+    it "make the answer of a list in hand, of any length" $
+      forM_ [0, 1, 511, 512, 513, 1600, 4000, 30000] $ \n -> do
+        let xs = [1000 .. 999 + n]
+            answer s = (jsonList intJson).send s
+            inHand = answer (streamOf xs)
+            encoded = answer (streamOfEncoded [Encoded (B.intDec x) x | x <- xs])
+        (encoded.status, encoded.headers, bodyBytes encoded.body)
+          `shouldBe` (inHand.status, inHand.headers, bodyBytes inHand.body)
+        bodyBytes inHand.body `shouldBe` Just (A.encode xs)
+  describe "the bytes of an answer sent whole" $ do
+    it "come in chunks of 2 kB at first, each then twice as large, up to 32 kB" $ do
+      let sizes n = map BS.length (L.toChunks (builtBytes (B.lazyByteString (L.replicate n 97))))
+      sizes 100 `shouldBe` [100]
+      take 1 (sizes 2048) `shouldBe` [2048]
+      let long = sizes 200000
+      sum long `shouldBe` 200000
+      take 1 long `shouldBe` [2048]
+      zipWith (\a b -> b <= 2 * a) long (drop 1 long) `shouldSatisfy` and
+      maximum long `shouldSatisfy` (<= 32768)
   describe "an object of a head and a streamed field" $ do
     it "is written as aeson writes it, whole and in pages" $
       property $ \(sizes :: [Positive Int]) (n :: Int) (xs :: [Int]) -> ioProperty $ do
         let items = Opens (Head "x" n) : map Inside xs
             expected = A.encode (A.object ["name" A..= ("x" :: Text), "height" A..= n, "tx" A..= xs])
-        whole <- sentBytes (FormJson block) (streamOf items)
+        inOne <- sentBytes (FormJson block) (streamOf items)
         inPages <- sentBytes (FormJson block) (paged (map getPositive sizes) items)
-        return (A.decode whole === Just (A.decode expected :: Maybe A.Value) .&&. inPages === whole)
+        return (A.decode inOne === Just (A.decode expected :: Maybe A.Value) .&&. inPages === inOne)
     it "keeps the order of the head's fields, and works with a head of no field" $ do
       fmap B.toLazyByteString (written block [Opens (Head "x" 1), Inside 2, Inside 3])
         `shouldBe` Right "{\"name\":\"x\",\"height\":1,\"tx\":[2,3]}"
@@ -164,9 +198,9 @@ spec = do
     it "is written as aeson writes it, whole and in pages" $
       property $
         forAll genBlocks $ \bs -> \(sizes :: [Positive Int]) -> ioProperty $ do
-          whole <- sentBytes (FormJson blocks) (streamOf (itemsOf bs))
+          inOne <- sentBytes (FormJson blocks) (streamOf (itemsOf bs))
           inPages <- sentBytes (FormJson blocks) (paged (map getPositive sizes) (itemsOf bs))
-          return (A.decode whole === Just (valueOf bs) .&&. inPages === whole)
+          return (A.decode inOne === Just (valueOf bs) .&&. inPages === inOne)
     it "is read back, in chunks of any size and whole" $
       property $
         forAll genBlocks $ \bs -> \(Positive n) -> ioProperty $ do

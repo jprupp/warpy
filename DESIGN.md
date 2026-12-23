@@ -213,7 +213,8 @@ read and read the same way, in constant memory.
 `stream` (a list of actions), `streamUntil` (an action may give `Nothing`,
 which ends the stream: later actions are not run, those running ahead are
 cancelled, and the closing bytes are written; the list may be infinite),
-`streamOf` (items in hand) and `streamEncoded` (below).
+`streamOf` (items in hand, sent as one body), and the same two of items
+whose bytes are at hand, `streamEncoded` and `streamOfEncoded` (below).
 
 **Reading ahead.** The server runs the first action before it sends the
 status, so an error there is still answered with its status. It then reads
@@ -247,7 +248,8 @@ status, a cut connection after.
 
 **Bytes at hand.** When a handler holds the bytes the codec would write
 (a transaction stored serialized, whose JSON is their hexadecimal),
-`streamEncoded` takes `Encoded` items: those bytes and the item, lazy.
+`streamEncoded` takes pages of `Encoded` items, and `streamOfEncoded` a list
+of them in hand: those bytes and the item, lazy.
 Arrays and lines send the bytes; other forms, and `drain`, use the item.
 The stream's type is unchanged. That the bytes match the codec is the
 handler's promise, for the application's tests to check.

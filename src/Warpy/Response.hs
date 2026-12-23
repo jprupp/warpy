@@ -104,7 +104,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Network.HTTP.Types (ResponseHeaders, Status, hContentType, status200)
 import Warpy.Codec (Codec (..))
-import Warpy.Json (Json (..), decodeJson, encodeJson, list)
+import Warpy.Json (Json (..), builtBytes, decodeJson, encodeJson, list)
 import Warpy.Schema (Schema)
 import Warpy.Stream
   ( Encoded (..),
@@ -236,13 +236,14 @@ jsonLinesStrict j =
   Response
     { outcomes = [Outcome status200 "Success: one JSON value a line, each as the schema says" ct j.schema (examplesOf j)],
       headerDocs = [],
-      send = \xs -> Outgoing status200 [(hContentType, ct)] (Bytes (foldMap (\x -> encodeJson j x <> "\n") xs)),
+      send = \xs -> Outgoing status200 [(hContentType, ct)] (bodyOf (InHand xs)),
       receive = \st got bs ->
         if st == status200 && maybe True (sameType ct) got then Just (wholeItems (FormLines j) bs) else Nothing,
       streaming = NotAStream
     }
   where
     ct = "application/x-ndjson"
+    bodyOf = framedBody (framing (FormLines j))
 
 -- | A JSON value made of a stream of items, as @application\/json@,
 -- documented with the schema and examples of the codec of the whole
@@ -280,24 +281,26 @@ streamed ct d s xs f =
 -- | The body of a stream whose separators the forms of 'framing' give.
 framedBody :: Framing a -> Stream a -> Payload
 framedBody fr = \case
-  InHand ys -> Bytes (B.toLazyByteString (fr.before <> fr.page ys <> fr.after))
+  InHand ys -> whole (fr.page ys)
+  -- the bytes at hand go out as they are, where the form writes JSON items
+  EncodedInHand ys -> whole (encodedPage ys)
   -- each page is encoded by its action, to its last byte, in the thread
   -- that reads it: pages read ahead are encoded on as many cores
-  Paged n ps -> InPieces (Pieces fr.before fr.between fr.after n (map (>>= traverse (encoded . fr.page)) ps))
-  -- the bytes at hand go out as they are, where the form writes JSON items
-  PagedEncoded n ps ->
-    let page = maybe (fr.page . map (.value)) (. map (.bytes)) fr.pageOfJson
-     in InPieces (Pieces fr.before fr.between fr.after n (map (>>= traverse (encoded . page)) ps))
+  Paged n ps -> inPieces n (map (fmap (fmap fr.page)) ps)
+  PagedEncoded n ps -> inPieces n (map (fmap (fmap encodedPage)) ps)
   where
-    encoded = forcedBytes
+    whole items = Bytes (builtBytes (fr.before <> items <> fr.after))
+    inPieces n ps = InPieces (Pieces fr.before fr.between fr.after n (map (>>= traverse forcedBytes) ps))
+    encodedPage = maybe (fr.page . map (.value)) (. map (.bytes)) fr.pageOfJson
 
 -- | The bytes of a builder, built whole before they are given: so that the
 -- thread that reads a page also encodes it.
 forcedBytes :: Builder -> IO L.ByteString
-forcedBytes b = do
-  let l = B.toLazyByteString b
-  _ <- evaluate (L.length l)
-  return l
+forcedBytes = forced . builtBytes
+
+-- | Lazy bytes, made whole.
+forced :: L.ByteString -> IO L.ByteString
+forced l = evaluate (L.length l) >> return l
 
 -- | The body of a stream of a form whose separators depend on the items
 -- before them ('placed'). The pages are read and their items encoded in
@@ -309,7 +312,8 @@ forcedBytes b = do
 placedBody :: JsonForm a -> Stream a -> Payload
 placedBody g = \case
   PagedEncoded n ps -> placedBody g (Paged n (map (fmap (fmap (map (.value)))) ps))
-  InHand ys -> either (error . notOfForm) (Bytes . B.toLazyByteString) (written g ys)
+  EncodedInHand ys -> placedBody g (InHand (map (.value) ys))
+  InHand ys -> either (error . notOfForm) (Bytes . builtBytes) (written g ys)
   Paged n ps -> case writerOf g of
     Writer opening s0 bytesOf place close -> Prepared $ do
       -- how many pages have placed their items, and the state they left;
@@ -322,7 +326,7 @@ placedBody g = \case
           leave i st = atomically (writeTVar turn (i + 1, st))
           page i p = do
             got <- p
-            encodedItems <- traverse (traverse (\y -> (,) y <$> (orFail (bytesOf y) >>= forcedBytes))) got
+            encodedItems <- traverse (traverse (\y -> (,) y <$> (orFail (bytesOf y) >>= itemBytes))) got
             waitFor i >>= \case
               Nothing -> leave i Nothing >> return Nothing
               Just s -> case encodedItems of
@@ -350,6 +354,8 @@ placedBody g = \case
               go (acc <> sep <> B.lazyByteString b) s' rest
   where
     orFail = either (throwIO . userError . notOfForm) return
+    -- trimmed: a page holds the bytes of all its items, which may be small
+    itemBytes = forced . B.toLazyByteString
 
 -- | Why a stream cannot be written.
 notOfForm :: Text -> String

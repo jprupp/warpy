@@ -37,6 +37,7 @@ module Warpy.Json
 
     -- * Using one
     encodeJson,
+    builtBytes,
     decodeJson,
     decodeJsonValue,
 
@@ -49,6 +50,9 @@ import Data.Aeson (Encoding, FromJSON, ToJSON, Value)
 import Data.Aeson qualified as A
 import Data.Aeson.Encoding qualified as E
 import Data.Aeson.Types (Parser, parseEither)
+import Data.ByteString.Builder (Builder)
+import Data.ByteString.Builder.Extra qualified as BE
+import Data.ByteString.Builder.Internal qualified as BI
 import Data.ByteString.Lazy qualified as L
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -122,7 +126,26 @@ jsonExamples xs j = j {examples = xs}
 
 -- | The JSON text of a value.
 encodeJson :: Json a -> a -> L.ByteString
-encodeJson j = E.encodingToLazyByteString . j.encode
+encodeJson j = builtBytes . E.fromEncoding . j.encode
+
+-- | The bytes of an answer that is sent whole, in chunks of 2 kB, 4 kB and
+-- so on, each twice the one before, up to the 32 kB of a chunk of a lazy
+-- byte string.
+--
+-- Most answers of an API are under 2 kB, and a buffer of that size is taken
+-- from the block of the core that runs. The first buffer of
+-- 'Data.ByteString.Builder.toLazyByteString', of 4 kB, is an object of its
+-- own to the runtime, taken under a lock that all cores share, and copied
+-- into a second one to trim it. Nothing is trimmed here: the answer is sent
+-- and dropped at once.
+builtBytes :: Builder -> L.ByteString
+builtBytes = BE.toLazyByteStringWith growing L.empty
+  where
+    growing = BI.customStrategy next firstSize (\_ _ -> False)
+    next = \case
+      Nothing -> BI.newBuffer firstSize
+      Just (full, least) -> BI.newBuffer (max least (min BE.defaultChunkSize (2 * BI.bufferSize full)))
+    firstSize = 2048
 
 -- | A value from JSON text, or why it is not one.
 decodeJson :: Json a -> L.ByteString -> Either Text a
