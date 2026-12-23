@@ -41,6 +41,8 @@ extra-source-files:
     test/data/test-ca.pem
     test/data/test-server-key.pem
     test/data/test-server.pem
+    test/data/json-read.txt
+    test/data/json-written.txt
 
 source-repository head
   type: git
@@ -107,6 +109,7 @@ test-suite spec
       EndpointSpec
       FormSpec
       OpenApiSpec
+      RecordSpec
       RecoverySpec
       RpcSpec
       SchemaSpec

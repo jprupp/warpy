@@ -1,0 +1,1649 @@
+Int	0	=0
+Int	-0	=0
+Int	1	=1
+Int	-1	=-1
+Int	1.0	=1
+Int	1.00	=1
+Int	10e-1	=1
+Int	1e0	=1
+Int	1e3	=1000
+Int	1E3	=1000
+Int	1e+3	=1000
+Int	1.5	refused
+Int	1e-1	refused
+Int	0.0	=0
+Int	0e5	=0
+Int	1E400	refused
+Int	1e1024	refused
+Int	-1e1024	refused
+Int	1e1025	refused
+Int	1e-400	refused
+Int	01	refused
+Int	-01	refused
+Int	+1	refused
+Int	.5	refused
+Int	1.	refused
+Int	1e	refused
+Int	1e+	refused
+Int	-	refused
+Int	0x10	refused
+Int	NaN	refused
+Int	Infinity	refused
+Int	"1"	refused
+Int	"1.0"	refused
+Int	""	refused
+Int	true	refused
+Int	null	refused
+Int	[]	refused
+Int	[1]	refused
+Int	{}	refused
+Int	2147483648	=2147483648
+Int	4294967295	=4294967295
+Int	4294967296	=4294967296
+Int	9007199254740993	=9007199254740993
+Int	9223372036854775807	=9223372036854775807
+Int	9223372036854775808	refused
+Int	-9223372036854775808	=-9223372036854775808
+Int	-9223372036854775809	refused
+Int	18446744073709551615	refused
+Int	18446744073709551616	refused
+Int	18446744073709551615.0	refused
+Int	1.8446744073709551615e19	refused
+Int	123456789012345678901234567890	refused
+Int	0.1	refused
+Int	0.30000000000000004	refused
+Int	1.7976931348623157e308	refused
+Int	1.7976931348623159e308	refused
+Int	5e-324	refused
+Int	1e22	refused
+Int	 1	=1
+Int	1 	=1
+Int	%09%0d%0a 1%09%0d%0a 	=1
+Int	1 2	refused
+Int	1,	refused
+Int	1]	refused
+Int	%c2%a01	refused
+Int	%0c1	refused
+Int		refused
+Int	  	refused
+Int	%ef%bb%bf1	refused
+Int	/**/1	refused
+Int	1//	refused
+Word32	0	=0
+Word32	-0	=0
+Word32	1	=1
+Word32	-1	refused
+Word32	1.0	=1
+Word32	1.00	=1
+Word32	10e-1	=1
+Word32	1e0	=1
+Word32	1e3	=1000
+Word32	1E3	=1000
+Word32	1e+3	=1000
+Word32	1.5	refused
+Word32	1e-1	refused
+Word32	0.0	=0
+Word32	0e5	=0
+Word32	1E400	refused
+Word32	1e1024	refused
+Word32	-1e1024	refused
+Word32	1e1025	refused
+Word32	1e-400	refused
+Word32	01	refused
+Word32	-01	refused
+Word32	+1	refused
+Word32	.5	refused
+Word32	1.	refused
+Word32	1e	refused
+Word32	1e+	refused
+Word32	-	refused
+Word32	0x10	refused
+Word32	NaN	refused
+Word32	Infinity	refused
+Word32	"1"	refused
+Word32	"1.0"	refused
+Word32	""	refused
+Word32	true	refused
+Word32	null	refused
+Word32	[]	refused
+Word32	[1]	refused
+Word32	{}	refused
+Word32	2147483648	=2147483648
+Word32	4294967295	=4294967295
+Word32	4294967296	refused
+Word32	9007199254740993	refused
+Word32	9223372036854775807	refused
+Word32	9223372036854775808	refused
+Word32	-9223372036854775808	refused
+Word32	-9223372036854775809	refused
+Word32	18446744073709551615	refused
+Word32	18446744073709551616	refused
+Word32	18446744073709551615.0	refused
+Word32	1.8446744073709551615e19	refused
+Word32	123456789012345678901234567890	refused
+Word32	0.1	refused
+Word32	0.30000000000000004	refused
+Word32	1.7976931348623157e308	refused
+Word32	1.7976931348623159e308	refused
+Word32	5e-324	refused
+Word32	1e22	refused
+Word32	 1	=1
+Word32	1 	=1
+Word32	%09%0d%0a 1%09%0d%0a 	=1
+Word32	1 2	refused
+Word32	1,	refused
+Word32	1]	refused
+Word32	%c2%a01	refused
+Word32	%0c1	refused
+Word32		refused
+Word32	  	refused
+Word32	%ef%bb%bf1	refused
+Word32	/**/1	refused
+Word32	1//	refused
+Word64	0	=0
+Word64	-0	=0
+Word64	1	=1
+Word64	-1	refused
+Word64	1.0	=1
+Word64	1.00	=1
+Word64	10e-1	=1
+Word64	1e0	=1
+Word64	1e3	=1000
+Word64	1E3	=1000
+Word64	1e+3	=1000
+Word64	1.5	refused
+Word64	1e-1	refused
+Word64	0.0	=0
+Word64	0e5	=0
+Word64	1E400	refused
+Word64	1e1024	refused
+Word64	-1e1024	refused
+Word64	1e1025	refused
+Word64	1e-400	refused
+Word64	01	refused
+Word64	-01	refused
+Word64	+1	refused
+Word64	.5	refused
+Word64	1.	refused
+Word64	1e	refused
+Word64	1e+	refused
+Word64	-	refused
+Word64	0x10	refused
+Word64	NaN	refused
+Word64	Infinity	refused
+Word64	"1"	refused
+Word64	"1.0"	refused
+Word64	""	refused
+Word64	true	refused
+Word64	null	refused
+Word64	[]	refused
+Word64	[1]	refused
+Word64	{}	refused
+Word64	2147483648	=2147483648
+Word64	4294967295	=4294967295
+Word64	4294967296	=4294967296
+Word64	9007199254740993	=9007199254740993
+Word64	9223372036854775807	=9223372036854775807
+Word64	9223372036854775808	=9223372036854775808
+Word64	-9223372036854775808	refused
+Word64	-9223372036854775809	refused
+Word64	18446744073709551615	=18446744073709551615
+Word64	18446744073709551616	refused
+Word64	18446744073709551615.0	=18446744073709551615
+Word64	1.8446744073709551615e19	=18446744073709551615
+Word64	123456789012345678901234567890	refused
+Word64	0.1	refused
+Word64	0.30000000000000004	refused
+Word64	1.7976931348623157e308	refused
+Word64	1.7976931348623159e308	refused
+Word64	5e-324	refused
+Word64	1e22	refused
+Word64	 1	=1
+Word64	1 	=1
+Word64	%09%0d%0a 1%09%0d%0a 	=1
+Word64	1 2	refused
+Word64	1,	refused
+Word64	1]	refused
+Word64	%c2%a01	refused
+Word64	%0c1	refused
+Word64		refused
+Word64	  	refused
+Word64	%ef%bb%bf1	refused
+Word64	/**/1	refused
+Word64	1//	refused
+Natural	0	=0
+Natural	-0	=0
+Natural	1	=1
+Natural	-1	refused
+Natural	1.0	=1
+Natural	1.00	=1
+Natural	10e-1	=1
+Natural	1e0	=1
+Natural	1e3	=1000
+Natural	1E3	=1000
+Natural	1e+3	=1000
+Natural	1.5	refused
+Natural	1e-1	refused
+Natural	0.0	=0
+Natural	0e5	=0
+Natural	1E400	=10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Natural	1e1024	=10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Natural	-1e1024	refused
+Natural	1e1025	refused
+Natural	1e-400	refused
+Natural	01	refused
+Natural	-01	refused
+Natural	+1	refused
+Natural	.5	refused
+Natural	1.	refused
+Natural	1e	refused
+Natural	1e+	refused
+Natural	-	refused
+Natural	0x10	refused
+Natural	NaN	refused
+Natural	Infinity	refused
+Natural	"1"	refused
+Natural	"1.0"	refused
+Natural	""	refused
+Natural	true	refused
+Natural	null	refused
+Natural	[]	refused
+Natural	[1]	refused
+Natural	{}	refused
+Natural	2147483648	=2147483648
+Natural	4294967295	=4294967295
+Natural	4294967296	=4294967296
+Natural	9007199254740993	=9007199254740993
+Natural	9223372036854775807	=9223372036854775807
+Natural	9223372036854775808	=9223372036854775808
+Natural	-9223372036854775808	refused
+Natural	-9223372036854775809	refused
+Natural	18446744073709551615	=18446744073709551615
+Natural	18446744073709551616	=18446744073709551616
+Natural	18446744073709551615.0	=18446744073709551615
+Natural	1.8446744073709551615e19	=18446744073709551615
+Natural	123456789012345678901234567890	=123456789012345678901234567890
+Natural	0.1	refused
+Natural	0.30000000000000004	refused
+Natural	1.7976931348623157e308	=179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Natural	1.7976931348623159e308	=179769313486231590000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Natural	5e-324	refused
+Natural	1e22	=10000000000000000000000
+Natural	 1	=1
+Natural	1 	=1
+Natural	%09%0d%0a 1%09%0d%0a 	=1
+Natural	1 2	refused
+Natural	1,	refused
+Natural	1]	refused
+Natural	%c2%a01	refused
+Natural	%0c1	refused
+Natural		refused
+Natural	  	refused
+Natural	%ef%bb%bf1	refused
+Natural	/**/1	refused
+Natural	1//	refused
+Integer	0	=0
+Integer	-0	=0
+Integer	1	=1
+Integer	-1	=-1
+Integer	1.0	=1
+Integer	1.00	=1
+Integer	10e-1	=1
+Integer	1e0	=1
+Integer	1e3	=1000
+Integer	1E3	=1000
+Integer	1e+3	=1000
+Integer	1.5	refused
+Integer	1e-1	refused
+Integer	0.0	=0
+Integer	0e5	=0
+Integer	1E400	=10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Integer	1e1024	=10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Integer	-1e1024	=-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Integer	1e1025	refused
+Integer	1e-400	refused
+Integer	01	refused
+Integer	-01	refused
+Integer	+1	refused
+Integer	.5	refused
+Integer	1.	refused
+Integer	1e	refused
+Integer	1e+	refused
+Integer	-	refused
+Integer	0x10	refused
+Integer	NaN	refused
+Integer	Infinity	refused
+Integer	"1"	refused
+Integer	"1.0"	refused
+Integer	""	refused
+Integer	true	refused
+Integer	null	refused
+Integer	[]	refused
+Integer	[1]	refused
+Integer	{}	refused
+Integer	2147483648	=2147483648
+Integer	4294967295	=4294967295
+Integer	4294967296	=4294967296
+Integer	9007199254740993	=9007199254740993
+Integer	9223372036854775807	=9223372036854775807
+Integer	9223372036854775808	=9223372036854775808
+Integer	-9223372036854775808	=-9223372036854775808
+Integer	-9223372036854775809	=-9223372036854775809
+Integer	18446744073709551615	=18446744073709551615
+Integer	18446744073709551616	=18446744073709551616
+Integer	18446744073709551615.0	=18446744073709551615
+Integer	1.8446744073709551615e19	=18446744073709551615
+Integer	123456789012345678901234567890	=123456789012345678901234567890
+Integer	0.1	refused
+Integer	0.30000000000000004	refused
+Integer	1.7976931348623157e308	=179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Integer	1.7976931348623159e308	=179769313486231590000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Integer	5e-324	refused
+Integer	1e22	=10000000000000000000000
+Integer	 1	=1
+Integer	1 	=1
+Integer	%09%0d%0a 1%09%0d%0a 	=1
+Integer	1 2	refused
+Integer	1,	refused
+Integer	1]	refused
+Integer	%c2%a01	refused
+Integer	%0c1	refused
+Integer		refused
+Integer	  	refused
+Integer	%ef%bb%bf1	refused
+Integer	/**/1	refused
+Integer	1//	refused
+Double	0	=0.0
+Double	-0	=0.0
+Double	1	=1.0
+Double	-1	=-1.0
+Double	1.0	=1.0
+Double	1.00	=1.0
+Double	10e-1	=1.0
+Double	1e0	=1.0
+Double	1e3	=1000.0
+Double	1E3	=1000.0
+Double	1e+3	=1000.0
+Double	1.5	=1.5
+Double	1e-1	=0.1
+Double	0.0	=0.0
+Double	0e5	=0.0
+Double	1E400	="+inf"
+Double	1e1024	="+inf"
+Double	-1e1024	="-inf"
+Double	1e1025	="+inf"
+Double	1e-400	=0.0
+Double	01	refused
+Double	-01	refused
+Double	+1	refused
+Double	.5	refused
+Double	1.	refused
+Double	1e	refused
+Double	1e+	refused
+Double	-	refused
+Double	0x10	refused
+Double	NaN	refused
+Double	Infinity	refused
+Double	"1"	refused
+Double	"1.0"	refused
+Double	""	refused
+Double	true	refused
+Double	null	=null
+Double	[]	refused
+Double	[1]	refused
+Double	{}	refused
+Double	2147483648	=2.147483648e9
+Double	4294967295	=4.294967295e9
+Double	4294967296	=4.294967296e9
+Double	9007199254740993	=9.007199254740992e15
+Double	9223372036854775807	=9.223372036854776e18
+Double	9223372036854775808	=9.223372036854776e18
+Double	-9223372036854775808	=-9.223372036854776e18
+Double	-9223372036854775809	=-9.223372036854776e18
+Double	18446744073709551615	=1.8446744073709552e19
+Double	18446744073709551616	=1.8446744073709552e19
+Double	18446744073709551615.0	=1.8446744073709552e19
+Double	1.8446744073709551615e19	=1.8446744073709552e19
+Double	123456789012345678901234567890	=1.2345678901234568e29
+Double	0.1	=0.1
+Double	0.30000000000000004	=0.30000000000000004
+Double	1.7976931348623157e308	=1.7976931348623157e308
+Double	1.7976931348623159e308	="+inf"
+Double	5e-324	=5.0e-324
+Double	1e22	=1.0e22
+Double	 1	=1.0
+Double	1 	=1.0
+Double	%09%0d%0a 1%09%0d%0a 	=1.0
+Double	1 2	refused
+Double	1,	refused
+Double	1]	refused
+Double	%c2%a01	refused
+Double	%0c1	refused
+Double		refused
+Double	  	refused
+Double	%ef%bb%bf1	refused
+Double	/**/1	refused
+Double	1//	refused
+Value	0	=0
+Value	-0	=0
+Value	1	=1
+Value	-1	=-1
+Value	1.0	=1.0
+Value	1.00	=1.0
+Value	10e-1	=1.0
+Value	1e0	=1
+Value	1e3	=1000
+Value	1E3	=1000
+Value	1e+3	=1000
+Value	1.5	=1.5
+Value	1e-1	=0.1
+Value	0.0	=0.0
+Value	0e5	=0
+Value	1E400	=10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Value	1e1024	=10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Value	-1e1024	=-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Value	1e1025	=1.0e1025
+Value	1e-400	=1.0e-400
+Value	01	refused
+Value	-01	refused
+Value	+1	refused
+Value	.5	refused
+Value	1.	refused
+Value	1e	refused
+Value	1e+	refused
+Value	-	refused
+Value	0x10	refused
+Value	NaN	refused
+Value	Infinity	refused
+Value	"1"	="1"
+Value	"1.0"	="1.0"
+Value	""	=""
+Value	true	=true
+Value	null	=null
+Value	[]	=[]
+Value	[1]	=[1]
+Value	{}	={}
+Value	2147483648	=2147483648
+Value	4294967295	=4294967295
+Value	4294967296	=4294967296
+Value	9007199254740993	=9007199254740993
+Value	9223372036854775807	=9223372036854775807
+Value	9223372036854775808	=9223372036854775808
+Value	-9223372036854775808	=-9223372036854775808
+Value	-9223372036854775809	=-9223372036854775809
+Value	18446744073709551615	=18446744073709551615
+Value	18446744073709551616	=18446744073709551616
+Value	18446744073709551615.0	=1.8446744073709551615e19
+Value	1.8446744073709551615e19	=18446744073709551615
+Value	123456789012345678901234567890	=123456789012345678901234567890
+Value	0.1	=0.1
+Value	0.30000000000000004	=0.30000000000000004
+Value	1.7976931348623157e308	=179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Value	1.7976931348623159e308	=179769313486231590000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Value	5e-324	=5.0e-324
+Value	1e22	=10000000000000000000000
+Value	 1	=1
+Value	1 	=1
+Value	%09%0d%0a 1%09%0d%0a 	=1
+Value	1 2	refused
+Value	1,	refused
+Value	1]	refused
+Value	%c2%a01	refused
+Value	%0c1	refused
+Value		refused
+Value	  	refused
+Value	%ef%bb%bf1	refused
+Value	/**/1	refused
+Value	1//	refused
+Value	1e1000000000	=1.0e1000000000
+Value	1e-1000000000	=1.0e-1000000000
+Value	-1E400	=-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Text	""	=""
+Text	"a"	="a"
+Text	"\"\\\/\b\f\n\r\t"	="\"\\/\u0008\u000c\n\r\t"
+Text	"\u0041\u00e9\u20AC\u20ac"	="A%c3%a9%e2%82%ac%e2%82%ac"
+Text	"\ud83d\ude00"	="%f0%9f%98%80"
+Text	"\uD83D\uDE00"	="%f0%9f%98%80"
+Text	"\ud83d"	refused
+Text	"\ude00"	refused
+Text	"\ude00\ud83d"	refused
+Text	"\ud83dx"	refused
+Text	"\ud83d\u0041"	refused
+Text	"\ud83d\ud83d\ude00"	refused
+Text	"\u0000"	="\u0000"
+Text	"\u12"	refused
+Text	"\u12g4"	refused
+Text	"\x41"	refused
+Text	"\'"	refused
+Text	"\U0041"	refused
+Text	"\	refused
+Text	"\"	refused
+Text	"%c3%a9%e2%82%ac%f0%9f%98%80%f4%8f%bf%bf"	="%c3%a9%e2%82%ac%f0%9f%98%80%f4%8f%bf%bf"
+Text	"%ff"	refused
+Text	"%c3"	refused
+Text	"%c0%80"	refused
+Text	"%ed%a0%bd"	refused
+Text	"%f4%90%80%80"	refused
+Text	"%00"	refused
+Text	"%01"	refused
+Text	"%09"	refused
+Text	"%0a"	refused
+Text	"%1f"	refused
+Text	"%7f"	="%7f"
+Text	"a	refused
+Text	a"	refused
+Text	'a'	refused
+Text	"a" 	="a"
+Text	"a"b	refused
+Text	"a""b"	refused
+Text	1	refused
+Text	true	refused
+Text	null	refused
+Text	["a"]	refused
+Text	nul	refused
+Text	nulll	refused
+Text	Null	refused
+Text	NULL	refused
+Text	true false	refused
+Text	tru	refused
+Text	True	refused
+Text	 "a"	="a"
+Text	"%e2%80%a8"	="%e2%80%a8"
+Text	"%ef%bb%bf"	="%ef%bb%bf"
+Maybe Text	""	=""
+Maybe Text	"a"	="a"
+Maybe Text	"\"\\\/\b\f\n\r\t"	="\"\\/\u0008\u000c\n\r\t"
+Maybe Text	null	=null
+Maybe Text	 null 	=null
+Maybe Text	1	refused
+Maybe Text	nul	refused
+Maybe Text	{}	refused
+Maybe Text	[]	refused
+Value	"a"	="a"
+Value	"\"\\\/\b\f\n\r\t"	="\"\\/\u0008\u000c\n\r\t"
+Value	"\u0041\u00e9\u20AC\u20ac"	="A%c3%a9%e2%82%ac%e2%82%ac"
+Value	"\ud83d\ude00"	="%f0%9f%98%80"
+Value	"\uD83D\uDE00"	="%f0%9f%98%80"
+Value	"\ud83d"	refused
+Value	"\ude00"	refused
+Value	"\ude00\ud83d"	refused
+Value	"\ud83dx"	refused
+Value	"\ud83d\u0041"	refused
+Value	"\ud83d\ud83d\ude00"	refused
+Value	"\u0000"	="\u0000"
+Value	"\u12"	refused
+Value	"\u12g4"	refused
+Value	"\x41"	refused
+Value	"\'"	refused
+Value	"\U0041"	refused
+Value	"\	refused
+Value	"\"	refused
+Value	"%c3%a9%e2%82%ac%f0%9f%98%80%f4%8f%bf%bf"	="%c3%a9%e2%82%ac%f0%9f%98%80%f4%8f%bf%bf"
+Value	"%ff"	refused
+Value	"%c3"	refused
+Value	"%c0%80"	refused
+Value	"%ed%a0%bd"	refused
+Value	"%f4%90%80%80"	refused
+Value	"%00"	refused
+Value	"%01"	refused
+Value	"%09"	refused
+Value	"%0a"	refused
+Value	"%1f"	refused
+Value	"%7f"	="%7f"
+Value	"a	refused
+Value	a"	refused
+Value	'a'	refused
+Value	"a" 	="a"
+Value	"a"b	refused
+Value	"a""b"	refused
+Value	["a"]	=["a"]
+Value	nul	refused
+Value	nulll	refused
+Value	Null	refused
+Value	NULL	refused
+Value	true false	refused
+Value	tru	refused
+Value	True	refused
+Value	 "a"	="a"
+Value	"%e2%80%a8"	="%e2%80%a8"
+Value	"%ef%bb%bf"	="%ef%bb%bf"
+Value	false	=false
+Value	[ ]	=[]
+Value	[1,]	refused
+Value	[,1]	refused
+Value	[,]	refused
+Value	[1,,2]	refused
+Value	[1 2]	refused
+Value	[1	refused
+Value	[	refused
+Value	[1}	refused
+Value	{ }	={}
+Value	{	refused
+Value	{"a"	refused
+Value	{"a":	refused
+Value	{"a":1	refused
+Value	{"a":1,	refused
+Value	{"a":1,}	refused
+Value	{,}	refused
+Value	{"a" 1}	refused
+Value	{"a":}	refused
+Value	{a:1}	refused
+Value	{1:1}	refused
+Value	{"a":1}	={"a":1}
+Value	{"a":1}}	refused
+Value	{"a":1}{"b":2}	refused
+Value	{"a":1,"a":2}	={"a":1}
+Value	{"a":1,"\u0061":2}	={"a":1}
+Value	{"b":1,"a":2,"B":3,"aa":4,"":5,"%c3%a9":6,"\u0000":7}	={"":5,"\u0000":7,"B":3,"a":2,"aa":4,"b":1,"%c3%a9":6}
+Value	 {%09"a"%0a:%0d[ 1 , 2 ] , "b" : { } } 	={"a":[1,2],"b":{}}
+Value	{"a":[{"b":[[1]]}]}	={"a":[{"b":[[1]]}]}
+Value	[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]	=[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+Value	[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]	refused
+Value	{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":1}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}	={"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":1}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}
+boolean	true	=true
+boolean	false	=false
+boolean	 true 	=true
+boolean	"true"	refused
+boolean	1	refused
+boolean	0	refused
+boolean	null	refused
+boolean	True	refused
+boolean	tru	refused
+boolean	truefalse	refused
+boolean	true,	refused
+boolean	[]	refused
+item	{"id":7,"name":"lamp","tags":["light"],"price":1200}	={"id":7,"name":"lamp","tags":["light"],"price":1200}
+item	{"price":null,"tags":[],"name":"x","id":0}	={"id":0,"name":"x","tags":[],"price":null}
+item	{"id":7,"name":"lamp","tags":["light"]}	refused
+item	{"id":7,"name":"lamp","tags":["light"],"price":1200,"more":{"id":[1]}}	={"id":7,"name":"lamp","tags":["light"],"price":1200}
+item	{"id":7,"id":8,"name":"a","name":"b","tags":["light"],"tags":[],"price":1,"price":null}	={"id":7,"name":"a","tags":["light"],"price":1}
+item	{"\u0069d":7,"n\u0061me":"\u006camp","tags":["\ud83d\ude00"],"price":1200}	={"id":7,"name":"lamp","tags":["%f0%9f%98%80"],"price":1200}
+item	{"id":null,"name":"a","tags":[],"price":1}	refused
+item	{"id":7,"name":null,"tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":null,"price":1}	refused
+item	{"name":"a","tags":[],"price":1}	refused
+item	{"id":7,"tags":[],"price":1}	refused
+item	{"id":7,"name":"a","price":1}	refused
+item	{"id":7.0,"name":"a","tags":[],"price":1e3}	={"id":7,"name":"a","tags":[],"price":1000}
+item	{"id":1e1,"name":"a","tags":[],"price":1.5}	refused
+item	{"id":1,"name":"a","tags":[],"price":1E400}	={"id":1,"name":"a","tags":[],"price":10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000}
+item	{"id":1E400,"name":"a","tags":[],"price":1}	refused
+item	{"id":4294967295,"name":"a","tags":[],"price":18446744073709551616}	={"id":4294967295,"name":"a","tags":[],"price":18446744073709551616}
+item	{"id":4294967296,"name":"a","tags":[],"price":1}	refused
+item	{"id":-1,"name":"a","tags":[],"price":1}	refused
+item	{"id":1,"name":"a","tags":[],"price":-1}	refused
+item	{"id":1.5,"name":"a","tags":[],"price":1}	refused
+item	{"id":"7","name":"a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":"1"}	refused
+item	{"id":7,"name":1,"tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":"light","price":1}	refused
+item	{"id":7,"name":"a","tags":["a",1],"price":1}	refused
+item	{"id":7,"name":"a","tags":[null],"price":1}	refused
+item	{"id":7,"name":"a","tags":{},"price":1}	refused
+item	{"ID":7,"name":"a","tags":[],"price":1}	refused
+item	 {%0a%09"id" : 7 ,%0d%0a "name" : "lamp" , "tags" : [ "light" ] , "price" : 1200 } %0a	={"id":7,"name":"lamp","tags":["light"],"price":1200}
+item	{"id":7,"name":"lamp","tags":["light"],"price":1200} x	refused
+item	{"id":7,"name":"lamp","tags":["light"],"price":1200}{"id":7,"name":"lamp","tags":["light"],"price":1200}	refused
+item	{"id":7,"name":"lamp","tags":["light"],"price":1200},	refused
+item	{"id":7,"name":"lamp","tags":["light"],"price":1200	refused
+item	{"id":7,"name":"lamp	refused
+item	{"id":7,"	refused
+item	{"id":7,"name":"a","tags":[],"price":1,}	refused
+item	{"id":7 "name":"a","tags":[],"price":1}	refused
+item	{"id":7,"name":"%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"%ff","tags":[],"price":1}	refused
+item	{"id":07,"name":"a","tags":[],"price":1}	refused
+item	{}	refused
+item	[]	refused
+item	[{"id":7,"name":"lamp","tags":["light"],"price":1200}]	refused
+item	null	refused
+item	"x"	refused
+item	1	refused
+item		refused
+item	   	refused
+item	{	refused
+request item	{"id":7,"name":"lamp","tags":["light"],"price":1200}	={"id":7,"name":"lamp","tags":["light"],"price":1200}
+request item	{"price":null,"tags":[],"name":"x","id":0}	={"id":0,"name":"x","tags":[],"price":null}
+request item	{"id":7,"name":"lamp","tags":["light"]}	refused {"error":"user-error","message":"Failed to parse request body: Error in $: key \"price\" not found"}
+request item	{"id":7,"name":"lamp","tags":["light"],"price":1200,"more":{"id":[1]}}	={"id":7,"name":"lamp","tags":["light"],"price":1200}
+request item	{"id":7,"id":8,"name":"a","name":"b","tags":["light"],"tags":[],"price":1,"price":null}	={"id":7,"name":"a","tags":["light"],"price":1}
+request item	{"\u0069d":7,"n\u0061me":"\u006camp","tags":["\ud83d\ude00"],"price":1200}	={"id":7,"name":"lamp","tags":["%f0%9f%98%80"],"price":1200}
+request item	{"id":null,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.id: parsing Word32 failed, expected Number, but encountered Null"}
+request item	{"id":7,"name":null,"tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.name: parsing Text failed, expected String, but encountered Null"}
+request item	{"id":7,"name":"a","tags":null,"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.tags: parsing [] failed, expected Array, but encountered Null"}
+request item	{"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $: key \"id\" not found"}
+request item	{"id":7,"tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $: key \"name\" not found"}
+request item	{"id":7,"name":"a","price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $: key \"tags\" not found"}
+request item	{"id":7.0,"name":"a","tags":[],"price":1e3}	={"id":7,"name":"a","tags":[],"price":1000}
+request item	{"id":1e1,"name":"a","tags":[],"price":1.5}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.price: parsing Natural failed, unexpected floating number 1.5"}
+request item	{"id":1,"name":"a","tags":[],"price":1E400}	={"id":1,"name":"a","tags":[],"price":10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000}
+request item	{"id":1E400,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow 1.0e400"}
+request item	{"id":4294967295,"name":"a","tags":[],"price":18446744073709551616}	={"id":4294967295,"name":"a","tags":[],"price":18446744073709551616}
+request item	{"id":4294967296,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow 4.294967296e9"}
+request item	{"id":-1,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow -1.0"}
+request item	{"id":1,"name":"a","tags":[],"price":-1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.price: parsing Natural failed, unexpected negative number -1"}
+request item	{"id":1.5,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow 1.5"}
+request item	{"id":"7","name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.id: parsing Word32 failed, expected Number, but encountered String"}
+request item	{"id":7,"name":"a","tags":[],"price":"1"}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.price: parsing Natural failed, expected Number, but encountered String"}
+request item	{"id":7,"name":1,"tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.name: parsing Text failed, expected String, but encountered Number"}
+request item	{"id":7,"name":"a","tags":"light","price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.tags: parsing [] failed, expected Array, but encountered String"}
+request item	{"id":7,"name":"a","tags":["a",1],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.tags[1]: parsing Text failed, expected String, but encountered Number"}
+request item	{"id":7,"name":"a","tags":[null],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.tags[0]: parsing Text failed, expected String, but encountered Null"}
+request item	{"id":7,"name":"a","tags":{},"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.tags: parsing [] failed, expected Array, but encountered Object"}
+request item	{"ID":7,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $: key \"id\" not found"}
+request item	 {%0a%09"id" : 7 ,%0d%0a "name" : "lamp" , "tags" : [ "light" ] , "price" : 1200 } %0a	={"id":7,"name":"lamp","tags":["light"],"price":1200}
+request item	{"id":7,"name":"lamp","tags":["light"],"price":1200} x	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
+request item	{"id":7,"name":"lamp","tags":["light"],"price":1200}{"id":7,"name":"lamp","tags":["light"],"price":1200}	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
+request item	{"id":7,"name":"lamp","tags":["light"],"price":1200},	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
+request item	{"id":7,"name":"lamp","tags":["light"],"price":1200	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting , or }"}
+request item	{"id":7,"name":"lamp	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input while parsing string literal"}
+request item	{"id":7,"	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input while parsing string literal"}
+request item	{"id":7,"name":"a","tags":[],"price":1,}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",}\", expecting key literal"}
+request item	{"id":7 "name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\"name\\\":\\\"a\\\",\\\"tags\\\":[],\\\"price\\\":1\", expecting , or }"}
+request item	{"id":7,"name":"%0a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
+request item	{"id":7,"name":"%ff","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":07,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Number literal with leading zero"}
+request item	{}	refused {"error":"user-error","message":"Failed to parse request body: Error in $: key \"id\" not found"}
+request item	[]	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered Array"}
+request item	[{"id":7,"name":"lamp","tags":["light"],"price":1200}]	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered Array"}
+request item	null	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered Null"}
+request item	"x"	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered String"}
+request item	1	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered Number"}
+request item		refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
+request item	   	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
+request item	{	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting record key literal or }"}
+number	{"n":1,"square":1}	={"n":1,"square":1}
+number	{"n":1,"square":1} 	={"n":1,"square":1}
+number	 {"n":1,"square":1}	={"n":1,"square":1}
+number	{"n":1,"square":1}x	refused
+number	{"n":1,"square":1	refused
+number	{"n":1,"s	refused
+number		refused
+number	{}	refused
+number	[]	refused
+number	null	refused
+number	1	refused
+number	"a"	refused
+number	{"square":4,"n":-2}	={"n":-2,"square":4}
+number	{"n":1,"square":1,"x":null}	={"n":1,"square":1}
+number	{"n":1,"n":2,"square":1}	={"n":1,"square":1}
+number	{"n":null,"square":1}	refused
+number	{"n":1}	refused
+number	{"n":1.0,"square":1e2}	={"n":1,"square":100}
+number	{"n":1.5,"square":1}	refused
+number	{"n":9223372036854775808,"square":1}	refused
+number	{"n":-9223372036854775808,"square":9223372036854775807}	={"n":-9223372036854775808,"square":9223372036854775807}
+number	{"n":1E400,"square":1}	refused
+number	{"n":"1","square":1}	refused
+nullable	{"n":1,"square":1}	={"n":1,"square":1}
+nullable	{"n":1,"square":1} 	={"n":1,"square":1}
+nullable	 {"n":1,"square":1}	={"n":1,"square":1}
+nullable	{"n":1,"square":1}x	refused
+nullable	{"n":1,"square":1	refused
+nullable	{"n":1,"s	refused
+nullable		refused
+nullable	{}	refused
+nullable	[]	refused
+nullable	null	=null
+nullable	1	refused
+nullable	"a"	refused
+nullable	 null 	=null
+nullable	nul	refused
+nullable	[null]	refused
+health	{"ok":true,"height":1,"problems":[]}	={"ok":true,"height":1,"problems":[]}
+health	{"ok":true,"height":1,"problems":[]} 	={"ok":true,"height":1,"problems":[]}
+health	 {"ok":true,"height":1,"problems":[]}	={"ok":true,"height":1,"problems":[]}
+health	{"ok":true,"height":1,"problems":[]}x	refused
+health	{"ok":true,"height":1,"problems":[]	refused
+health	{"ok":true,"height	refused
+health		refused
+health	{}	refused
+health	[]	refused
+health	null	refused
+health	1	refused
+health	"a"	refused
+health	{"problems":["a","b"],"height":null,"ok":false}	={"ok":false,"height":null,"problems":["a","b"]}
+health	{"ok":true,"problems":[]}	refused
+health	{"ok":null,"height":1,"problems":[]}	refused
+health	{"ok":1,"height":1,"problems":[]}	refused
+health	{"ok":"true","height":1,"problems":[]}	refused
+health	{"ok":true,"height":-1,"problems":[]}	refused
+health	{"ok":true,"height":1.5,"problems":[]}	refused
+health	{"ok":true,"height":1.0,"problems":[]}	={"ok":true,"height":1,"problems":[]}
+health	{"ok":true,"height":1,"problems":null}	refused
+balances main	{"mb":{"final_balance":1,"n_tx":2},"ma":{"final_balance":2100000000000000,"n_tx":2}}	={"ma":{"final_balance":2100000000000000,"n_tx":2},"mb":{"final_balance":1,"n_tx":2}}
+balances main	{"mb":{"final_balance":1,"n_tx":2},"ma":{"final_balance":2100000000000000,"n_tx":2}} 	={"ma":{"final_balance":2100000000000000,"n_tx":2},"mb":{"final_balance":1,"n_tx":2}}
+balances main	 {"mb":{"final_balance":1,"n_tx":2},"ma":{"final_balance":2100000000000000,"n_tx":2}}	={"ma":{"final_balance":2100000000000000,"n_tx":2},"mb":{"final_balance":1,"n_tx":2}}
+balances main	{"mb":{"final_balance":1,"n_tx":2},"ma":{"final_balance":2100000000000000,"n_tx":2}}x	refused
+balances main	{"mb":{"final_balance":1,"n_tx":2},"ma":{"final_balance":2100000000000000,"n_tx":2}	refused
+balances main	{"mb":{"final_balance":1,"n_tx":2},"ma":{"	refused
+balances main		refused
+balances main	{}	={}
+balances main	[]	refused
+balances main	null	refused
+balances main	1	refused
+balances main	"a"	refused
+balances main	{"ta":{"final_balance":1,"n_tx":2}}	refused
+balances main	{"ma":{"final_balance":1,"n_tx":2},"ma":{"final_balance":2,"n_tx":2}}	={"ma":{"final_balance":1,"n_tx":2}}
+balances main	{"\u006da":{"final_balance":1,"n_tx":2}}	={"ma":{"final_balance":1,"n_tx":2}}
+balances main	{"ma":{"final_balance":-1,"n_tx":2}}	refused
+balances main	{"ma":{"final_balance":1.0,"n_tx":2}}	={"ma":{"final_balance":1,"n_tx":2}}
+balances main	{"ma":{"final_balance":null,"n_tx":2}}	refused
+balances main	{"ma":null}	refused
+balances main	{"ma":{"n_tx":1}}	refused
+balances main	{"m1":{"final_balance":1,"n_tx":2}}	refused
+balances main	{"":{"final_balance":1,"n_tx":2}}	refused
+balances test	{"tb":{"final_balance":1,"n_tx":2},"ta":{"final_balance":2100000000000000,"n_tx":2}}	={"ta":{"final_balance":2100000000000000,"n_tx":2},"tb":{"final_balance":1,"n_tx":2}}
+balances test	{"tb":{"final_balance":1,"n_tx":2},"ta":{"final_balance":2100000000000000,"n_tx":2}} 	={"ta":{"final_balance":2100000000000000,"n_tx":2},"tb":{"final_balance":1,"n_tx":2}}
+balances test	 {"tb":{"final_balance":1,"n_tx":2},"ta":{"final_balance":2100000000000000,"n_tx":2}}	={"ta":{"final_balance":2100000000000000,"n_tx":2},"tb":{"final_balance":1,"n_tx":2}}
+balances test	{"tb":{"final_balance":1,"n_tx":2},"ta":{"final_balance":2100000000000000,"n_tx":2}}x	refused
+balances test	{"tb":{"final_balance":1,"n_tx":2},"ta":{"final_balance":2100000000000000,"n_tx":2}	refused
+balances test	{"tb":{"final_balance":1,"n_tx":2},"ta":{"	refused
+balances test		refused
+balances test	{}	={}
+balances test	[]	refused
+balances test	null	refused
+balances test	1	refused
+balances test	"a"	refused
+balances test	{"ma":{"final_balance":1,"n_tx":2}}	refused
+balances test	{"ta":{"final_balance":1,"n_tx":2},"ta":{"final_balance":2,"n_tx":2}}	={"ta":{"final_balance":1,"n_tx":2}}
+balances test	{"\u0074a":{"final_balance":1,"n_tx":2}}	={"ta":{"final_balance":1,"n_tx":2}}
+balances test	{"ta":{"final_balance":-1,"n_tx":2}}	refused
+balances test	{"ta":{"final_balance":1.0,"n_tx":2}}	={"ta":{"final_balance":1,"n_tx":2}}
+balances test	{"ta":{"final_balance":null,"n_tx":2}}	refused
+balances test	{"ta":null}	refused
+balances test	{"ta":{"n_tx":1}}	refused
+balances test	{"t1":{"final_balance":1,"n_tx":2}}	refused
+balances test	{"":{"final_balance":1,"n_tx":2}}	refused
+transaction	{"hash":"00ff","size":10}	={"hash":"00ff","size":10}
+transaction	{"hash":"00ff","size":10} 	={"hash":"00ff","size":10}
+transaction	 {"hash":"00ff","size":10}	={"hash":"00ff","size":10}
+transaction	{"hash":"00ff","size":10}x	refused
+transaction	{"hash":"00ff","size":10	refused
+transaction	{"hash":"00f	refused
+transaction		refused
+transaction	{}	refused
+transaction	[]	refused
+transaction	null	refused
+transaction	1	refused
+transaction	"a"	refused
+transaction	{"size":10,"hash":"zz"}	={"hash":"zz","size":10}
+transaction	{"hash":"00ff"}	refused
+transaction	{"hash":null,"size":1}	refused
+transaction	{"hash":"00ff","size":-1}	={"hash":"00ff","size":-1}
+database	{"time":1,"cache":{"capacity":1,"usage":2},"families":[{"name":"a","live_data":1,"files_by_level":[1,null]}]}	={"time":1,"cache":{"capacity":1,"usage":2},"families":[{"name":"a","live_data":1,"files_by_level":[1,null]}]}
+database	{"time":1,"cache":{"capacity":1,"usage":2},"families":[{"name":"a","live_data":1,"files_by_level":[1,null]}]} 	={"time":1,"cache":{"capacity":1,"usage":2},"families":[{"name":"a","live_data":1,"files_by_level":[1,null]}]}
+database	 {"time":1,"cache":{"capacity":1,"usage":2},"families":[{"name":"a","live_data":1,"files_by_level":[1,null]}]}	={"time":1,"cache":{"capacity":1,"usage":2},"families":[{"name":"a","live_data":1,"files_by_level":[1,null]}]}
+database	{"time":1,"cache":{"capacity":1,"usage":2},"families":[{"name":"a","live_data":1,"files_by_level":[1,null]}]}x	refused
+database	{"time":1,"cache":{"capacity":1,"usage":2},"families":[{"name":"a","live_data":1,"files_by_level":[1,null]}]	refused
+database	{"time":1,"cache":{"capacity":1,"usage":2},"families":	refused
+database		refused
+database	{}	refused
+database	[]	refused
+database	null	refused
+database	1	refused
+database	"a"	refused
+database	{"families":[],"cache":{},"time":0}	={"time":0,"cache":{"capacity":null,"usage":null},"families":[]}
+database	{"time":1,"cache":{"capacity":null},"families":[]}	={"time":1,"cache":{"capacity":null,"usage":null},"families":[]}
+database	{"time":1,"cache":null,"families":[]}	refused
+database	{"time":1,"families":[]}	refused
+database	{"time":1,"cache":{"capacity":"1"},"families":[]}	refused
+database	{"time":1,"cache":{},"families":[{"name":"a","files_by_level":[]}]}	refused
+database	{"time":1,"cache":{},"families":[{"name":"a","live_data":null,"files_by_level":[1.5]}]}	refused
+database	{"time":1,"cache":{"capacity":1,"capacity":null},"families":[]}	={"time":1,"cache":{"capacity":1,"usage":null},"families":[]}
+subscription	{"subscribe":["a","b"]}	={"subscribe":["a","b"]}
+subscription	{"subscribe":["a","b"]} 	={"subscribe":["a","b"]}
+subscription	 {"subscribe":["a","b"]}	={"subscribe":["a","b"]}
+subscription	{"subscribe":["a","b"]}x	refused
+subscription	{"subscribe":["a","b"]	refused
+subscription	{"subscribe	refused
+subscription		refused
+subscription	{}	refused
+subscription	[]	refused
+subscription	null	refused
+subscription	1	refused
+subscription	"a"	refused
+subscription	{"subscribe":[]}	={"subscribe":[]}
+subscription	{"subscribe":null}	refused
+subscription	{"subscribe":"a"}	refused
+subscription	{"subscribe":["a"],"subscribe":["b"]}	={"subscribe":["a"]}
+subscription	{"unsubscribe":["a"]}	refused
+event	{"topic":"a","seq":1}	={"topic":"a","seq":1}
+event	{"topic":"a","seq":1} 	={"topic":"a","seq":1}
+event	 {"topic":"a","seq":1}	={"topic":"a","seq":1}
+event	{"topic":"a","seq":1}x	refused
+event	{"topic":"a","seq":1	refused
+event	{"topic":"	refused
+event		refused
+event	{}	refused
+event	[]	refused
+event	null	refused
+event	1	refused
+event	"a"	refused
+event	{"seq":1,"topic":"\u0000"}	={"topic":"\u0000","seq":1}
+event	{"topic":"a","seq":1.0}	={"topic":"a","seq":1}
+event	{"topic":"a","seq":"1"}	refused
+list	[]	=[]
+list	[ ]	=[]
+list	 [ ] 	=[]
+list	[{"n":1,"square":1}]	=[{"n":1,"square":1}]
+list	[{"n":1,"square":1},{"n":2,"square":4}]	=[{"n":1,"square":1},{"n":2,"square":4}]
+list	 [ {"n":1,"square":1} , {"n":2,"square":4} ] 	=[{"n":1,"square":1},{"n":2,"square":4}]
+list	[{"n":1,"square":1},{"n":2,"square":4}]%0a	=[{"n":1,"square":1},{"n":2,"square":4}]
+list	[{"n":1,"square":1}]x	refused
+list	[{"n":1,"square":1}]]	refused
+list	[{"n":1,"square":1}][]	refused
+list	[{"n":1,"square":1},]	refused
+list	[,{"n":1,"square":1}]	refused
+list	[{"n":1,"square":1},,{"n":2,"square":4}]	refused
+list	[,]	refused
+list	[{"n":1,"square":1} {"n":2,"square":4}]	refused
+list	[{"n":1,"square":1}	refused
+list	[{"n":1,"square":1},	refused
+list	[	refused
+list		refused
+list	 	refused
+list	null	refused
+list	{}	refused
+list	1	refused
+list	"a"	refused
+list	[null]	refused
+list	[{"n":1,"square":1},null]	refused
+list	[1]	refused
+list	[{"n":1,"square":1}}	refused
+list	{{"n":1,"square":1}]	refused
+list	[{"n":"]","square":1}]	refused
+list	[{"n":1,"square":1,"x":"],[\"\\"},{"n":2,"square":4}]	=[{"n":1,"square":1},{"n":2,"square":4}]
+list	[{"n":1,"square":1,"x":[{"y":[]}]}]	=[{"n":1,"square":1}]
+list	[{"n":1,"square":1,"x":[}]}]	refused
+list	[{"n":1,"square":1]	refused
+list	[{"n":1.5,"square":1}]	refused
+list	[{"n":1,"square":1e1}]	=[{"n":1,"square":10}]
+list	[%ef%bb%bf{"n":1,"square":1}]	refused
+list	%ef%bb%bf[{"n":1,"square":1}]	refused
+whole list	[]	=[]
+whole list	[ ]	=[]
+whole list	 [ ] 	=[]
+whole list	[{"n":1,"square":1}]	=[{"n":1,"square":1}]
+whole list	[{"n":1,"square":1},{"n":2,"square":4}]	=[{"n":1,"square":1},{"n":2,"square":4}]
+whole list	 [ {"n":1,"square":1} , {"n":2,"square":4} ] 	=[{"n":1,"square":1},{"n":2,"square":4}]
+whole list	[{"n":1,"square":1},{"n":2,"square":4}]%0a	=[{"n":1,"square":1},{"n":2,"square":4}]
+whole list	[{"n":1,"square":1}]x	refused
+whole list	[{"n":1,"square":1}]]	refused
+whole list	[{"n":1,"square":1}][]	refused
+whole list	[{"n":1,"square":1},]	refused
+whole list	[,{"n":1,"square":1}]	refused
+whole list	[{"n":1,"square":1},,{"n":2,"square":4}]	refused
+whole list	[,]	refused
+whole list	[{"n":1,"square":1} {"n":2,"square":4}]	refused
+whole list	[{"n":1,"square":1}	refused
+whole list	[{"n":1,"square":1},	refused
+whole list	[	refused
+whole list		refused
+whole list	 	refused
+whole list	null	refused
+whole list	{}	refused
+whole list	1	refused
+whole list	"a"	refused
+whole list	[null]	refused
+whole list	[{"n":1,"square":1},null]	refused
+whole list	[1]	refused
+whole list	[{"n":1,"square":1}}	refused
+whole list	{{"n":1,"square":1}]	refused
+whole list	[{"n":"]","square":1}]	refused
+whole list	[{"n":1,"square":1,"x":"],[\"\\"},{"n":2,"square":4}]	=[{"n":1,"square":1},{"n":2,"square":4}]
+whole list	[{"n":1,"square":1,"x":[{"y":[]}]}]	=[{"n":1,"square":1}]
+whole list	[{"n":1,"square":1,"x":[}]}]	refused
+whole list	[{"n":1,"square":1]	refused
+whole list	[{"n":1.5,"square":1}]	refused
+whole list	[{"n":1,"square":1e1}]	=[{"n":1,"square":10}]
+whole list	[%ef%bb%bf{"n":1,"square":1}]	refused
+whole list	%ef%bb%bf[{"n":1,"square":1}]	refused
+chunks of list	[]	=[]
+chunks of list	[ ]	=[]
+chunks of list	 [ ] 	=[] then  
+chunks of list	[{"n":1,"square":1}]	=[{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1},{"n":2,"square":4}]	=[{"n":1,"square":1},{"n":2,"square":4}]
+chunks of list	 [ {"n":1,"square":1} , {"n":2,"square":4} ] 	=[{"n":1,"square":1},{"n":2,"square":4}] then  
+chunks of list	[{"n":1,"square":1},{"n":2,"square":4}]%0a	=[{"n":1,"square":1},{"n":2,"square":4}] then %0a
+chunks of list	[{"n":1,"square":1}]x	=[{"n":1,"square":1}] then x
+chunks of list	[{"n":1,"square":1}]]	=[{"n":1,"square":1}] then ]
+chunks of list	[{"n":1,"square":1}][]	=[{"n":1,"square":1}] then []
+chunks of list	[{"n":1,"square":1},]	=[{"n":1,"square":1}]
+chunks of list	[,{"n":1,"square":1}]	=[{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1},,{"n":2,"square":4}]	=[{"n":1,"square":1},{"n":2,"square":4}]
+chunks of list	[,]	=[]
+chunks of list	[{"n":1,"square":1} {"n":2,"square":4}]	refused
+chunks of list	[{"n":1,"square":1}	refused
+chunks of list	[{"n":1,"square":1},	refused
+chunks of list	[	refused
+chunks of list		refused
+chunks of list	 	refused
+chunks of list	null	refused
+chunks of list	{}	refused
+chunks of list	1	refused
+chunks of list	"a"	refused
+chunks of list	[null]	refused
+chunks of list	[{"n":1,"square":1},null]	refused
+chunks of list	[1]	refused
+chunks of list	[{"n":1,"square":1}}	refused
+chunks of list	{{"n":1,"square":1}]	refused
+chunks of list	[{"n":"]","square":1}]	refused
+chunks of list	[{"n":1,"square":1,"x":"],[\"\\"},{"n":2,"square":4}]	=[{"n":1,"square":1},{"n":2,"square":4}]
+chunks of list	[{"n":1,"square":1,"x":[{"y":[]}]}]	=[{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1,"x":[}]}]	refused
+chunks of list	[{"n":1,"square":1]	refused
+chunks of list	[{"n":1.5,"square":1}]	refused
+chunks of list	[{"n":1,"square":1e1}]	=[{"n":1,"square":10}]
+chunks of list	[%ef%bb%bf{"n":1,"square":1}]	refused
+chunks of list	%ef%bb%bf[{"n":1,"square":1}]	refused
+request numbers	[]	=[]
+request numbers	[ ]	=[]
+request numbers	 [ ] 	=[]
+request numbers	[{"n":1,"square":1}]	=[{"n":1,"square":1}]
+request numbers	[{"n":1,"square":1},{"n":2,"square":4}]	=[{"n":1,"square":1},{"n":2,"square":4}]
+request numbers	 [ {"n":1,"square":1} , {"n":2,"square":4} ] 	=[{"n":1,"square":1},{"n":2,"square":4}]
+request numbers	[{"n":1,"square":1},{"n":2,"square":4}]%0a	=[{"n":1,"square":1},{"n":2,"square":4}]
+request numbers	[{"n":1,"square":1}]x	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
+request numbers	[{"n":1,"square":1}]]	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
+request numbers	[{"n":1,"square":1}][]	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
+request numbers	[{"n":1,"square":1},]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"]\", expecting JSON value"}
+request numbers	[,{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",{\\\"n\\\":1,\\\"square\\\":1}]\", expecting JSON value"}
+request numbers	[{"n":1,"square":1},,{"n":2,"square":4}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",{\\\"n\\\":2,\\\"square\\\":4}]\", expecting JSON value"}
+request numbers	[,]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",]\", expecting JSON value"}
+request numbers	[{"n":1,"square":1} {"n":2,"square":4}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"{\\\"n\\\":2,\\\"square\\\":4}]\", expecting , or ]"}
+request numbers	[{"n":1,"square":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting , or ]"}
+request numbers	[{"n":1,"square":1},	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
+request numbers	[	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value or ]"}
+request numbers		refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
+request numbers	 	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
+request numbers	null	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing list failed, expected Array, but encountered Null"}
+request numbers	{}	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing list failed, expected Array, but encountered Object"}
+request numbers	1	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing list failed, expected Array, but encountered Number"}
+request numbers	"a"	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing list failed, expected Array, but encountered String"}
+request numbers	[null]	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Number failed, expected Object, but encountered Null"}
+request numbers	[{"n":1,"square":1},null]	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Number failed, expected Object, but encountered Null"}
+request numbers	[1]	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Number failed, expected Object, but encountered Number"}
+request numbers	[{"n":1,"square":1}}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}\", expecting , or ]"}
+request numbers	{{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"{\\\"n\\\":1,\\\"square\\\":1}]\", expecting record key literal or }"}
+request numbers	[{"n":"]","square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Error in $.n: parsing Int failed, expected Number, but encountered String"}
+request numbers	[{"n":1,"square":1,"x":"],[\"\\"},{"n":2,"square":4}]	=[{"n":1,"square":1},{"n":2,"square":4}]
+request numbers	[{"n":1,"square":1,"x":[{"y":[]}]}]	=[{"n":1,"square":1}]
+request numbers	[{"n":1,"square":1,"x":[}]}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}]}]\", expecting JSON value"}
+request numbers	[{"n":1,"square":1]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"]\", expecting , or }"}
+request numbers	[{"n":1.5,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Error in $.n: parsing Int failed, value is either floating or will cause over or underflow 1.5"}
+request numbers	[{"n":1,"square":1e1}]	=[{"n":1,"square":10}]
+request numbers	[%ef%bb%bf{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\239\\187\\191{\\\"n\\\":1,\\\"square\\\":1}]\", expecting JSON value"}
+request numbers	%ef%bb%bf[{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\239\\187\\191[{\\\"n\\\":1,\\\"square\\\":1}]\", expecting JSON value"}
+request numbers	[{"n":1,"square":1},"\ud83d"]	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+whole list	[{"n":0,"square":0},{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9},{"n":4,"square":16},{"n":5,"square":25},{"n":6,"square":36},{"n":7,"square":49},{"n":8,"square":64},{"n":9,"square":81},{"n":10,"square":100},{"n":11,"square":121},{"n":12,"square":144},{"n":13,"square":169},{"n":14,"square":196},{"n":15,"square":225},{"n":16,"square":256},{"n":17,"square":289},{"n":18,"square":324},{"n":19,"square":361},{"n":20,"square":400},{"n":21,"square":441},{"n":22,"square":484},{"n":23,"square":529},{"n":24,"square":576},{"n":25,"square":625},{"n":26,"square":676},{"n":27,"square":729},{"n":28,"square":784},{"n":29,"square":841},{"n":30,"square":900},{"n":31,"square":961},{"n":32,"square":1024},{"n":33,"square":1089},{"n":34,"square":1156},{"n":35,"square":1225},{"n":36,"square":1296},{"n":37,"square":1369},{"n":38,"square":1444},{"n":39,"square":1521},{"n":40,"square":1600},{"n":41,"square":1681},{"n":42,"square":1764},{"n":43,"square":1849},{"n":44,"square":1936},{"n":45,"square":2025},{"n":46,"square":2116},{"n":47,"square":2209},{"n":48,"square":2304},{"n":49,"square":2401},{"n":50,"square":2500},{"n":51,"square":2601},{"n":52,"square":2704},{"n":53,"square":2809},{"n":54,"square":2916},{"n":55,"square":3025},{"n":56,"square":3136},{"n":57,"square":3249},{"n":58,"square":3364},{"n":59,"square":3481}]	=[{"n":0,"square":0},{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9},{"n":4,"square":16},{"n":5,"square":25},{"n":6,"square":36},{"n":7,"square":49},{"n":8,"square":64},{"n":9,"square":81},{"n":10,"square":100},{"n":11,"square":121},{"n":12,"square":144},{"n":13,"square":169},{"n":14,"square":196},{"n":15,"square":225},{"n":16,"square":256},{"n":17,"square":289},{"n":18,"square":324},{"n":19,"square":361},{"n":20,"square":400},{"n":21,"square":441},{"n":22,"square":484},{"n":23,"square":529},{"n":24,"square":576},{"n":25,"square":625},{"n":26,"square":676},{"n":27,"square":729},{"n":28,"square":784},{"n":29,"square":841},{"n":30,"square":900},{"n":31,"square":961},{"n":32,"square":1024},{"n":33,"square":1089},{"n":34,"square":1156},{"n":35,"square":1225},{"n":36,"square":1296},{"n":37,"square":1369},{"n":38,"square":1444},{"n":39,"square":1521},{"n":40,"square":1600},{"n":41,"square":1681},{"n":42,"square":1764},{"n":43,"square":1849},{"n":44,"square":1936},{"n":45,"square":2025},{"n":46,"square":2116},{"n":47,"square":2209},{"n":48,"square":2304},{"n":49,"square":2401},{"n":50,"square":2500},{"n":51,"square":2601},{"n":52,"square":2704},{"n":53,"square":2809},{"n":54,"square":2916},{"n":55,"square":3025},{"n":56,"square":3136},{"n":57,"square":3249},{"n":58,"square":3364},{"n":59,"square":3481}]
+chunks of list	[{"n":0,"square":0},{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9},{"n":4,"square":16},{"n":5,"square":25},{"n":6,"square":36},{"n":7,"square":49},{"n":8,"square":64},{"n":9,"square":81},{"n":10,"square":100},{"n":11,"square":121},{"n":12,"square":144},{"n":13,"square":169},{"n":14,"square":196},{"n":15,"square":225},{"n":16,"square":256},{"n":17,"square":289},{"n":18,"square":324},{"n":19,"square":361},{"n":20,"square":400},{"n":21,"square":441},{"n":22,"square":484},{"n":23,"square":529},{"n":24,"square":576},{"n":25,"square":625},{"n":26,"square":676},{"n":27,"square":729},{"n":28,"square":784},{"n":29,"square":841},{"n":30,"square":900},{"n":31,"square":961},{"n":32,"square":1024},{"n":33,"square":1089},{"n":34,"square":1156},{"n":35,"square":1225},{"n":36,"square":1296},{"n":37,"square":1369},{"n":38,"square":1444},{"n":39,"square":1521},{"n":40,"square":1600},{"n":41,"square":1681},{"n":42,"square":1764},{"n":43,"square":1849},{"n":44,"square":1936},{"n":45,"square":2025},{"n":46,"square":2116},{"n":47,"square":2209},{"n":48,"square":2304},{"n":49,"square":2401},{"n":50,"square":2500},{"n":51,"square":2601},{"n":52,"square":2704},{"n":53,"square":2809},{"n":54,"square":2916},{"n":55,"square":3025},{"n":56,"square":3136},{"n":57,"square":3249},{"n":58,"square":3364},{"n":59,"square":3481}]	=[{"n":0,"square":0},{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9},{"n":4,"square":16},{"n":5,"square":25},{"n":6,"square":36},{"n":7,"square":49},{"n":8,"square":64},{"n":9,"square":81},{"n":10,"square":100},{"n":11,"square":121},{"n":12,"square":144},{"n":13,"square":169},{"n":14,"square":196},{"n":15,"square":225},{"n":16,"square":256},{"n":17,"square":289},{"n":18,"square":324},{"n":19,"square":361},{"n":20,"square":400},{"n":21,"square":441},{"n":22,"square":484},{"n":23,"square":529},{"n":24,"square":576},{"n":25,"square":625},{"n":26,"square":676},{"n":27,"square":729},{"n":28,"square":784},{"n":29,"square":841},{"n":30,"square":900},{"n":31,"square":961},{"n":32,"square":1024},{"n":33,"square":1089},{"n":34,"square":1156},{"n":35,"square":1225},{"n":36,"square":1296},{"n":37,"square":1369},{"n":38,"square":1444},{"n":39,"square":1521},{"n":40,"square":1600},{"n":41,"square":1681},{"n":42,"square":1764},{"n":43,"square":1849},{"n":44,"square":1936},{"n":45,"square":2025},{"n":46,"square":2116},{"n":47,"square":2209},{"n":48,"square":2304},{"n":49,"square":2401},{"n":50,"square":2500},{"n":51,"square":2601},{"n":52,"square":2704},{"n":53,"square":2809},{"n":54,"square":2916},{"n":55,"square":3025},{"n":56,"square":3136},{"n":57,"square":3249},{"n":58,"square":3364},{"n":59,"square":3481}]
+whole field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]}	={"a":[{"n":1,"square":1},{"n":2,"square":4}]}
+whole field	 { "a" : [{"n":1,"square":1}] } 	={"a":[{"n":1,"square":1}]}
+whole field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]} %0a	={"a":[{"n":1,"square":1},{"n":2,"square":4}]}
+whole field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]}x	refused
+whole field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]}{"a":[{"n":1,"square":1},{"n":2,"square":4}]}	refused
+whole field	{"a":[]}	={"a":[]}
+whole field	{"a":[{"n":1,"square":1}],"error":null,"id":0}	={"a":[{"n":1,"square":1}]}
+whole field	{"id":0,"a":[{"n":1,"square":1}]}	={"a":[{"n":1,"square":1}]}
+whole field	{"a":[{"n":1,"square":1}],"a":[]}	={"a":[{"n":1,"square":1}]}
+whole field	{"\u0061":[{"n":1,"square":1}]}	={"a":[{"n":1,"square":1}]}
+whole field	{"b":[{"n":1,"square":1}]}	refused
+whole field	{}	refused
+whole field	[]	refused
+whole field		refused
+whole field	{"a"	refused
+whole field	{"a":	refused
+whole field	{"a":[{"n":1,"square":1}]	refused
+whole field	{"a":[{"n":1,"square":1}],	refused
+whole field	{"a":[{"n":1,"square":1}],}	refused
+whole field	{"a":[{"n":1,"square":1}]]	refused
+whole field	{"a":[{"n":1,"square":1}] x}	refused
+whole field	{"a":[{"n":1,"square":1}],"b"}	refused
+whole field	{"a":[{"n":1,"square":1}],"b":}	refused
+whole field	{"a":[{"n":1,"square":1}],"b":[1}	refused
+whole field	{"a":[{"n":1,"square":1}],"b":{"c":"}"}}	={"a":[{"n":1,"square":1}]}
+whole field	{"a":[{"n":1,"square":1}],"b":{"c":1}}}	refused
+whole field	{"a":null}	refused
+whole field	{"a":null,"error":{"code":1}}	refused
+whole field	{"a":{}}	refused
+whole field	{"a",[{"n":1,"square":1}]}	refused
+whole field	{"ab":[{"n":1,"square":1}]}	refused
+chunks of field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]}	={"a":[{"n":1,"square":1},{"n":2,"square":4}]}
+chunks of field	 { "a" : [{"n":1,"square":1}] } 	={"a":[{"n":1,"square":1}]} then  
+chunks of field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]} %0a	={"a":[{"n":1,"square":1},{"n":2,"square":4}]} then  %0a
+chunks of field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]}x	={"a":[{"n":1,"square":1},{"n":2,"square":4}]} then x
+chunks of field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]}{"a":[{"n":1,"square":1},{"n":2,"square":4}]}	={"a":[{"n":1,"square":1},{"n":2,"square":4}]} then {"a":[{"n":1,"square":1},{"n":2,"square":4}]}
+chunks of field	{"a":[]}	={"a":[]}
+chunks of field	{"a":[{"n":1,"square":1}],"error":null,"id":0}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"id":0,"a":[{"n":1,"square":1}]}	refused
+chunks of field	{"a":[{"n":1,"square":1}],"a":[]}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"\u0061":[{"n":1,"square":1}]}	refused
+chunks of field	{"b":[{"n":1,"square":1}]}	refused
+chunks of field	{}	refused
+chunks of field	[]	refused
+chunks of field		refused
+chunks of field	{"a"	refused
+chunks of field	{"a":	refused
+chunks of field	{"a":[{"n":1,"square":1}]	refused
+chunks of field	{"a":[{"n":1,"square":1}],	refused
+chunks of field	{"a":[{"n":1,"square":1}],}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}]]	refused
+chunks of field	{"a":[{"n":1,"square":1}] x}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"b"}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"b":}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"b":[1}	refused
+chunks of field	{"a":[{"n":1,"square":1}],"b":{"c":"}"}}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"b":{"c":1}}}	={"a":[{"n":1,"square":1}]} then }
+chunks of field	{"a":null}	refused
+chunks of field	{"a":null,"error":{"code":1}}	refused
+chunks of field	{"a":{}}	refused
+chunks of field	{"a",[{"n":1,"square":1}]}	refused
+chunks of field	{"ab":[{"n":1,"square":1}]}	refused
+whole hexadecimal string	""	=""
+whole hexadecimal string	"00ff"	="00ff"
+whole hexadecimal string	"00FF"	="00ff"
+whole hexadecimal string	"00fF"	="00ff"
+whole hexadecimal string	 "00ff" 	="00ff"
+whole hexadecimal string	"0"	refused
+whole hexadecimal string	"00f"	refused
+whole hexadecimal string	"0g"	refused
+whole hexadecimal string	"00 ff"	refused
+whole hexadecimal string	"\u0030\u0030"	="00"
+whole hexadecimal string	"00ff"x	refused
+whole hexadecimal string	"00ff""	refused
+whole hexadecimal string	"00ff	refused
+whole hexadecimal string	"	refused
+whole hexadecimal string		refused
+whole hexadecimal string	00ff	refused
+whole hexadecimal string	null	refused
+whole hexadecimal string	["00ff"]	refused
+whole hexadecimal string	"%c3%a9"	refused
+whole hexadecimal string	"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"	="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+chunks of hexadecimal string	""	=""
+chunks of hexadecimal string	"00ff"	="00ff"
+chunks of hexadecimal string	"00FF"	="00ff"
+chunks of hexadecimal string	"00fF"	="00ff"
+chunks of hexadecimal string	 "00ff" 	="00ff" then  
+chunks of hexadecimal string	"0"	refused
+chunks of hexadecimal string	"00f"	refused
+chunks of hexadecimal string	"0g"	refused
+chunks of hexadecimal string	"00 ff"	refused
+chunks of hexadecimal string	"\u0030\u0030"	refused
+chunks of hexadecimal string	"00ff"x	="00ff" then x
+chunks of hexadecimal string	"00ff""	="00ff" then "
+chunks of hexadecimal string	"00ff	refused
+chunks of hexadecimal string	"	refused
+chunks of hexadecimal string		refused
+chunks of hexadecimal string	00ff	refused
+chunks of hexadecimal string	null	refused
+chunks of hexadecimal string	["00ff"]	refused
+chunks of hexadecimal string	"%c3%a9"	refused
+chunks of hexadecimal string	"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"	="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+whole hexadecimal		=
+whole hexadecimal	00ff	=00ff
+whole hexadecimal	00FF	=00ff
+whole hexadecimal	0	refused
+whole hexadecimal	00f	refused
+whole hexadecimal	0g	refused
+whole hexadecimal	 00 ff%0a	=00ff
+whole hexadecimal	0 0f%09f	=00ff
+whole hexadecimal	"00ff"	refused
+whole hexadecimal	%ff	refused
+whole hexadecimal	%c2%a000	refused
+chunks of hexadecimal		=
+chunks of hexadecimal	00ff	=00ff
+chunks of hexadecimal	00FF	=00ff
+chunks of hexadecimal	0	refused
+chunks of hexadecimal	00f	refused
+chunks of hexadecimal	0g	refused
+chunks of hexadecimal	 00 ff%0a	=00ff
+chunks of hexadecimal	0 0f%09f	=00ff
+chunks of hexadecimal	"00ff"	refused
+chunks of hexadecimal	%ff	refused
+chunks of hexadecimal	%c2%a000	refused
+whole octets		=
+whole octets	abc	=abc
+whole octets	%00%ff%25%0a	=%00%ff%25%0a
+chunks of octets		=
+chunks of octets	abc	=abc
+chunks of octets	%00%ff%25%0a	=%00%ff%25%0a
+whole lines		=
+whole lines	{"n":1,"square":1}%0a	={"n":1,"square":1}%0a
+whole lines	{"n":1,"square":1}	={"n":1,"square":1}%0a
+whole lines	{"n":1,"square":1}%0a{"n":2,"square":4}%0a	={"n":1,"square":1}%0a{"n":2,"square":4}%0a
+whole lines	{"n":1,"square":1}%0a{"n":2,"square":4}	={"n":1,"square":1}%0a{"n":2,"square":4}%0a
+whole lines	{"n":1,"square":1}%0d%0a{"n":2,"square":4}%0d%0a	={"n":1,"square":1}%0a{"n":2,"square":4}%0a
+whole lines	%0a%0a{"n":1,"square":1}%0a %09%0a{"n":2,"square":4}%0a%0a	={"n":1,"square":1}%0a{"n":2,"square":4}%0a
+whole lines	 {"n":1,"square":1} %0a	={"n":1,"square":1}%0a
+whole lines	{"n":1,"square":1}{"n":2,"square":4}%0a	refused
+whole lines	{"n":1,"square":1}x%0a	refused
+whole lines	x%0a	refused
+whole lines	{"n":1,"square":1}%0ax%0a	refused
+whole lines	{"n":1,"square":1}%0a{"n":1,"square":1	refused
+whole lines	{"n":1,%0a"square":1}%0a	refused
+whole lines	null%0a	refused
+whole lines	[]%0a	refused
+whole lines	{"n":1.5,"square":1}%0a	refused
+chunks of lines		=
+chunks of lines	{"n":1,"square":1}%0a	={"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}	={"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":2,"square":4}%0a	={"n":1,"square":1}%0a{"n":2,"square":4}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":2,"square":4}	={"n":1,"square":1}%0a{"n":2,"square":4}%0a
+chunks of lines	{"n":1,"square":1}%0d%0a{"n":2,"square":4}%0d%0a	={"n":1,"square":1}%0a{"n":2,"square":4}%0a
+chunks of lines	%0a%0a{"n":1,"square":1}%0a %09%0a{"n":2,"square":4}%0a%0a	={"n":1,"square":1}%0a{"n":2,"square":4}%0a
+chunks of lines	 {"n":1,"square":1} %0a	={"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}{"n":2,"square":4}%0a	refused
+chunks of lines	{"n":1,"square":1}x%0a	refused
+chunks of lines	x%0a	refused
+chunks of lines	{"n":1,"square":1}%0ax%0a	refused
+chunks of lines	{"n":1,"square":1}%0a{"n":1,"square":1	refused
+chunks of lines	{"n":1,%0a"square":1}%0a	refused
+chunks of lines	null%0a	refused
+chunks of lines	[]%0a	refused
+chunks of lines	{"n":1.5,"square":1}%0a	refused
+whole head	{"topic":"t","seq":1,"items":[1,2]}	={"topic":"t","seq":1,"items":[1,2]}
+whole head	 { "topic" : "t" , "seq" : 1 , "items" : [ 1 , 2 ] } 	={"topic":"t","seq":1,"items":[1,2]}
+whole head	{"topic":"t","seq":1,"items":[]}	={"topic":"t","seq":1,"items":[]}
+whole head	{"topic":"t","items":[1],"seq":1}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"items":[1],"topic":"t","seq":1}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"topic":"t","seq":1,"items":[1],"more":{"a":[1]}}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"more":{"items":[9]},"topic":"t","seq":1,"items":[1]}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"topic":"items","seq":1,"items":[1]}	={"topic":"items","seq":1,"items":[1]}
+whole head	{"topic":"\"items\":[","seq":1,"items":[1]}	={"topic":"\"items\":[","seq":1,"items":[1]}
+whole head	{"topic":"t","seq":1,"it\u0065ms":[1]}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"topic":"t","seq":1,"items":[1],"items":[2]}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"topic":"t","topic":"u","seq":1,"items":[1]}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"topic":"t","seq":1}	refused
+whole head	{"seq":1,"items":[1]}	refused
+whole head	{"topic":"t","seq":1,,"items":[1]}	refused
+whole head	{"topic":"t","seq":1 "items":[1]}	refused
+whole head	{,"topic":"t","seq":1,"items":[1]}	refused
+whole head	{"topic":"t","seq":1,"items":[1],}	refused
+whole head	{"topic":"t","seq":1,"items":[1.5]}	refused
+whole head	{"topic":"t","seq":1,"items":null}	refused
+whole head	{"topic":"t","seq":1,"items":[1]	refused
+whole head	{"topic":"t","seq":1,"items":[1]}x	refused
+whole head	{"topic":"t","seq":1,"items":[1]]	refused
+whole head	{"topic":"t","seq":"1","items":[1]}	refused
+whole head	{}	refused
+whole head	[]	refused
+whole head		refused
+whole head	null	refused
+chunks of head	{"topic":"t","seq":1,"items":[1,2]}	={"topic":"t","seq":1,"items":[1,2]}
+chunks of head	 { "topic" : "t" , "seq" : 1 , "items" : [ 1 , 2 ] } 	={"topic":"t","seq":1,"items":[1,2]} then  
+chunks of head	{"topic":"t","seq":1,"items":[]}	={"topic":"t","seq":1,"items":[]}
+chunks of head	{"topic":"t","items":[1],"seq":1}	refused
+chunks of head	{"items":[1],"topic":"t","seq":1}	refused
+chunks of head	{"topic":"t","seq":1,"items":[1],"more":{"a":[1]}}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"more":{"items":[9]},"topic":"t","seq":1,"items":[1]}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"items","seq":1,"items":[1]}	={"topic":"items","seq":1,"items":[1]}
+chunks of head	{"topic":"\"items\":[","seq":1,"items":[1]}	={"topic":"\"items\":[","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"it\u0065ms":[1]}	refused
+chunks of head	{"topic":"t","seq":1,"items":[1],"items":[2]}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","topic":"u","seq":1,"items":[1]}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1}	refused
+chunks of head	{"seq":1,"items":[1]}	refused
+chunks of head	{"topic":"t","seq":1,,"items":[1]}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1 "items":[1]}	refused
+chunks of head	{,"topic":"t","seq":1,"items":[1]}	refused
+chunks of head	{"topic":"t","seq":1,"items":[1],}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":[1.5]}	refused
+chunks of head	{"topic":"t","seq":1,"items":null}	refused
+chunks of head	{"topic":"t","seq":1,"items":[1]	refused
+chunks of head	{"topic":"t","seq":1,"items":[1]}x	={"topic":"t","seq":1,"items":[1]} then x
+chunks of head	{"topic":"t","seq":1,"items":[1]]	refused
+chunks of head	{"topic":"t","seq":"1","items":[1]}	refused
+chunks of head	{}	refused
+chunks of head	[]	refused
+chunks of head		refused
+chunks of head	null	refused
+whole parts	[]	=[]
+whole parts	[ ]	=[]
+whole parts	[{"topic":"t","seq":1,"items":[1,2]}]	=[{"topic":"t","seq":1,"items":[1,2]}]
+whole parts	[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}]	=[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}]
+whole parts	 [ {"topic":"t","seq":1,"items":[1,2]} , {"topic":"u","seq":2,"items":[]} ] 	=[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}]
+whole parts	[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}]%0a	=[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}]
+whole parts	[{"topic":"t","seq":1,"items":[1,2]},]	refused
+whole parts	[,{"topic":"t","seq":1,"items":[1,2]}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2]},,{"topic":"u","seq":2,"items":[]}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2]} {"topic":"u","seq":2,"items":[]}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2]}x	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2]}	refused
+whole parts	[	refused
+whole parts		refused
+whole parts	{}	refused
+whole parts	{"topic":"t","seq":1,"items":[1,2]}	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2]}]x	refused
+whole parts	[null]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u"}]	refused
+chunks of parts	[]	=[]
+chunks of parts	[ ]	=[]
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]}]	=[{"topic":"t","seq":1,"items":[1,2]}]
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}]	=[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}]
+chunks of parts	 [ {"topic":"t","seq":1,"items":[1,2]} , {"topic":"u","seq":2,"items":[]} ] 	=[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}] then  
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}]%0a	=[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}] then %0a
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},]	refused
+chunks of parts	[,{"topic":"t","seq":1,"items":[1,2]}]	refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},,{"topic":"u","seq":2,"items":[]}]	refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]} {"topic":"u","seq":2,"items":[]}]	refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]}x	refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]}	refused
+chunks of parts	[	refused
+chunks of parts		refused
+chunks of parts	{}	refused
+chunks of parts	{"topic":"t","seq":1,"items":[1,2]}	refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]}]x	=[{"topic":"t","seq":1,"items":[1,2]}] then x
+chunks of parts	[null]	refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u"}]	refused
+request note	0102ff	=0102ff
+request note	0102FF	=0102ff
+request note	 01 02%0a	=0102
+request note		=
+request note	0	refused {"error":"user-error","message":"Failed to parse request body: not hexadecimal of whole bytes"}
+request note	zz	refused {"error":"user-error","message":"Failed to parse request body: not hexadecimal of whole bytes"}
+request note	010	refused {"error":"user-error","message":"Failed to parse request body: not hexadecimal of whole bytes"}
+request note	%ff	refused {"error":"user-error","message":"Failed to parse request body: not UTF-8"}
+request note	"01"	refused {"error":"user-error","message":"Failed to parse request body: not hexadecimal of whole bytes"}
+answer 404	{"error":"not-found-or-invalid-arg","message":"Item not found or argument invalid"}	refused by the API: {"error":"not-found-or-invalid-arg","message":"Item not found or argument invalid"}
+answer 404	{"message":"\u00e9\n","error":"user-error"}	refused by the API: {"error":"user-error","message":"%c3%a9\n"}
+answer 404	{"error":"user-error"}	unexpected {"error":"user-error"}
+answer 404	{"error":"user-error","message":null}	unexpected {"error":"user-error","message":null}
+answer 404	{"error":"user-error","message":1}	unexpected {"error":"user-error","message":1}
+answer 404	{"error":"server-error","message":1}	refused by the API: {"error":"server-error","message":"Server error"}
+answer 404	{"error":"request-too-large"}	refused by the API: {"error":"request-too-large","message":"Request too large"}
+answer 404	{"error":"multiple-tx-index","message":"m","txids":["a","b"]}	refused by the API: {"error":"multiple-tx-index","message":"Multiple txs match that index","txids":["a","b"]}
+answer 404	{"error":"multiple-tx-index","message":"m"}	unexpected {"error":"multiple-tx-index","message":"m"}
+answer 404	{"error":"multiple-tx-index","txids":null}	unexpected {"error":"multiple-tx-index","txids":null}
+answer 404	{"error":"method-not-allowed"}	refused by the API: {"error":"method-not-allowed","message":"Method not allowed"}
+answer 404	{"error":"server-busy","error":"server-error"}	refused by the API: {"error":"server-busy","message":"Server busy"}
+answer 404	{"error":"other"}	unexpected {"error":"other"}
+answer 404	{"error":null}	unexpected {"error":null}
+answer 404	{"error":1}	unexpected {"error":1}
+answer 404	{}	unexpected {}
+answer 404	[]	unexpected []
+answer 404	null	unexpected null
+answer 404	<html>	unexpected <html>
+answer 404		unexpected 
+answer 404	{"error":"server-error"} x	unexpected {"error":"server-error"} x
+answer 404	{"error":"server-error"	unexpected {"error":"server-error"
+answer 200	{"id":7,"name":"lamp","tags":["light"],"price":1200}	={"id":7,"name":"lamp","tags":["light"],"price":1200}
+answer 200	{"id":7,"name":"lamp","tags":["light"],"price":1200}x	undecodable
+answer 200	{"id":7,"name":"lamp","tags":["light"],"price":1200	undecodable
+answer 200	{"id":7}	undecodable
+answer 200		undecodable
+answer 200	null	undecodable
+answer 200	{"error":"not-found-or-invalid-arg","message":"Item not found or argument invalid"}	undecodable
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":null,"id":0}	={"n":1,"square":1}
+JSON-RPC 200	{"id":0,"error":null,"result":{"n":1,"square":1}}	={"n":1,"square":1}
+JSON-RPC 200	{"jsonrpc":"2.0","result":{"n":1,"square":1},"id":0}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1}}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":null}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":null,"id":null}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":null,"id":"0"}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":null,"id":5}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":null,"id":1.5}	malformed
+JSON-RPC 200	{"result":null,"error":{"code":-28,"message":"Loading block index..."},"id":0}	error -28 Loading block index...
+JSON-RPC 200	{"result":null,"error":{"message":"m \"\u00e9","code":-32601,"data":{"b":[1.50],"a":null}},"id":0}	error -32601 m "%c3%a9 with {"a":null,"b":[1.5]}
+JSON-RPC 200	{"error":{"code":1,"message":"m","data":null}}	error 1 m
+JSON-RPC 200	{"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}}	error 1 m
+JSON-RPC 200	{"error":{"code":1}}	malformed
+JSON-RPC 200	{"error":{"message":"m"}}	malformed
+JSON-RPC 200	{"error":{"code":"1","message":"m"}}	malformed
+JSON-RPC 200	{"error":{"code":1.5,"message":"m"}}	malformed
+JSON-RPC 200	{"error":{"code":1.0,"message":"m"}}	error 1 m
+JSON-RPC 200	{"error":{"code":9223372036854775808,"message":"m"}}	malformed
+JSON-RPC 200	{"error":{"code":1,"message":null}}	malformed
+JSON-RPC 200	{"error":"text"}	malformed
+JSON-RPC 200	{"error":false}	malformed
+JSON-RPC 200	{"error":1,"id":0}	malformed
+JSON-RPC 200	{"result":null,"error":null,"id":0}	malformed
+JSON-RPC 200	{"id":0}	malformed
+JSON-RPC 200	{}	malformed
+JSON-RPC 200	[]	malformed
+JSON-RPC 200	null	malformed
+JSON-RPC 200	1	malformed
+JSON-RPC 200	"a"	malformed
+JSON-RPC 200		malformed
+JSON-RPC 200	not JSON	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":null,"id":0} x	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":null,"id":0}%0a	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":null,"id":0	malformed
+JSON-RPC 200	{"result":{"	malformed
+JSON-RPC 200	{"result":1,"error":null,"id":0}	malformed
+JSON-RPC 200	{"result":{"n":1.5,"square":1},"error":null,"id":0}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"result":{"n":2,"square":4},"error":null}	={"n":1,"square":1}
+JSON-RPC 200	{"error":{"code":1,"message":"a"},"error":null,"result":{"n":1,"square":1}}	error 1 a
+JSON-RPC 500	{"result":{"n":1,"square":1},"error":null,"id":0}	={"n":1,"square":1}
+JSON-RPC 500	{"result":null,"error":{"code":-28,"message":"Loading block index..."},"id":0}	error -28 Loading block index...
+JSON-RPC 500	{"result":null,"error":{"message":"m \"\u00e9","code":-32601,"data":{"b":[1.50],"a":null}},"id":0}	error -32601 m "%c3%a9 with {"a":null,"b":[1.5]}
+JSON-RPC 500	{}	malformed
+JSON-RPC 500		refused by the server: 
+JSON-RPC 500	Work queue depth exceeded	refused by the server: Work queue depth exceeded
+JSON-RPC 500	<html>%c3%a9</html>	refused by the server: <html>%c3%a9</html>
+JSON-RPC 500	%ff%00%25	refused by the server: %ff%00%25
+JSON-RPC 500	{"result":{"n":1,"square":1},"error":null,"id":0	refused by the server: {"result":{"n":1,"square":1},"error":null,"id":0
+JSON-RPC 500	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	refused by the server: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+JSON-RPC value	{"result":null,"error":null,"id":0}	=null
+JSON-RPC value	{}	=null
+JSON-RPC value	{"result":{"b":1.50,"a":[1e3,1e400,0.00000001,2100000000000000.12345678]},"error":null,"id":0}	={"a":[1000,10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,1.0e-8,2.10000000000000012345678e15],"b":1.5}
+JSON-RPC value	{"result":"\ud83d\ude00\ud83d","error":null,"id":0}	malformed
+JSON-RPC value	{"result":1.00000000,"error":null,"id":0}	=1.0
+JSON-RPC value	{"result":50.00000000,"error":null,"id":0}	=50.0
+JSON-RPC value	{"result":1e1000000000,"error":null,"id":0}	=1.0e1000000000
+JSON-RPC stream	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":null,"id":0}	=[{"n":1,"square":1},{"n":2,"square":4}]
+JSON-RPC stream	{"result":[],"error":null,"id":0}	=[]
+JSON-RPC stream	{"error":null,"id":0,"result":[{"n":1,"square":1},{"n":2,"square":4}]}	=[{"n":1,"square":1},{"n":2,"square":4}]
+JSON-RPC stream	{"jsonrpc":"2.0","id":0,"result":[{"n":1,"square":1},{"n":2,"square":4}]}	=[{"n":1,"square":1},{"n":2,"square":4}]
+JSON-RPC stream	{"result":null,"error":{"code":-28,"message":"m"},"id":0}	error -28 m
+JSON-RPC stream	{"error":{"code":-28,"message":"m"},"id":0}	error -28 m
+JSON-RPC stream	{"error":{"code":-28,"message":"m"},"result":[{"n":1,"square":1},{"n":2,"square":4}]}	error -28 m
+JSON-RPC stream	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":{"code":1,"message":"late"},"id":0}	=[{"n":1,"square":1},{"n":2,"square":4}]
+JSON-RPC stream	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":null,"id":0}%0a	=[{"n":1,"square":1},{"n":2,"square":4}]
+JSON-RPC stream	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":null,"id":0}x	malformed
+JSON-RPC stream	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":null,"id":0	malformed
+JSON-RPC stream	{"result":[{"n":1,"square":1},	malformed
+JSON-RPC stream	{"result":null,"error":null,"id":0}	malformed
+JSON-RPC stream	{"result":{},"error":null,"id":0}	malformed
+JSON-RPC stream	{"result":[{"n":1,"square":1},],"error":null,"id":0}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1},{"n":1.5,"square":1}],"error":null,"id":0}	malformed
+JSON-RPC stream	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"id":}	=[{"n":1,"square":1},{"n":2,"square":4}]
+JSON-RPC stream	{}	malformed
+JSON-RPC stream	[]	malformed
+JSON-RPC stream		malformed
+JSON-RPC stream	not JSON	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":null,"id":0}	=[{"n":1,"square":1},{"n":2,"square":4}]
+JSON-RPC stream read whole	{"result":[],"error":null,"id":0}	=[]
+JSON-RPC stream read whole	{"error":null,"id":0,"result":[{"n":1,"square":1},{"n":2,"square":4}]}	=[{"n":1,"square":1},{"n":2,"square":4}]
+JSON-RPC stream read whole	{"jsonrpc":"2.0","id":0,"result":[{"n":1,"square":1},{"n":2,"square":4}]}	=[{"n":1,"square":1},{"n":2,"square":4}]
+JSON-RPC stream read whole	{"result":null,"error":{"code":-28,"message":"m"},"id":0}	error -28 m
+JSON-RPC stream read whole	{"error":{"code":-28,"message":"m"},"id":0}	error -28 m
+JSON-RPC stream read whole	{"error":{"code":-28,"message":"m"},"result":[{"n":1,"square":1},{"n":2,"square":4}]}	error -28 m
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":{"code":1,"message":"late"},"id":0}	error 1 late
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":null,"id":0}%0a	=[{"n":1,"square":1},{"n":2,"square":4}]
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":null,"id":0}x	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":null,"id":0	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1},	malformed
+JSON-RPC stream read whole	{"result":null,"error":null,"id":0}	malformed
+JSON-RPC stream read whole	{"result":{},"error":null,"id":0}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1},],"error":null,"id":0}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1},{"n":1.5,"square":1}],"error":null,"id":0}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"id":}	malformed
+JSON-RPC stream read whole	{}	malformed
+JSON-RPC stream read whole	[]	malformed
+JSON-RPC stream read whole		malformed
+JSON-RPC stream read whole	not JSON	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},{"result":{"n":2,"square":4},"error":null,"id":1}]	={"n":1,"square":1} and ={"n":2,"square":4}
+JSON-RPC batch	[{"result":{"n":2,"square":4},"error":null,"id":1},{"result":{"n":1,"square":1},"error":null,"id":0}]	={"n":1,"square":1} and ={"n":2,"square":4}
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},{"result":null,"error":{"code":-5,"message":"m"},"id":1}]	={"n":1,"square":1} and error -5 m
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},{"result":{"n":2,"square":4},"error":null,"id":0}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},{"result":{"n":2,"square":4},"error":null,"id":2}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},{"result":{"n":2,"square":4},"error":null,"id":1},{"result":{"n":1,"square":1},"error":null,"id":2}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":null},{"result":{"n":1,"square":1},"error":null,"id":1}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":"0"},{"result":{"n":1,"square":1},"error":null,"id":1}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0.0},{"result":{"n":2,"square":4},"error":null,"id":1e0}]	={"n":1,"square":1} and ={"n":2,"square":4}
+JSON-RPC batch	[{"result":{"n":1,"square":1}},{"result":{"n":2,"square":4}}]	malformed
+JSON-RPC batch	{"result":null,"error":{"code":-5,"message":"m"},"id":0}	error -5 m
+JSON-RPC batch	{"result":{"n":1,"square":1},"error":null,"id":0}	malformed
+JSON-RPC batch	[]	malformed
+JSON-RPC batch	null	malformed
+JSON-RPC batch	1	malformed
+JSON-RPC batch		malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},{"result":5,"error":null,"id":1}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},{"result":{"n":1,"square":1},"error":null,"id":1}]x	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},null]	malformed
+problems of Item	{"id":7,"name":"lamp","tags":["light"],"price":1200}	=
+problems of Item	{"price":null,"tags":[],"name":"x","id":0}	=
+problems of Item	{"id":7,"name":"lamp","tags":["light"]}	=: missing field price
+problems of Item	{"id":7,"name":"lamp","tags":["light"],"price":1200,"more":{"id":[1]}}	=: unexpected field more
+problems of Item	{"id":-1,"name":1,"tags":[1,"a",null],"price":1.5,"%c3%a9":1,"b":2}	=id: below the minimum 0; name: expected a string, found a number; tags.0: expected a string, found a number; tags.2: expected a string, found null; price: allowed by none of the 2 schemas; : unexpected field b; : unexpected field %c3%a9
+problems of Item	{"id":4294967296,"name":null,"tags":{},"price":"1"}	=id: above the maximum 4294967295; name: expected a string, found null; tags: expected an array, found an object; price: allowed by none of the 2 schemas
+problems of Item	{"id":7.0,"name":"a","tags":[],"price":1e3}	=
+problems of Item	null	=: expected an object, found null
+problems of Item	[]	=: expected an object, found an array
+problems of Item	1	=: expected an object, found a number
+problems of Item	x	refused
+problems of Item	{"id":1e40,"name":"","tags":[],"price":0}	=id: above the maximum 4294967295
+problems of DbStats	{"time":1,"cache":{"capacity":1,"usage":null},"families":[{"name":"a","live_data":1,"files_by_level":[1,null]}]}	=
+problems of DbStats	{"time":1,"cache":{"capacity":-1},"families":[{"name":"a","live_data":true,"files_by_level":[1.5]}]}	=cache.capacity: allowed by none of the 2 schemas; cache: missing field usage; families.0.live_data: allowed by none of the 2 schemas; families.0.files_by_level.0: allowed by none of the 2 schemas
+problems of Balances	{}	=
+problems of Balances	{"z":{"final_balance":-1,"n_tx":2},"b":{"n_tx":"1"},"a":{"final_balance":1,"n_tx":1,"x":0}}	=a: unexpected field x; b: missing field final_balance; b.n_tx: expected a whole number, found a string; z.final_balance: below the minimum 0
+problems of string	""	=
+problems of string	1	=: expected a string, found a number
+problems of string	null	=: expected a string, found null
+problems of string bounded	""	=
+problems of string bounded	"%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9%c3%a9"	=
+problems of string bounded	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	=: longer than 100
+problems of string bounded above	"a"	=
+problems of string with a format	"not a date"	=
+problems of string of a pattern	"a.\"%c3%a9z"	=
+problems of string of a pattern	"a.\"%c3%a9"	=: does not match ^a\."%c3%a9[a-z]+$
+problems of string of a pattern	"xa.\"%c3%a9z"	=: does not match ^a\."%c3%a9[a-z]+$
+problems of hexadecimal	""	=
+problems of hexadecimal	"0f"	=
+problems of hexadecimal	"0F"	=: not made of lowercase hexadecimal digits
+problems of hexadecimal	"0g"	=: not made of lowercase hexadecimal digits
+problems of hexadecimal of a length	"0000000000000000000000000000000000000000000000000000000000000000"	=
+problems of hexadecimal of a length	"00"	=: shorter than 64
+problems of hexadecimal of a length	"ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"	=: longer than 64; : not made of lowercase hexadecimal digits
+problems of hexadecimal of either case	"0F"	=
+problems of hexadecimal of either case	"%c3%a9"	=: not made of hexadecimal digits
+problems of decimal digits	"0"	=
+problems of decimal digits	""	=: shorter than 1
+problems of decimal digits	"1.0"	=: not made of decimal digits
+problems of decimal digits	"%d9%a1"	=: not made of decimal digits
+problems of decimal digits	1	=: expected a string, found a number
+problems of integer	1	=
+problems of integer	1.0	=
+problems of integer	1e3	=
+problems of integer	1.5	=: not a whole number
+problems of integer	1e-1	=: not a whole number
+problems of integer	-1e30	=
+problems of integer	"1"	=: expected a whole number, found a string
+problems of integer of 21 million coins	2100000000000000	=
+problems of integer of 21 million coins	2100000000000001	=: above the maximum 2100000000000000
+problems of integer of 21 million coins	-1	=: below the minimum 0
+problems of integer of 21 million coins	0	=
+problems of integer above	-5	=
+problems of integer above	-6	=: below the minimum -5
+problems of integer below	1e30	=
+problems of integer below	1.000000000000000000000000000001e30	=: above the maximum 1000000000000000000000000000000
+problems of integer below	1e31	=: above the maximum 1000000000000000000000000000000
+problems of number	1.5	=
+problems of number	1	=
+problems of number	"1"	=: expected a number, found a string
+problems of boolean	true	=
+problems of boolean	null	=: expected a boolean, found null
+problems of boolean	0	=: expected a boolean, found a number
+problems of null	null	=
+problems of null	false	=: expected null, found a boolean
+problems of null	0	=: expected null, found a number
+problems of array	[]	=
+problems of array	[["a"],[1],2]	=1.0: expected a string, found a number; 2: expected an array, found a number
+problems of array	{}	=: expected an array, found an object
+problems of object	{"a":"x"}	=
+problems of object	{"a":"x","b\"":1.5}	=b": not a whole number
+problems of object	{"b\"":1}	=: missing field a
+problems of object	[]	=: expected an object, found an array
+problems of object without fields	{}	=
+problems of object without fields	{"a":1}	=: unexpected field a
+problems of object of optional fields	{}	=
+problems of object of optional fields	{"a":null}	=a: expected a string, found null
+problems of object with others	{"a":"","b":1}	=
+problems of object with others	{"b":1}	=: missing field a
+problems of map	{}	=
+problems of map	{"b":1,"a":null,"c":true}	=a: expected a boolean, found null; b: expected a boolean, found a number
+problems of map	[]	=: expected an object, found an array
+problems of any of	"a"	=
+problems of any of	1	=
+problems of any of	1.5	=: allowed by none of the 2 schemas
+problems of any of	null	=: allowed by none of the 2 schemas
+problems of nullable	null	=
+problems of nullable	"a"	=
+problems of nullable	1	=: allowed by none of the 2 schemas
+problems of enumeration	"a"	=
+problems of enumeration	"b"	=: not one of a, "quoted" back\slash /slash %08%0c%0a%0d%09%00%1b%7f <b>&'</b> %c3%a9 %e2%82%ac %e2%80%a8%e2%80%a9 %ef%bb%bf %ef%bf%bf %f0%9f%98%80 %f4%8f%bf%bf
+problems of enumeration	1	=: expected a string, found a number
+problems of constant string	"a"	=
+problems of constant string	"b"	=: not the constant
+problems of constant string	1	=: not the constant
+problems of constant value	{"a":true,"b":[1.5,null]}	=
+problems of constant value	{"b":[1.5e0,null],"a":true}	=
+problems of constant value	{"a":true}	=: not the constant
+problems of anything	null	=
+problems of anything	{"a":1}	=
+problems of described	"a"	=
+problems of described	1	=: expected a string, found a number
+problems of with examples	5	=
+problems of named	"a"	=
+problems of named	1	=: expected a string, found a number
+problems of named within	{"x":["a",1]}	=x.1: expected a string, found a number
+problems of integer of int8	-128	=
+problems of integer of int8	127	=
+problems of integer of int8	-129	=: below the minimum -128
+problems of integer of int8	128	=: above the maximum 127
+problems of integer of uint8	0	=
+problems of integer of uint8	255	=
+problems of integer of uint8	-1	=: below the minimum 0
+problems of integer of uint8	256	=: above the maximum 255
+problems of integer of int16	-32768	=
+problems of integer of int16	32767	=
+problems of integer of int16	-32769	=: below the minimum -32768
+problems of integer of int16	32768	=: above the maximum 32767
+problems of integer of uint16	0	=
+problems of integer of uint16	65535	=
+problems of integer of uint16	-1	=: below the minimum 0
+problems of integer of uint16	65536	=: above the maximum 65535
+problems of integer of int32	-2147483648	=
+problems of integer of int32	2147483647	=
+problems of integer of int32	-2147483649	=: below the minimum -2147483648
+problems of integer of int32	2147483648	=: above the maximum 2147483647
+problems of integer of uint32	0	=
+problems of integer of uint32	4294967295	=
+problems of integer of uint32	-1	=: below the minimum 0
+problems of integer of uint32	4294967296	=: above the maximum 4294967295
+problems of integer of int64	-9223372036854775808	=
+problems of integer of int64	9223372036854775807	=
+problems of integer of int64	-9223372036854775809	=: below the minimum -9223372036854775808
+problems of integer of int64	9223372036854775808	=: above the maximum 9223372036854775807
+problems of integer of uint64	0	=
+problems of integer of uint64	18446744073709551615	=
+problems of integer of uint64	-1	=: below the minimum 0
+problems of integer of uint64	18446744073709551616	=: above the maximum 18446744073709551615
+request item	{"id":1e1000000000,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow 1.0e1000000000"}
+request item	{"id":1,"name":"a","tags":[],"price":1e1000000000}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.price: parsing Natural failed, found a number with exponent 1000000000, but it must not be greater than 1024"}
+request item	{"id":1,"name":"a","tags":[],"price":1e-1000000000}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.price: parsing Natural failed, found a number with exponent -1000000000, but it must not be less than -1024"}
+request item	{"id":1e-400,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow 1.0e-400"}
+request item	{"id":tru,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"tru,\\\"name\\\":\\\"a\\\",\\\"tags\\\":[],\\\"pric\", expecting JSON value"}
+request item	{"id":1,"name":"\x","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":1,"name":"\u12","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":1.,"name":"a"}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected 44 while parsing number literal"}
+request item	{"id":+1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+1}\", expecting JSON value"}
+request item	{"id":1	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting , or }"}
+request item	{"id"	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting :"}
+request item	{"id":	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
+request item	{"id" 1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"1}\", expecting :"}
+request item	{1:1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"1:1}\", expecting record key literal or }"}
+request item	nul	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"nul\", expecting JSON value"}
+request item	%c3%a9long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake 	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\195\\169long text after the mistake \", expecting JSON value"}

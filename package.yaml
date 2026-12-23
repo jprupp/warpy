@@ -30,6 +30,8 @@ extra-source-files:
   - test/data/*.json
   # the authority and the certificate of the server of the tests over TLS
   - test/data/*.pem
+  # the JSON on record, which test/RecordSpec.hs reads
+  - test/data/*.txt
 ghc-options:
   - -Wall
   - -Wcompat
