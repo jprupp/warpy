@@ -1,13 +1,13 @@
 module CodecSpec (spec) where
 
 import Data.ByteString qualified as BS
-import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty (NonEmpty (..), nonEmpty)
 import Data.Text qualified as T
 import Data.Word (Word16, Word32)
 import Numeric.Natural (Natural)
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
-import Test.QuickCheck (NonNegative (..), elements, forAll, listOf, (===))
+import Test.QuickCheck (NonNegative (..), elements, forAll, listOf, (.&&.), (===))
 import Warpy
 
 spec :: Spec
@@ -19,8 +19,10 @@ spec = do
     prop "hex" $ \ws -> roundTrips hex (BS.pack ws)
     prop "separated" $ \w ws -> roundTrips (separated "|," (bounded "Word16")) ((w :: Word16) :| ws)
     prop "cuts a list at each separator, and only there" $
-      forAll (T.pack <$> listOf (elements "ab|,é")) $ \t ->
-        (separatedOrEmpty "|," textCodec).parse t === Right (filter (not . T.null) (T.split (`elem` ("|," :: [Char])) t))
+      forAll ((,) <$> elements [",", "|,", "é,"] <*> (T.pack <$> listOf (elements "ab|,é"))) $ \(seps, t) -> do
+        let cut = T.split (`elem` (seps :: [Char])) t
+        (separated seps textCodec).parse t === maybe (Left "an empty list") Right (nonEmpty cut)
+          .&&. (separatedOrEmpty seps textCodec).parse t === Right (filter (not . T.null) cut)
     prop "separatedOrEmpty" $ \ws -> roundTrips (separatedOrEmpty "|," (bounded "Word16")) (ws :: [Word16])
     prop "enumCodec" $ \b -> roundTrips (enumCodec "Bit" [("zero", False), ("one", True)] bit) b
     it "at the edges that random values meet by chance only" $ do
@@ -53,6 +55,8 @@ spec = do
       (separatedOrEmpty "|," natural).parse "|1||" `shouldBe` Right [1]
     it "refuses an empty list where it must not be empty" $
       (separated "," natural).parse "" `shouldSatisfy` isLeft
+    it "says why its first bad item is refused, and does not read on" $
+      (separated "," (mapCodec "First" (\x -> if x == 3 then error "read on" else Right x) id natural)).parse "1,x,3" `shouldBe` Left "not made of decimal digits"
     it "writes joined by the first separator" $
       (separated "|," natural).render (1 :| [2]) `shouldBe` "1|2"
   where

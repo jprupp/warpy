@@ -69,13 +69,14 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as L
-import Data.Char (isDigit, isSpace, ord)
+import Data.Char (isAscii, isDigit, isSpace, ord)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Maybe (listToMaybe, mapMaybe)
-import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Array qualified as A
 import Data.Text.Encoding qualified as TE
+import Data.Text.Internal (Text (..), text)
 import Numeric.Natural (Natural)
 import Warpy.Schema (Schema, array, described, enum, hexString, integerBetween, string)
 
@@ -227,11 +228,29 @@ separatedOrEmpty seps c =
     }
 
 -- | A text cut at each of some characters, as @T.split (`elem` seps)@ cuts
--- it. 'T.splitOn' looks for one character many bytes at a time, where
--- 'T.split' asks about every character: that was a tenth of the time of a
--- request with 100 addresses.
+-- it.
 splitAtAny :: [Char] -> Text -> [Text]
-splitAtAny seps t = foldl' (\parts c -> concatMap (T.splitOn (T.singleton c)) parts) [t] seps
+splitAtAny seps t = foldl' (\parts c -> concatMap (cutAt c) parts) [t] seps
+
+-- | A text cut at each place of a character. An ASCII character is looked
+-- for in the bytes, one after the other. 'T.split' and 'T.splitOn' decode
+-- every character of the text to compare it, several times the work.
+cutAt :: Char -> Text -> [Text]
+cutAt c t@(Text arr off len)
+  | isAscii c = go off
+  | otherwise = T.split (== c) t
+  where
+    go from
+      | to == end = [item]
+      | otherwise = item : go (to + 1)
+      where
+        !to = next from
+        item = text arr from (to - from)
+    next i
+      | i < end && A.unsafeIndex arr i /= sep = next (i + 1)
+      | otherwise = i
+    !end = off + len
+    !sep = fromIntegral (ord c)
 
 -- | Why the first item of a list that a codec refuses cannot be written.
 firstRefusal :: Codec a -> [a] -> Maybe Text

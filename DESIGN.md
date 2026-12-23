@@ -726,6 +726,7 @@ which needs little beyond what http-client brings.
 | warpy | `Warpy.Client`, `Warpy.Rpc` | transports, calls, recovery; JSON-RPC |
 | warpy-server | `Warpy.Server` | routes, settings, `application` |
 | warpy-server | `Warpy.Server.Router`, `Warpy.Server.Pieces` | the trie; sending a stream's pages |
+| warpy-server | `Warpy.Server.Query` | reading a long query string |
 | warpy-server | `Warpy.Docs`, `Warpy.Cors`, `Warpy.Compression` | the documentation site; CORS; compression |
 
 **Dependencies** (exact lists in each `package.yaml`, every one with an upper bound: the next major
