@@ -146,5 +146,4 @@ test-suite spec
     , tls >=2.1 && <2.7
     , warpy
     , websockets ==0.13.*
-    , yaml ==0.11.*
   default-language: GHC2024

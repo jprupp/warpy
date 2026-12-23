@@ -7,7 +7,7 @@
 -- Portability : POSIX
 --
 -- The OpenAPI file of an API, written from its endpoint values: version
--- 3.1.1, as JSON and as YAML, keys in the order a reader expects.
+-- 3.1.1, as JSON, keys in the order a reader expects.
 --
 -- = Why 3.1
 --
@@ -61,7 +61,6 @@ module Warpy.OpenApi
     openApiJson,
     examplesConform,
     Sample (..),
-    openApiYaml,
     undocumentedTypes,
 
     -- * Trying the operations
@@ -808,10 +807,6 @@ examplesConform apiErrors ds = concat [check o | DescribedHttp o <- ds]
 -- | The file as JSON.
 openApiJson :: Tree -> L.ByteString
 openApiJson = toJsonBytes
-
--- | The file as YAML.
-openApiYaml :: Tree -> L.ByteString
-openApiYaml = toYaml
 
 -- | The names of the types whose schema is not written yet (a named
 -- 'Warpy.Schema.anything'), for a test that wants none.

@@ -9,7 +9,6 @@ import Data.ByteString.Lazy qualified as L
 import Data.List (sort)
 import Data.Maybe (isJust)
 import Data.Text qualified as T
-import Data.Yaml qualified as Y
 import System.Directory (findExecutable, getTemporaryDirectory, removeFile)
 import System.Exit (ExitCode (..))
 import System.Process (readProcessWithExitCode)
@@ -243,8 +242,6 @@ spec = describe "the OpenAPI file" $ do
   it "is JSON that reads back as the tree, its keys in the order written" $ withTree $ \tree -> do
     A.eitherDecode (openApiJson tree) `shouldBe` Right (valueOf tree)
     openApiJson tree `shouldSatisfy` L.isPrefixOf "{\"openapi\":\"3.1.1\",\"info\":{\"title\":"
-  it "reads the same as YAML" $ withTree $ \tree -> do
-    either (Left . show) Right (Y.decodeEither' (L.toStrict (openApiYaml tree))) `shouldBe` Right (valueOf tree)
   it "refuses two operations with one name" $ do
     let twice = [document height, document (operation "get_compat_q_getblockcount" health)]
     openApi toyInfo toyErrors twice `shouldSatisfy` either (const True) (const False)

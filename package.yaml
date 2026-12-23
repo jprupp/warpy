@@ -97,4 +97,3 @@ tests:
       - time >= 1.12 && < 1.15
       - tls >= 2.1 && < 2.7
       - websockets ^>= 0.13
-      - yaml ^>= 0.11

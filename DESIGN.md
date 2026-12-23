@@ -405,13 +405,12 @@ lookup per segment and one codec test per capture tried.
 ### The documentation site
 
 By default: the Swagger UI page at `/docs/`, the OpenAPI file (made once
-at start) at `/docs/openapi.json` and `/docs/openapi.yaml`, and the page's
-files under `/docs/swagger-ui-VERSION/`, cached for ever since the path
-holds the version. `DocsPaths` places each (`docsUnder` puts all under one
-prefix; the YAML is optional). The page uses relative paths, so it works
-under a proxy prefix; for the same reason a file whose `Info` names no
-servers is served with a relative one (`./` at the root, `../` under
-`/docs/`).
+at start) at `/docs/openapi.json`, and the page's files under
+`/docs/swagger-ui-VERSION/`, cached for ever since the path holds the
+version. `DocsPaths` places each (`docsUnder` puts all under one prefix).
+The page uses relative paths, so it works under a proxy prefix; for the
+same reason a file whose `Info` names no servers is served with a relative
+one (`./` at the root, `../` under `/docs/`).
 
 `Info` holds what concerns the whole API: title, version, description
 (CommonMark), contact, licence, servers, and tags in display order.
@@ -631,8 +630,7 @@ large (`RpcTooLarge`); not JSON-RPC (`RpcMalformed`); no answer
 
 `Warpy.OpenApi` writes an OpenAPI 3.1.1 file, with JSON Schema 2020-12,
 from the endpoints and `Info`. It is one ordered tree (`Warpy.Tree`), so
-keys keep the order written, written as JSON and as YAML (by warpy's own
-small emitter). YAML is for this file only; bodies are JSON. Named schemas
+keys keep the order written, and it is written as JSON. Named schemas
 go in `components`; two different schemas with one name are refused, and
 the same schema twice is one.
 
@@ -724,7 +722,7 @@ which needs little beyond what http-client brings.
 | warpy | `Warpy.Stream` | `Stream`, its forms and readers, `Whole` |
 | warpy | `Warpy.Error` | `Errors`, `ParamError`, `Failure` |
 | warpy | `Warpy.Socket` | WebSocket endpoints and channels |
-| warpy | `Warpy.OpenApi`, `Warpy.Tree` | the generator; ordered JSON and YAML |
+| warpy | `Warpy.OpenApi`, `Warpy.Tree` | the generator; ordered JSON |
 | warpy | `Warpy.Client`, `Warpy.Rpc` | transports, calls, recovery; JSON-RPC |
 | warpy-server | `Warpy.Server` | routes, settings, `application` |
 | warpy-server | `Warpy.Server.Router`, `Warpy.Server.Pieces` | the trie; sending a stream's pages |
@@ -735,8 +733,8 @@ version above what the Stack snapshot and the Nix pin build with): `warpy` stand
 aeson, http-client, conduit, websockets and the TLS stack, opening its TLS
 connections itself (for keepalive and `wss`) rather than through
 http-client-tls. `warpy-server` adds warp, wai, wai-websockets, file-embed
-and zstd (which compiles the sources it carries). No lens; `yaml` for
-tests only; no warp-tls, as TLS on the server is the application's.
+and zstd (which compiles the sources it carries). No lens; no
+warp-tls, as TLS on the server is the application's.
 
 **Tests.** Each package has its own suite around a toy API, `test/Toy.hs`.
 warpy's needs no server package: the client talks over real sockets to a
