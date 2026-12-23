@@ -2,10 +2,9 @@ module RpcSpec (spec) where
 
 import Control.Exception (bracket, try)
 import Control.Monad (void)
-import Data.Aeson (Value (..), (.=))
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
-import Data.Aeson.KeyMap qualified as KM
+import Data.Bytewise.Json (Value (..), (.=))
+import Data.Bytewise.Json qualified as A
+import Data.Map.Strict qualified as KM
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as L
 import Data.IORef (newIORef, readIORef, writeIORef)
@@ -23,11 +22,11 @@ import Warpy.Rpc
 
 -- | An integer in JSON.
 intJson :: Json Int
-intJson = jsonOf "Int" integer E.int A.parseJSON
+intJson = jsonOf "Int" integer A.int A.parseJSON
 
 -- | Text in JSON.
 textJson :: Json Text
-textJson = jsonOf "Text" string E.text A.parseJSON
+textJson = jsonOf "Text" string A.text A.parseJSON
 
 -- | @add a [b]@: two parameters, the second optional.
 add :: Method (Int, Maybe Int) Int
@@ -59,10 +58,10 @@ toyNodeOf expected req = do
         Just (Array calls)
           | any ((== Just "forbidden") . methodOf) calls ->
               respond 403 "text/plain" "the method forbidden is not allowed"
-          | otherwise -> answerWith 200 (E.list id (reverse [snd (answer c) | c <- foldr (:) [] calls]))
+          | otherwise -> answerWith 200 (A.list id (reverse [snd (answer c) | c <- foldr (:) [] calls]))
         Just c -> let (st, a) = answer c in answerWith st a
-        Nothing -> answerWith 500 (E.pairs ("result" .= Null <> E.pair "error" (errorObject (-32700) "Parse error")))
-    answerWith st v = respond st "application/json" (L.toStrict (E.encodingToLazyByteString v))
+        Nothing -> answerWith 500 (A.pairs ("result" .= Null <> A.pair "error" (errorObject (-32700) "Parse error")))
+    answerWith st v = respond st "application/json" (L.toStrict (A.encodingToLazyByteString v))
     methodOf = \case
       Object o -> KM.lookup "method" o
       _ -> Nothing
@@ -77,11 +76,11 @@ toyNodeOf expected req = do
       _ -> failed 404 (-32601) "Method not found"
       where
         idOf = maybe Null id (KM.lookup "id" o)
-        ok r = (200, E.pairs ("result" .= r <> "error" .= Null <> "id" .= idOf))
-        failed st code m = (st, E.pairs ("result" .= Null <> E.pair "error" (errorObject code m) <> "id" .= idOf))
-    answer _ = (500, E.null_)
+        ok r = (200, A.pairs ("result" .= r <> "error" .= Null <> "id" .= idOf))
+        failed st code m = (st, A.pairs ("result" .= Null <> A.pair "error" (errorObject code m) <> "id" .= idOf))
+    answer _ = (500, A.null_)
     errorObject :: Int -> Text -> A.Encoding
-    errorObject code m = E.pairs ("code" .= code <> "message" .= m)
+    errorObject code m = A.pairs ("code" .= code <> "message" .= m)
 
 -- | A client of the toy node with credentials, or with none.
 withNode :: Maybe Credential -> (RpcClient -> IO a) -> IO a
@@ -118,7 +117,7 @@ spec = describe "JSON-RPC" $ do
     prop "echo" $ \t -> paramsRoundTrip echo (T.pack t) == Right ()
     it "is broken by a value written as null in an optional parameter, and by a codec that does not read what it writes" $ do
       let ofNull = method "null" "" (optionalParam "a" (nullableJson intJson) id) intJson
-          ofText = method "text" "" (param "a" (jsonOf "Int" integer (E.text . T.pack . show) A.parseJSON) id) intJson
+          ofText = method "text" "" (param "a" (jsonOf "Int" integer (A.text . T.pack . show) A.parseJSON) id) intJson
       paramsRoundTrip ofNull (Just (Just 1)) `shouldBe` Right ()
       paramsRoundTrip ofNull Nothing `shouldBe` Right ()
       paramsRoundTrip ofNull (Just Nothing) `shouldBe` Left "what the client writes reads back as Nothing"

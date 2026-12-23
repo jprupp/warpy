@@ -20,12 +20,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - `Warpy.Tree.toValue`, the second way to write a tree as JSON, next to
-  `toEncoding`. A tree that a caller needs as an aeson `Value` is
+  `toEncoding`. A tree that a caller needs as a `Value` is
   `decode (toJsonBytes tree)`. warpy has no `ToJSON` instance of its own and
   writes every JSON body with an `Encoding`, so nothing else changes.
 
 ### Changed
 
+- JSON is written and read by `Data.Bytewise.Json` of bytewise, and warpy no
+  longer depends on aeson, scientific or vector. `Encoding`, `Value`,
+  `Parser`, `ToJSON` and `FromJSON` in its types are those of that module. The
+  codec `aeson` keeps its name: it is made of the two instances. `TNumber` of
+  `Warpy.Tree` holds the exact `Number` of that module.
 - `separated` and `separatedOrEmpty` cut a long list several times faster.
 - A stream of parts that has one page is one piece: its closing bytes no longer
   go out on their own.

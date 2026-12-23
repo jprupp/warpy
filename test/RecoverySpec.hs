@@ -5,8 +5,7 @@ import Control.Concurrent.Async (async, cancel, replicateConcurrently, waitCatch
 import Control.Concurrent.MVar (modifyMVar, newEmptyMVar, newMVar, putMVar, readMVar, takeMVar)
 import Control.Exception (finally)
 import Control.Monad (forM_, unless, void, when)
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
+import Data.Bytewise.Json qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as C
@@ -140,7 +139,7 @@ keyed = get "The height, for a key" (segment "keyed" *> header "X-Api-Key" textC
 echo :: Method Text Text
 echo = method "echo" "The same text" (param "text" textJson id) textJson
   where
-    textJson = jsonOf "Text" string E.text A.parseJSON
+    textJson = jsonOf "Text" string A.text A.parseJSON
 
 spec :: Spec
 spec = do

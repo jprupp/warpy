@@ -79,11 +79,9 @@ module Warpy.Stream
   )
 where
 
-import Data.Aeson (Value (..))
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
-import Data.Aeson.Key qualified as K
-import Data.Aeson.KeyMap qualified as KM
+import Data.Bytewise.Json (Value (..))
+import Data.Bytewise.Json qualified as A
+import Data.Map.Strict qualified as KM
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Base16 qualified as B16
@@ -259,17 +257,17 @@ framing = \case
   FormJson f -> jsonFraming f
   FormLines j ->
     let line b = b <> "\n"
-     in Framing mempty mempty mempty (foldMap (line . E.fromEncoding . j.encode)) (Just (foldMap line))
+     in Framing mempty mempty mempty (foldMap (line . A.fromEncoding . j.encode)) (Just (foldMap line))
   FormOctets -> Framing mempty mempty mempty (foldMap B.byteString) Nothing
   FormHex -> Framing mempty mempty mempty (foldMap B.byteStringHex) Nothing
   where
     jsonFraming :: JsonForm b -> Framing b
     jsonFraming = \case
-      ArrayOf j -> Framing "[" "," "]" (commaSeparated . map (E.fromEncoding . j.encode)) (Just commaSeparated)
+      ArrayOf j -> Framing "[" "," "]" (commaSeparated . map (A.fromEncoding . j.encode)) (Just commaSeparated)
       HexString -> Framing "\"" mempty "\"" (foldMap B.byteStringHex) Nothing
       InField k f ->
         let r = jsonFraming f
-         in r {before = "{" <> E.fromEncoding (E.text k) <> ":" <> r.before, after = r.after <> "}"}
+         in r {before = "{" <> A.fromEncoding (A.text k) <> ":" <> r.before, after = r.after <> "}"}
       Headed {} -> error "Warpy.Stream.framing: a Headed form is written by writerOf"
       ArrayOfParts _ -> error "Warpy.Stream.framing: an ArrayOfParts form is written by writerOf"
     commaSeparated = \case
@@ -308,10 +306,10 @@ writerOf :: JsonForm a -> Writer a
 writerOf = \case
   ArrayOf j ->
     let place first _ = Right (if first then mempty else ",", False)
-     in Writer "[" True (Right . E.fromEncoding . j.encode) place (const (Right "]"))
+     in Writer "[" True (Right . A.fromEncoding . j.encode) place (const (Right "]"))
   HexString -> Writer "\"" () (Right . B.byteStringHex) (\_ _ -> Right (mempty, ())) (const (Right "\""))
   InField k f -> case writerOf f of
-    Writer o s0 b p c -> Writer ("{" <> E.fromEncoding (E.text k) <> ":" <> o) s0 b p (fmap (<> "}") . c)
+    Writer o s0 b p c -> Writer ("{" <> A.fromEncoding (A.text k) <> ":" <> o) s0 b p (fmap (<> "}") . c)
   Headed j k f -> case writerOf f of
     Writer o s0 b p c ->
       let bytes = \case
@@ -347,13 +345,13 @@ writerOf = \case
 -- name of the field that the items fill.
 headOf :: Json h -> Text -> h -> Either Text Builder
 headOf j k h =
-  case BS.unsnoc (trimmed (L.toStrict (E.encodingToLazyByteString (j.encode h)))) of
+  case BS.unsnoc (trimmed (L.toStrict (A.encodingToLazyByteString (j.encode h)))) of
     Just (fields, 125)
       | trimmed fields == "{" -> Right ("{" <> key)
       | "{" `BS.isPrefixOf` fields -> Right (B.byteString fields <> "," <> key)
     _ -> Left ("the head of a field " <> k <> " is not a JSON object")
   where
-    key = E.fromEncoding (E.text k) <> ":"
+    key = A.fromEncoding (A.text k) <> ":"
     trimmed = BS.dropWhileEnd blank . BS.dropWhile blank
 
 -- | A whole value of a JSON form, written from its items.
@@ -383,13 +381,13 @@ jsonItems f v = case (f, v) of
   (ArrayOf j, _) -> decodeJsonValue (list j) v
   (HexString, String t) -> (\b -> [b | not (BS.null b)]) . fst <$> unhex BS.empty (TE.encodeUtf8 t) True
   (HexString, _) -> Left "not a string of hexadecimal"
-  (InField k g, Object o) -> case KM.lookup (K.fromText k) o of
+  (InField k g, Object o) -> case KM.lookup k o of
     Just inner -> jsonItems g inner
     Nothing -> Left ("no field " <> k)
   (InField k _, _) -> Left ("not an object with a field " <> k)
-  (Headed j k g, Object o) -> case KM.lookup (K.fromText k) o of
+  (Headed j k g, Object o) -> case KM.lookup k o of
     Just inner -> do
-      h <- decodeJsonValue j (Object (KM.delete (K.fromText k) o))
+      h <- decodeJsonValue j (Object (KM.delete k o))
       xs <- jsonItems g inner
       Right (Opens h : map Inside xs)
     Nothing -> Left ("no field " <> k)
@@ -638,7 +636,7 @@ unhex carry digits final
 fieldReader :: Maybe Int -> Text -> Reader a -> Reader a
 fieldReader bound k inner = opening BS.empty
   where
-    key = L.toStrict (B.toLazyByteString (E.fromEncoding (E.text k)))
+    key = L.toStrict (B.toLazyByteString (A.fromEncoding (A.text k)))
     -- the bytes of the opening read so far: a few
     opening held =
       Reader
@@ -703,7 +701,7 @@ mapReader f r =
 headedReader :: Maybe Int -> Json h -> Text -> Reader a -> Reader (Part h a)
 headedReader bound j k inner = heading BS.empty
   where
-    key = L.toStrict (B.toLazyByteString (E.fromEncoding (E.text k)))
+    key = L.toStrict (B.toLazyByteString (A.fromEncoding (A.text k)))
     heading held =
       Reader
         { feed = \chunk ->

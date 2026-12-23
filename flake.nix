@@ -13,15 +13,25 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     # lib.haskellFlake, which makes the outputs
     tools.url = "github:jprupp/tools";
+    # TEMPORARY: bytewise, whose Data.Bytewise.Json is the JSON of warpy, until
+    # it is on Hackage (see stack.yaml)
+    bytewise = {
+      url = "github:jprupp/bytewise/23be95351e6ea19a3ef651266c88c7c7e7a04fe8";
+      flake = false;
+    };
   };
 
-  outputs = { self, nixpkgs, tools }: tools.lib.haskellFlake {
+  outputs = { self, nixpkgs, tools, bytewise }: tools.lib.haskellFlake {
     inherit nixpkgs;
     name = "warpy";
     root = ./.;
     library = [ ./src ];
     tests = [ ./test ];
     perSystem = pkgs: {
+      # our own library, not yet in nixpkgs
+      overlay = final: prev: {
+        bytewise = final.callCabal2nix "bytewise" bytewise { };
+      };
       cabalTools = hs: [ hs.hspec-discover ];
     };
   };

@@ -49,7 +49,7 @@ import Control.Concurrent.Async (async, cancel, withAsync)
 import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, readMVar, takeMVar)
 import Control.Exception (IOException, SomeException, bracket, finally, handle, try)
 import Control.Monad (forM_, forever, void, when)
-import Data.Aeson.Encoding qualified as E
+import Data.Bytewise.Json qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
@@ -441,7 +441,7 @@ endpoints errs handled req = case [act | Handled e h <- handled, Just act <- [an
     failure e =
       let (st, hs, enc) = errorAnswer errs e
           contentType = ("Content-Type", "application/json")
-       in Resp st.statusCode "Error" (contentType : original hs) [strict (E.encodingToLazyByteString enc)]
+       in Resp st.statusCode "Error" (contentType : original hs) [strict (A.encodingToLazyByteString enc)]
     sent o = case o.body of
       Bytes b -> return (Resp o.status.statusCode "OK" (original o.headers) [strict b])
       InPieces ps -> Resp o.status.statusCode "OK" (original o.headers <> [("Transfer-Encoding", "chunked")]) <$> lazily ps

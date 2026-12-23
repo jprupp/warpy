@@ -1,10 +1,8 @@
 module OpenApiSpec (spec) where
 
 import Control.Monad ((<=<))
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
-import Data.Aeson.Key qualified as K
-import Data.Aeson.KeyMap qualified as KM
+import Data.Bytewise.Json qualified as A
+import Data.Map.Strict qualified as KM
 import Data.ByteString.Lazy qualified as L
 import Data.List (sort)
 import Data.Maybe (isJust)
@@ -38,7 +36,7 @@ withTree act =
 -- | The value at a path of keys.
 at :: [T.Text] -> A.Value -> Maybe A.Value
 at [] v = Just v
-at (k : ks) (A.Object o) = KM.lookup (K.fromText k) o >>= at ks
+at (k : ks) (A.Object o) = KM.lookup k o >>= at ks
 at _ _ = Nothing
 
 -- | Every error of the toy API.
@@ -54,7 +52,7 @@ asText = \case
 -- | The keys of an object, in order.
 keysAt :: A.Value -> Maybe [T.Text]
 keysAt = \case
-  A.Object o -> Just (map K.toText (KM.keys o))
+  A.Object o -> Just (KM.keys o)
   _ -> Nothing
 
 -- | The items of an array.
@@ -222,7 +220,7 @@ spec = describe "the OpenAPI file" $ do
     it "all conform to their schemas" $
       examplesConform toyErrors (describedApi Main) `shouldBe` []
     it "find a schema that refuses what the encoder writes" $ do
-      let wrong = jsonOf "Wrong" integer (\() -> E.text "not a number") (\_ -> return ())
+      let wrong = jsonOf "Wrong" integer (\() -> A.text "not a number") (\_ -> return ())
           e = exampleAnswers [()] (get "Wrong" (segment "wrong") (json wrong))
       examplesConform toyErrors [document e] `shouldSatisfy` (not . null)
   describe "the format of integers" $ do

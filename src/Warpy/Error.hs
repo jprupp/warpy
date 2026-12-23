@@ -58,7 +58,7 @@ module Warpy.Error
 where
 
 import Control.Exception (SomeException)
-import Data.Aeson (Encoding, Value)
+import Data.Bytewise.Json (Encoding, Value)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as L
 import Data.Text (Text)

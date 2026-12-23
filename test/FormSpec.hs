@@ -7,8 +7,7 @@ module FormSpec (spec) where
 
 import Control.Exception (SomeException, try)
 import Control.Monad (forM_)
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
+import Data.Bytewise.Json qualified as A
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as L
@@ -33,12 +32,12 @@ headJson =
   jsonOf
     "Head"
     (object [field "name" string, field "height" integer])
-    (\(Head n h) -> E.pairs (E.pair "name" (E.text n) <> E.pair "height" (E.int h)))
+    (\(Head n h) -> A.pairs (A.pair "name" (A.text n) <> A.pair "height" (A.int h)))
     (A.withObject "Head" (\o -> Head <$> o A..: "name" <*> o A..: "height"))
 
 -- | A head with no field.
 emptyJson :: Json ()
-emptyJson = jsonOf "Empty" (object []) (const (E.pairs mempty)) (A.withObject "Empty" (const (return ())))
+emptyJson = jsonOf "Empty" (object []) (const (A.pairs mempty)) (A.withObject "Empty" (const (return ())))
 
 -- | One object: a head, then its numbers streamed.
 block :: JsonForm (Part Head Int)

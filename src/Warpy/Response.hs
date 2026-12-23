@@ -50,7 +50,7 @@
 -- reads each line as it comes ('Warpy.Client.callEach'), the server sends
 -- each as it happens, and the documentation
 -- shows the schema of one line under that media type, with its examples
--- written as lines. An encoder of aeson never writes a newline inside a
+-- written as lines. An t'Encoding' never writes a newline inside a
 -- value (it escapes those in strings), so a line is a value.
 --
 -- OpenAPI 3.1 has no word for a schema of the items of a stream: 3.2 adds
@@ -91,8 +91,8 @@ where
 
 import Control.Concurrent.STM (atomically, check, newTVarIO, readTVar, writeTVar)
 import Control.Exception (evaluate, throwIO)
-import Data.Aeson (Value (..))
-import Data.Aeson qualified as A
+import Data.Bytewise.Json (Value (..))
+import Data.Bytewise.Json qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString.Builder (Builder)
 import Data.ByteString.Builder qualified as B

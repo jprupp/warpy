@@ -35,9 +35,8 @@ OpenAPI file, a call, and a call that recovers:
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 
-import Data.Aeson ((.:))
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
+import Data.Bytewise.Json ((.:))
+import Data.Bytewise.Json qualified as A
 import Data.ByteString.Lazy qualified as L
 import Data.Text (Text)
 import Data.Word (Word32)
@@ -53,7 +52,7 @@ greetingJson =
   jsonOf
     "Greeting"
     (object [field "name" string, field "times" (integerBetween (Just 0) (Just 4294967295))])
-    (\g -> E.pairs (E.pair "name" (E.text g.name) <> E.pair "times" (E.word32 g.times)))
+    (\g -> A.pairs (A.pair "name" (A.text g.name) <> A.pair "times" (A.word32 g.times)))
     (A.withObject "Greeting" (\o -> Greeting <$> o .: "name" <*> o .: "times"))
 
 -- | The input of the endpoint: a capture and a parameter with a default.
@@ -78,10 +77,10 @@ apiErrors :: Errors ApiError
 apiErrors =
   Errors
     { encode = \e -> case e of
-        NotFound -> (status404, [], E.text "not found")
-        BadParam m -> (status400, [], E.text m)
-        NotAllowed -> (status405, [], E.text "method not allowed")
-        Internal -> (status500, [], E.text "server error"),
+        NotFound -> (status404, [], A.text "not found")
+        BadParam m -> (status400, [], A.text m)
+        NotAllowed -> (status405, [], A.text "method not allowed")
+        Internal -> (status500, [], A.text "server error"),
       decode = \st v -> case (st, A.fromJSON v) of
         (_, A.Error _) -> Nothing
         (s, A.Success m)

@@ -33,9 +33,8 @@ module RecordSpec (spec) where
 
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, when)
-import Data.Aeson (Encoding, FromJSON, ToJSON, Value)
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
+import Data.Bytewise.Json (Encoding, FromJSON, ToJSON, Value)
+import Data.Bytewise.Json qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
@@ -66,7 +65,7 @@ import Warpy.Tree
 
 -- | The bytes of what an encoder writes.
 encoded :: Encoding -> L.ByteString
-encoded = E.encodingToLazyByteString
+encoded = A.encodingToLazyByteString
 
 -- | The JSON value of a text, if it is one.
 decoded :: L.ByteString -> Maybe Value

@@ -7,9 +7,8 @@
 -- which is the test that a server runs against its handlers.
 module TrialSpec (spec) where
 
-import Data.Aeson ((.:), (.:?))
-import Data.Aeson qualified as A
-import Data.Aeson.Types qualified as A
+import Data.Bytewise.Json ((.:), (.:?))
+import Data.Bytewise.Json qualified as A
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.CaseInsensitive qualified as CI

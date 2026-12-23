@@ -5,7 +5,7 @@ import Control.Concurrent.Async (Async, AsyncCancelled (..), async, asyncThreadI
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (IOException, bracket, catch, finally, fromException, try)
 import Control.Monad (forM_, replicateM, unless, void)
-import Data.Aeson.Encoding qualified as E
+import Data.Bytewise.Json qualified as A
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as L
 import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef)
@@ -90,7 +90,7 @@ withServer handler act = withTcpServer handler (\port -> clientOf port >>= act)
 -- | The JSON of a list of numbers, cut into pieces of the given sizes, and
 -- the rest in one.
 cutJson :: [Number] -> [Int] -> [BS.ByteString]
-cutJson xs = cut (L.toStrict (E.encodingToLazyByteString (E.list numberJson.encode xs)))
+cutJson xs = cut (L.toStrict (A.encodingToLazyByteString (A.list numberJson.encode xs)))
 
 -- | Numbers one a line, cut as 'cutJson' cuts.
 cutLines :: [Number] -> [Int] -> [BS.ByteString]

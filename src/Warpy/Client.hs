@@ -233,7 +233,7 @@ import Control.Exception
   )
 import Control.Monad (when)
 import Control.Monad.IO.Class (liftIO)
-import Data.Aeson qualified as A
+import Data.Bytewise.Json qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Base64 qualified as B64

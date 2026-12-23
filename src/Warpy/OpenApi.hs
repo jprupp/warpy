@@ -71,8 +71,8 @@ module Warpy.OpenApi
   )
 where
 
-import Data.Aeson (Value)
-import Data.Aeson qualified as A
+import Data.Bytewise.Json (Number, Value)
+import Data.Bytewise.Json qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
@@ -81,7 +81,6 @@ import Data.CaseInsensitive qualified as CI
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, listToMaybe)
-import Data.Scientific (Scientific)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -542,7 +541,7 @@ defaultOf s d = case s.shape of
   SArray _ -> TArray [TString x | x <- T.splitOn "," d, not (T.null x)]
   _ -> TString d
   where
-    number :: Text -> Maybe Scientific
+    number :: Text -> Maybe Number
     number t = case TR.signed TR.decimal t of
       Right (n, rest) | T.null rest, abs n <= 2 ^ (53 :: Int) -> Just (fromInteger n)
       _ -> Nothing

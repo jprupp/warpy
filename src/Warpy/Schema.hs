@@ -77,17 +77,13 @@ module Warpy.Schema
   )
 where
 
-import Data.Aeson (Value (..))
-import Data.Aeson.Key qualified as Key
-import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Bytewise.Json (Value (..), floatingOrInteger, fromFloatDigits)
 import Data.Char (isDigit, isHexDigit, isUpper)
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, isJust)
-import Data.Scientific (floatingOrInteger, fromFloatDigits)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Data.Vector qualified as V
 import Warpy.Pattern (Pattern, matches, patternText)
 import Warpy.Tree (Tree (..), fromValue)
 
@@ -333,20 +329,20 @@ validate = go []
       (SNumber, Number _) -> []
       (SBoolean, Bool _) -> []
       (SNull, Null) -> []
-      (SArray item, Array xs) -> concat [go (at <> [shown i]) item x | (i, x) <- zip [0 :: Int ..] (V.toList xs)]
+      (SArray item, Array xs) -> concat [go (at <> [shown i]) item x | (i, x) <- zip [0 :: Int ..] xs]
       (SObject fs open, Object o) ->
-        let present = KeyMap.toList o
+        let present = Map.toList o
             known = map (.key) fs
-            fieldProblems f = case KeyMap.lookup (Key.fromText f.key) o of
+            fieldProblems f = case Map.lookup f.key o of
               Nothing -> [Problem at ("missing field " <> f.key) | f.isRequired]
               Just x -> go (at <> [f.key]) f.schema x
          in concatMap fieldProblems fs
-              <> [ Problem at ("unexpected field " <> Key.toText k)
+              <> [ Problem at ("unexpected field " <> k)
                  | not open,
                    (k, _) <- present,
-                   Key.toText k `notElem` known
+                   k `notElem` known
                  ]
-      (SMap item, Object o) -> concat [go (at <> [Key.toText k]) item x | (k, x) <- KeyMap.toList o]
+      (SMap item, Object o) -> concat [go (at <> [k]) item x | (k, x) <- Map.toList o]
       (SAnyOf ss, _)
         | any (null . (`validate` v)) ss -> []
         | otherwise -> [Problem at ("allowed by none of the " <> shown (length ss) <> " schemas")]

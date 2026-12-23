@@ -1,9 +1,8 @@
 module SchemaSpec (spec) where
 
 import Control.Exception (ErrorCall, evaluate)
-import Data.Aeson (Value (..), toEncoding, (.=))
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
+import Data.Bytewise.Json (Value (..), toEncoding, (.=))
+import Data.Bytewise.Json qualified as A
 import Data.ByteString.Lazy.Char8 qualified as LC
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -121,11 +120,11 @@ spec = do
       isError (withFields [field "text" string] string).shape
   describe "JSON values" $ do
     prop "a Boolean conforms and writes what aeson writes" $ \b ->
-      conforms booleanJson b === [] .&&. E.encodingToLazyByteString (booleanJson.encode b) === A.encode b
+      conforms booleanJson b === [] .&&. A.encodingToLazyByteString (booleanJson.encode b) === A.encode b
     prop "a nullable value conforms and writes what aeson writes for a Maybe" $ \m ->
       let j = nullableJson (aeson "Count" (integerBetween (Just 0) Nothing))
           n = fmap getNonNegative m :: Maybe Integer
        in conforms j n === []
-            .&&. E.encodingToLazyByteString (j.encode n) === E.encodingToLazyByteString (toEncoding n)
+            .&&. A.encodingToLazyByteString (j.encode n) === A.encodingToLazyByteString (toEncoding n)
     it "shows null and the first example of the value" $
       (nullableJson booleanJson).examples `shouldBe` [Nothing, Just True]

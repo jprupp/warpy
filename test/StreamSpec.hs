@@ -10,9 +10,8 @@
 module StreamSpec (spec) where
 
 import Control.Monad (when)
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
-import Data.Aeson.KeyMap qualified as KM
+import Data.Bytewise.Json qualified as A
+import Data.Map.Strict qualified as KM
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as C
@@ -36,13 +35,13 @@ bound = 4096
 
 -- | A text of a thousand bytes, one item of a list or line.
 wordJson :: Json Text
-wordJson = jsonOf "Word" string E.text (A.withText "Word" return)
+wordJson = jsonOf "Word" string A.text (A.withText "Word" return)
 
 -- | The documentation of the hex in a field: the value whole, as a
 -- client of 'call' would see it.
 rawJson :: Json ByteString
 rawJson =
-  jsonOf "Raw" (object [field "result" string]) (const (E.pairs mempty)) (const (fail "documentation only"))
+  jsonOf "Raw" (object [field "result" string]) (const (A.pairs mempty)) (const (fail "documentation only"))
 
 longList, jsonLinesOf :: Endpoint () (Stream Text)
 longList = get "A long list" (segment "list") (jsonList wordJson)
@@ -61,7 +60,7 @@ chosen p = get "Words or bytes" (segment p) (choice (jsonList wordJson) (hexText
 -- | The documentation of a list of objects, each a height and its words.
 nestedJson :: Json Int
 nestedJson =
-  jsonOf "Nested" (object [field "blocks" (array integer)]) (const (E.pairs mempty)) (const (fail "documentation only"))
+  jsonOf "Nested" (object [field "blocks" (array integer)]) (const (A.pairs mempty)) (const (fail "documentation only"))
 
 -- | The head of an object of words: its height.
 heightJson :: Json Int
@@ -69,7 +68,7 @@ heightJson =
   jsonOf
     "Height"
     (object [field "height" integer])
-    (\h -> E.pairs (E.pair "height" (E.int h)))
+    (\h -> A.pairs (A.pair "height" (A.int h)))
     (A.withObject "Height" (A..: "height"))
 
 -- | Objects in a list in a field, each with its words streamed: so many

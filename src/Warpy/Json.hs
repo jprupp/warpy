@@ -11,10 +11,10 @@
 -- = The encoder stays the application's
 --
 -- A t'Json' holds the encoder that the application already has, an aeson
--- 'Encoding' written directly to bytes, and never makes a 'Value' on the
+-- t'Encoding' written directly to bytes, and never makes a 'Value' on the
 -- way: a server of long answers spends most of its time encoding, and a
 -- 'Value' in between costs it twice. The decoder is a 'Value' parser, as
--- aeson's are: the client has the time. The schema is written beside them
+-- always: the client has the time. The schema is written beside them
 -- by hand, and 'conforms' is the property that holds it to the encoder:
 -- what the encoder writes validates against the schema, and decodes back
 -- to the value.
@@ -46,10 +46,8 @@ module Warpy.Json
   )
 where
 
-import Data.Aeson (Encoding, FromJSON, ToJSON, Value)
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
-import Data.Aeson.Types (Parser, parseEither)
+import Data.Bytewise.Json (Encoding, FromJSON, Parser, ToJSON, Value, parseEither)
+import Data.Bytewise.Json qualified as A
 import Data.ByteString.Builder (Builder)
 import Data.ByteString.Builder.Extra qualified as BE
 import Data.ByteString.Builder.Internal qualified as BI
@@ -73,7 +71,7 @@ data Json a = Json
     examples :: ![a]
   }
 
--- | The codec of a type's aeson instances, with its schema, which is given
+-- | The codec of a type's 'ToJSON' and 'FromJSON' instances, with its schema, which is given
 -- the name.
 aeson :: (ToJSON a, FromJSON a) => Text -> Schema -> Json a
 aeson n s = Json n (named n s) A.toEncoding A.parseJSON []
@@ -89,22 +87,22 @@ list j =
   Json
     { name = "List of " <> j.name,
       schema = array j.schema,
-      encode = E.list j.encode,
+      encode = A.list j.encode,
       decode = A.withArray "list" (mapM j.decode . foldr (:) []),
       examples = [take 2 j.examples | not (null j.examples)]
     }
 
 -- | @true@ or @false@.
 booleanJson :: Json Bool
-booleanJson = Json "Boolean" boolean E.bool A.parseJSON [True, False]
+booleanJson = Json "Boolean" boolean A.bool A.parseJSON [True, False]
 
--- | A value of a codec, or @null@ for 'Nothing': the bytes that aeson
+-- | A value of a codec, or @null@ for 'Nothing': the bytes that 'toEncoding'
 -- writes for a 'Maybe' of a type, when the codec writes what the type's
 -- instance does. The documentation shows @null@ and the codec's first
 -- example.
 --
 -- 'Just' 'Nothing' and 'Nothing' of a @Maybe (Maybe a)@ are both @null@:
--- nesting this codec loses the difference, as aeson's instance does.
+-- nesting this codec loses the difference, as the instance of 'Maybe' does.
 -- Prefer a field that may be missing ('Warpy.Schema.optionalField') or a
 -- type of its own where the difference matters.
 nullableJson :: Json a -> Json (Maybe a)
@@ -112,7 +110,7 @@ nullableJson j =
   Json
     { name = "Nullable " <> j.name,
       schema = nullable j.schema,
-      encode = maybe E.null_ j.encode,
+      encode = maybe A.null_ j.encode,
       decode = \case
         A.Null -> return Nothing
         v -> Just <$> j.decode v,
@@ -126,7 +124,7 @@ jsonExamples xs j = j {examples = xs}
 
 -- | The JSON text of a value.
 encodeJson :: Json a -> a -> L.ByteString
-encodeJson j = builtBytes . E.fromEncoding . j.encode
+encodeJson j = builtBytes . A.fromEncoding . j.encode
 
 -- | The bytes of an answer that is sent whole, in chunks of 2 kB, 4 kB and
 -- 8 kB, then of the 32 kB of a chunk of a lazy byte string.

@@ -92,10 +92,8 @@ module Warpy.Rpc
   )
 where
 
-import Data.Aeson (Value (..), (.:), (.:?))
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
-import Data.Aeson.Types (parseEither)
+import Data.Bytewise.Json (Value (..), parseEither, (.:), (.:?))
+import Data.Bytewise.Json qualified as A
 import Data.ByteString.Lazy qualified as L
 import Data.IORef (atomicModifyIORef', newIORef)
 import Data.List (sortOn)
@@ -121,7 +119,7 @@ import Warpy.Stream (Form (..), JsonForm (..), Stream (..), Whole, drain, jsonIt
 data Params p a = Params
   { -- | each parameter: its name, schema, whether it must be there, and its
     -- value in the input, if any
-    fields :: [(Text, Schema, Bool, p -> Maybe E.Encoding)],
+    fields :: [(Text, Schema, Bool, p -> Maybe A.Encoding)],
     -- | read the parameters, by position, and give the rest
     run :: [Value] -> Either Text (a, [Value])
   }
@@ -186,14 +184,14 @@ streamMethod n s ps f = Method n s ps (fmap InHand . jsonItems f) (StreamOf f) [
 
 -- | The parameters of an input, by position, trailing ones without a value
 -- left out.
-positional :: Params p a -> p -> [E.Encoding]
+positional :: Params p a -> p -> [A.Encoding]
 positional ps p =
-  map (fromMaybe E.null_) . reverse . dropWhile isNothing . reverse $ [w p | (_, _, _, w) <- ps.fields]
+  map (fromMaybe A.null_) . reverse . dropWhile isNothing . reverse $ [w p | (_, _, _, w) <- ps.fields]
 
 -- | Whether the parameters that the client writes for an input read back
 -- as the input: the law of a method, for a property test.
 paramsRoundTrip :: (Eq p, Show p) => Method p r -> p -> Either Text ()
-paramsRoundTrip m p = case mapM (A.decode . E.encodingToLazyByteString) (positional m.params p) of
+paramsRoundTrip m p = case mapM (A.decode . A.encodingToLazyByteString) (positional m.params p) of
   Nothing -> Left "a parameter is written as text that is not JSON"
   Just vs -> case m.params.run vs of
     Left why -> Left ("what the client writes does not read back: " <> why)
@@ -255,18 +253,18 @@ data RpcFailure
   deriving stock (Eq, Show)
 
 -- | The request object of a call.
-requestObject :: Envelope -> Int -> Text -> [E.Encoding] -> E.Encoding
+requestObject :: Envelope -> Int -> Text -> [A.Encoding] -> A.Encoding
 requestObject env i n ps =
-  E.pairs $
+  A.pairs $
     version
-      <> E.pair "id" (E.int i)
-      <> E.pair "method" (E.text n)
-      <> E.pair "params" (E.list id ps)
+      <> A.pair "id" (A.int i)
+      <> A.pair "method" (A.text n)
+      <> A.pair "params" (A.list id ps)
   where
     version = case env of
-      JsonRpc10 -> E.pair "jsonrpc" (E.text "1.0")
-      JsonRpc11 -> E.pair "version" (E.text "1.1")
-      JsonRpc20 -> E.pair "jsonrpc" (E.text "2.0")
+      JsonRpc10 -> A.pair "jsonrpc" (A.text "1.0")
+      JsonRpc11 -> A.pair "version" (A.text "1.1")
+      JsonRpc20 -> A.pair "jsonrpc" (A.text "2.0")
 
 -- | An answer: its id, and its result or error.
 data Answer = Answer
@@ -299,8 +297,8 @@ sendWith :: Recovery -> Sending
 sendWith p t = exchangeWith p t methodPost "application/json"
 
 -- | Send a request object or a batch, and read the JSON of the answer.
-send :: Sending -> RpcClient -> E.Encoding -> IO (Either RpcFailure Value)
-send sending c object = answerOf <$> sending c.transport (E.encodingToLazyByteString object)
+send :: Sending -> RpcClient -> A.Encoding -> IO (Either RpcFailure Value)
+send sending c object = answerOf <$> sending c.transport (A.encodingToLazyByteString object)
 
 -- | The JSON of an answer, or why there is none.
 answerOf :: Exchanged -> Either RpcFailure Value
@@ -340,7 +338,7 @@ rpcBy :: Sending -> RpcClient -> Method p r -> p -> IO (Either RpcFailure r)
 rpcBy sending c m p = (>>= resultOf m) <$> send sending c (request c m p)
 
 -- | The request object of a call.
-request :: RpcClient -> Method p r -> p -> E.Encoding
+request :: RpcClient -> Method p r -> p -> A.Encoding
 request c m p = requestObject c.envelope 0 m.name (positional m.params p)
 
 -- | The result of a call, from the JSON of its answer.
@@ -404,7 +402,7 @@ withRpcBy recovery c m p act = case m.resultForm of
               -- instead
               whole = \body -> either (const (Left Nothing)) (either (Left . Just) Right . resultOf m) (A.eitherDecode body)
             }
-        bytes = E.encodingToLazyByteString (request c m p)
+        bytes = A.encodingToLazyByteString (request c m p)
      in case recovery of
           Nothing -> withExchange c.transport methodPost "application/json" bytes x act
           Just policy -> withExchangeWith policy c.transport methodPost "application/json" bytes x act
@@ -412,7 +410,7 @@ withRpcBy recovery c m p act = case m.resultForm of
 -- | Calls sent in one request, each with its own answer.
 data Batch a = Batch
   { -- | the method names and parameters of the calls, in order
-    calls :: [(Text, [E.Encoding])],
+    calls :: [(Text, [A.Encoding])],
     -- | read the answers of the calls, in order, and give the rest
     finish :: [Either RpcError Value] -> Either Text (a, [Either RpcError Value])
   }
@@ -450,7 +448,7 @@ runBatchBy :: Sending -> RpcClient -> Batch a -> IO (Either RpcFailure a)
 runBatchBy sending c b
   | null b.calls = either (return . Left . RpcMalformed) (return . Right . fst) (b.finish [])
   | otherwise =
-      send sending c (E.list id [requestObject c.envelope i n ps | (i, (n, ps)) <- zip [0 ..] b.calls]) >>= \case
+      send sending c (A.list id [requestObject c.envelope i n ps | (i, (n, ps)) <- zip [0 ..] b.calls]) >>= \case
         Left failure -> return (Left failure)
         -- a server that refuses the batch whole may answer one error object
         Right v@(Object _) -> return $ case readAnswer v of

@@ -192,7 +192,7 @@ health check answers 200 or 503 with one type, and the client reads both).
 `withHeaders` adds headers computed from the value; `withContentType`
 replaces the content type.
 
-**JSON is written from an aeson `Encoding`.** A `Json a` (`Warpy.Json`)
+**JSON is written from an `Encoding` of `Data.Bytewise.Json`.** A `Json a` (`Warpy.Json`)
 holds an encoder, a decoder from `Value`, a schema, a name and examples.
 The server writes the encoding straight to the body, chunk by chunk; it
 never builds a `Value`.
@@ -730,7 +730,7 @@ which needs little beyond what http-client brings.
 
 **Dependencies** (exact lists in each `package.yaml`, every one with an upper bound: the next major
 version above what the Stack snapshot and the Nix pin build with): `warpy` stands on
-aeson, http-client, conduit, websockets and the TLS stack, opening its TLS
+bytewise (for JSON), http-client, conduit, websockets and the TLS stack, opening its TLS
 connections itself (for keepalive and `wss`) rather than through
 http-client-tls. `warpy-server` adds warp, wai, wai-websockets, file-embed
 and zstd (which compiles the sources it carries). No lens; no

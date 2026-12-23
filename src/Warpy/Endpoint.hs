@@ -71,7 +71,7 @@ module Warpy.Endpoint
   )
 where
 
-import Data.Aeson.Encoding qualified as E
+import Data.Bytewise.Json qualified as A
 import Data.ByteString.Lazy qualified as L
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -239,7 +239,7 @@ documentError :: Errors e -> Text -> e -> Endpoint i o -> Endpoint i o
 documentError errs d x e =
   e
     { errorStatuses = e.errorStatuses <> [st | st `notElem` e.errorStatuses],
-      errorSamples = e.errorSamples <> [ErrorSample st d (E.encodingToLazyByteString body)]
+      errorSamples = e.errorSamples <> [ErrorSample st d (A.encodingToLazyByteString body)]
     }
   where
     (st, _, body) = errs.encode x
