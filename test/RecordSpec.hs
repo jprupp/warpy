@@ -33,13 +33,13 @@ module RecordSpec (spec) where
 
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, when)
-import Data.Bytewise.Json (Encoding, FromJSON, ToJSON, Value)
-import Data.Bytewise.Json qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json (Encoding, FromJSON, ToJSON, Value)
+import Data.Bytewise.Json qualified as A
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Int (Int64)
 import Data.List (nub)
@@ -136,7 +136,9 @@ same what expected got =
 -- | Text with what JSON escapes, what it might, and characters of one to
 -- four bytes.
 hardText :: Text
-hardText = "\"quoted\" back\\slash /slash \b\f\n\r\t\0\x1b\x7f <b>&'</b> \xe9 \x20ac \x2028\x2029 \xfeff \xffff \x1f600 \x10ffff"
+hardText =
+  "\"quoted\" back\\slash /slash \b\f\n\r\t\0\x1b\x7f <b>&'</b> \xe9 \x20ac \x2028\x2029 \xfeff \
+  \\xffff \x1f600 \x10ffff"
 
 -- | Every character of one byte in Latin-1.
 latin :: Text
@@ -214,7 +216,10 @@ writings =
             ( [0, -0.0, 1, -1, 0.1, 0.5, 1 / 3, 100, 12345.678, 0.01, 0.001, 1e-7, 1234567, 12345678, 1e20, 1e21, 1e22]
                 <> [9007199254740993, 5.0e-324, 1.7976931348623157e308, 1 / 0, -1 / 0, 0 / 0]
             ),
-          each "Value" valueJson (map value ["null", "{\"b\":1,\"a\":[{},[],\"x\"],\"\":true}", "[1.50,1e3,-0,1e400,1E-7]"])
+          each
+            "Value"
+            valueJson
+            (map value ["null", "{\"b\":1,\"a\":[{},[],\"x\"],\"\":true}", "[1.50,1e3,-0,1e400,1E-7]"])
         ]
     balancesOf prefix n =
       Map.fromList
@@ -230,18 +235,27 @@ writings =
             ("string", TString hardText),
             ("empty object", TObject []),
             ("empty array", TArray []),
-            ("object in its order", TObject [("b", TNull), ("a", TArray [TObject [("\"\n\xe9", TNumber 1)]]), ("b", TBool True)]),
+            ( "object in its order",
+              TObject [("b", TNull), ("a", TArray [TObject [("\"\n\xe9", TNumber 1)]]), ("b", TBool True)]
+            ),
             ("whole numbers", TArray (map TNumber [0, 1, -1, 10, 100, 1e21, 123456789012345678901234567890, 1e40])),
             ("fractions", TArray (map TNumber [0.5, -0.25, 12.50, 0.1, 0.01, 1.5e-7, 123456.789, 1e-400])),
             ("largest exponent written out", treeOf (value "1e1024")),
             ("smallest exponent not written out", treeOf (value "1e1025")),
-            ("sorted from a value", treeOf (value "{\"b\":{\"z\":1,\"y\":2},\"a\":[1.0,\"\xc3\xa9\"],\"aa\":null,\"B\":false}"))
+            ( "sorted from a value",
+              treeOf (value "{\"b\":{\"z\":1,\"y\":2},\"a\":[1.0,\"\xc3\xa9\"],\"aa\":null,\"B\":false}")
+            )
           ]
       ]
     schemas =
       [("schema " <> n, toJsonBytes (schemaTree s)) | (n, s) <- theSchemas]
         <> [ ("schemas with names", either (error . show) (toJsonBytes . TObject) (components (map snd theSchemas))),
-             ("schemas of the toy", either (error . show) (toJsonBytes . TObject) (components [itemJson.schema, dbStatsJson.schema, (balancesJson Main).schema]))
+             ( "schemas of the toy",
+               either
+                 (error . show)
+                 (toJsonBytes . TObject)
+                 (components [itemJson.schema, dbStatsJson.schema, (balancesJson Main).schema])
+             )
            ]
     documents =
       [ (n, either (error . show) openApiJson f)
@@ -258,7 +272,16 @@ writings =
       | (i, e) <-
           zip
             [1 :: Int ..]
-            [NotFound, UserError "", UserError hardText, ServerError, TooLarge, Conflict [], Conflict ["ab", latin], WrongMethod ["GET"], Busy]
+            [ NotFound,
+              UserError "",
+              UserError hardText,
+              ServerError,
+              TooLarge,
+              Conflict [],
+              Conflict ["ab", latin],
+              WrongMethod ["GET"],
+              Busy
+            ]
       ]
         <> [ ("refusal " <> shown i, errorText (toyErrors.param p))
            | (i, p) <-
@@ -303,7 +326,10 @@ writings =
             pages "stream with a head" (jsonStream linkJson headed) [[Opens (Event "h" 1), Inside 1], [Inside 2]],
             pages "stream with a head only" (jsonStream linkJson headed) [[Opens (Event hardText 1)]],
             pages "stream with an empty head" (jsonStream linkJson bareHead) [[Opens (), Inside 1]],
-            pages "stream of parts" (jsonStream linkJson parts) [[Opens (Event "h" 1), Inside 1, Inside 2, Opens (Event "i" 2)], [Opens (Event "j" 3), Inside 3]],
+            pages
+              "stream of parts"
+              (jsonStream linkJson parts)
+              [[Opens (Event "h" 1), Inside 1, Inside 2, Opens (Event "i" 2)], [Opens (Event "j" 3), Inside 3]],
             pages "stream of no parts" (jsonStream linkJson parts) []
           ]
     -- a list and lines, whose items may come as bytes: the four ways that a
@@ -338,7 +364,10 @@ writings =
             sending "the last parameters absent" JsonRpc10 (\c -> rpc c three ("a", Nothing, Nothing)),
             sending "a stream" JsonRpc10 (\c -> rpcStrict c someNumbers ()),
             sending "a batch of one" JsonRpc10 (\c -> runBatch c (one noParams ())),
-            sending "a batch" JsonRpc20 (\c -> runBatch c ((,) <$> one noParams () <*> one three ("a", Just minBound, Nothing)))
+            sending
+              "a batch"
+              JsonRpc20
+              (\c -> runBatch c ((,) <$> one noParams () <*> one three ("a", Just minBound, Nothing)))
           ]
 
 -- | The body of an answer, its pieces put together as a server sends them.
@@ -371,7 +400,8 @@ headed = Headed eventJson "items" (ArrayOf intJson)
 
 -- | A form whose head has no field of its own.
 bareHead :: JsonForm (Part () Int)
-bareHead = Headed (Json "Bare" (object []) (const (toEncoding (TObject []))) (const (return ())) []) "items" (ArrayOf intJson)
+bareHead =
+  Headed (Json "Bare" (object []) (const (toEncoding (TObject []))) (const (return ())) []) "items" (ArrayOf intJson)
 
 parts :: JsonForm (Part Event Int)
 parts = ArrayOfParts headed
@@ -381,7 +411,11 @@ noParams = method "getblockcount" "The height" (pure ()) intJson
 
 three :: Method (Text, Maybe Int, Maybe Bool) Int
 three =
-  method "three" "Three parameters" ((,,) <$> param "a" textJson a <*> optionalParam "b" intJson b <*> optionalParam "c" booleanJson c) intJson
+  method
+    "three"
+    "Three parameters"
+    ((,,) <$> param "a" textJson a <*> optionalParam "b" intJson b <*> optionalParam "c" booleanJson c)
+    intJson
   where
     a (x, _, _) = x
     b (_, x, _) = x
@@ -391,7 +425,10 @@ someNumbers :: Method () (Stream Number)
 someNumbers = streamMethod "numbers" "Some numbers" (pure ()) (ArrayOf numberJson)
 
 postItem :: Endpoint Item ()
-postItem = exampleRequests [Item (ItemId 1) "a \"b\"" [] Nothing] (post "Keep an item" (segment "item" *> body (jsonBody 1000 itemJson) id) (json linkJson))
+postItem =
+  exampleRequests
+    [Item (ItemId 1) "a \"b\"" [] Nothing]
+    (post "Keep an item" (segment "item" *> body (jsonBody 1000 itemJson) id) (json linkJson))
 
 postNumbers :: Endpoint [Number] ()
 postNumbers = post "Keep numbers" (segment "numbers" *> body (jsonBody 1000 (list numberJson)) id) (json linkJson)
@@ -403,8 +440,22 @@ otherApi :: [Described]
 otherApi =
   [ document postItem,
     document postNumbers,
-    document (get hardText (segment "sums" *> ((,) <$> doc hardText (defaulted "n" 10 (bounded "Word64" :: Codec Word64) fst) <*> defaulted "big" maxBound (bounded "Word64" :: Codec Word64) snd)) (json (list (jsonExamples [1, 1000] word64Json)))),
-    document (exampleAnswers [InHand [Opens (Event "h" 1), Inside 1]] (get "Parts" (segment "parts") (jsonStream linkJson parts))),
+    document
+      ( get
+          hardText
+          ( segment "sums"
+              *> ( (,)
+                     <$> doc hardText (defaulted "n" 10 (bounded "Word64" :: Codec Word64) fst)
+                     <*> defaulted "big" maxBound (bounded "Word64" :: Codec Word64) snd
+                 )
+          )
+          (json (list (jsonExamples [1, 1000] word64Json)))
+      ),
+    document
+      ( exampleAnswers
+          [InHand [Opens (Event "h" 1), Inside 1]]
+          (get "Parts" (segment "parts") (jsonStream linkJson parts))
+      ),
     document (exampleAnswers [InHand [Event hardText 1]] (get "Lines" (segment "lines") (jsonLines eventJson))),
     document (get "Octets" (segment "octets") (octets "application/octet-stream" string)),
     document (deprecate (get "Hexadecimal" (segment "hex") (hexText "text/plain" (hexString Nothing))))
@@ -459,7 +510,9 @@ theSchemas =
     ("string of a pattern", matching (P.literal "a.\"\xe9" <> P.oneOrMore (P.charIn [('a', 'z')])) string),
     ("hexadecimal", hexString Nothing),
     ("hexadecimal of a length", hexString (Just 64)),
-    ("hexadecimal of either case", let s = string in s {shape = SString (Str Nothing Nothing (Just HexAny) Nothing Nothing)}),
+    ( "hexadecimal of either case",
+      let s = string in s {shape = SString (Str Nothing Nothing (Just HexAny) Nothing Nothing)}
+    ),
     ("decimal digits", decimalString),
     ("integer", integer),
     ("integer of 21 million coins", integerBetween (Just 0) (Just 2100000000000000)),
@@ -481,7 +534,9 @@ theSchemas =
     ("constant value", constant (value "{\"b\":[1.50,null],\"a\":true}")),
     ("anything", anything),
     ("described", described hardText string),
-    ("with examples", withExamples (map value ["1", "{\"b\":1,\"a\":2}", "\"\\u00e9\"", "1e30", "0.10"]) (described "d" anything)),
+    ( "with examples",
+      withExamples (map value ["1", "{\"b\":1,\"a\":2}", "\"\\u00e9\"", "1e30", "0.10"]) (described "d" anything)
+    ),
     ("named", named "Leaf" (described "a leaf" string)),
     ("named within", object [field "x" (named "Branch" (array (named "Leaf" (described "a leaf" string))))])
   ]
@@ -572,14 +627,18 @@ withReadings act = do
           <> either (", written back " <>) (const "") (paramsRoundTrip m p)
     checks =
       [ ("problems of " <> n, maybe "refused" (problems s) . decoded)
-      | (n, s) <- [("Item", itemJson.schema), ("DbStats", dbStatsJson.schema), ("Balances", (balancesJson Main).schema)] <> theSchemas
+      | (n, s) <-
+          [("Item", itemJson.schema), ("DbStats", dbStatsJson.schema), ("Balances", (balancesJson Main).schema)]
+            <> theSchemas
       ]
-    problems s v = "=" <> TE.encodeUtf8 (T.intercalate "; " [T.intercalate "." p.path <> ": " <> p.message | p <- validate s v])
+    problems s v =
+      "=" <> TE.encodeUtf8 (T.intercalate "; " [T.intercalate "." p.path <> ": " <> p.message | p <- validate s v])
 
 -- | What a reader makes of a document cut into chunks of one, three and
 -- seven bytes, and in one: where the size changes the result, all of them.
 inAnyChunks :: ([ByteString] -> ByteString) -> L.ByteString -> ByteString
-inAnyChunks f doc' = BS.intercalate " or, in other chunks, " (nub (map (f . chunksOf) [1, 3, 7, max 1 (BS.length strict)]))
+inAnyChunks f doc' =
+  BS.intercalate " or, in other chunks, " (nub (map (f . chunksOf) [1, 3, 7, max 1 (BS.length strict)]))
   where
     chunksOf n = takeWhile (not . BS.null) (map (BS.take n . (`BS.drop` strict)) [0, n ..])
     strict = L.toStrict doc'
@@ -617,13 +676,24 @@ served answer c client =
     ("JSON-RPC 200", \b -> given 200 b >> result (encodeJson numberJson) <$> rpc c aNumber ()),
     ("JSON-RPC 500", \b -> given 500 b >> result (encodeJson numberJson) <$> rpc c aNumber ()),
     ("JSON-RPC value", \b -> given 200 b >> result (encodeJson valueJson) <$> rpc c aValue ()),
-    ("JSON-RPC stream", \b -> given 200 b >> result (encodeJson (list numberJson)) <$> withRpc c someNumbers () pulled),
-    ("JSON-RPC stream read whole", \b -> given 200 b >> result (encodeJson (list numberJson)) <$> rpcStrict c someNumbers ()),
+    ( "JSON-RPC stream",
+      \b ->
+        given 200 b >> result (encodeJson (list numberJson)) <$> withRpc c someNumbers () pulled
+    ),
+    ( "JSON-RPC stream read whole",
+      \b ->
+        given 200 b >> result (encodeJson (list numberJson)) <$> rpcStrict c someNumbers ()
+    ),
     ( "JSON-RPC batch",
       \b -> do
         given 200 b
         r <- runBatch c ((\x y -> [x, y]) <$> one aNumber () <*> one aNumber ())
-        return (either failure (BS.intercalate " and " . map (either rpcError (("=" <>) . L.toStrict . encodeJson numberJson))) r)
+        return
+          ( either
+              failure
+              (BS.intercalate " and " . map (either rpcError (("=" <>) . L.toStrict . encodeJson numberJson)))
+              r
+          )
     )
   ]
   where
@@ -645,7 +715,11 @@ served answer c client =
       RpcMalformed _ -> "malformed"
       other -> error ("not an answer: " <> show other)
     rpcError e =
-      "error " <> C.pack (show e.code) <> " " <> TE.encodeUtf8 e.message <> maybe "" ((" with " <>) . L.toStrict . encodeJson valueJson) e.errorData
+      "error "
+        <> C.pack (show e.code)
+        <> " "
+        <> TE.encodeUtf8 e.message
+        <> maybe "" ((" with " <>) . L.toStrict . encodeJson valueJson) e.errorData
 
 shown :: (Show a) => a -> Text
 shown = T.pack . show

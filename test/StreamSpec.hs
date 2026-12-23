@@ -10,11 +10,11 @@
 module StreamSpec (spec) where
 
 import Control.Monad (when)
-import Data.Bytewise.Json qualified as A
-import Data.Bytewise.Json.KeyMap qualified as KM
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as C
+import Data.Bytewise.Json qualified as A
+import Data.Bytewise.Json.KeyMap qualified as KM
 import Data.Conduit (runConduit, (.|))
 import Data.Conduit.List qualified as CL
 import Data.IORef (modifyIORef', newIORef, readIORef)
@@ -60,7 +60,11 @@ chosen p = get "Words or bytes" (segment p) (choice (jsonList wordJson) (hexText
 -- | The documentation of a list of objects, each a height and its words.
 nestedJson :: Json Int
 nestedJson =
-  jsonOf "Nested" (object [field "blocks" (array integer)]) (const (A.pairs mempty)) (const (fail "documentation only"))
+  jsonOf
+    "Nested"
+    (object [field "blocks" (array integer)])
+    (const (A.pairs mempty))
+    (const (fail "documentation only"))
 
 -- | The head of an object of words: its height.
 heightJson :: Json Int

@@ -56,7 +56,8 @@ spec = do
     it "refuses an empty list where it must not be empty" $
       (separated "," natural).parse "" `shouldSatisfy` isLeft
     it "says why its first bad item is refused, and does not read on" $
-      (separated "," (mapCodec "First" (\x -> if x == 3 then error "read on" else Right x) id natural)).parse "1,x,3" `shouldBe` Left "not made of decimal digits"
+      (separated "," (mapCodec "First" (\x -> if x == 3 then error "read on" else Right x) id natural)).parse "1,x,3"
+        `shouldBe` Left "not made of decimal digits"
     it "writes joined by the first separator" $
       (separated "|," natural).render (1 :| [2]) `shouldBe` "1|2"
   where

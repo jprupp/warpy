@@ -155,7 +155,8 @@ spec = do
       whole (FormJson (ArrayOf intJson)) (streamOfEncoded [at 1, at 2, at 3]) `shouldBe` Just "[10,20,30]"
       whole (FormJson (ArrayOf intJson)) (streamOfEncoded []) `shouldBe` Just "[]"
       whole (FormLines intJson) (streamOfEncoded [at 1, at 2]) `shouldBe` Just "10\n20\n"
-      whole (FormJson (InField "result" (ArrayOf intJson))) (streamOfEncoded [at 1]) `shouldBe` Just "{\"result\":[10]}"
+      whole (FormJson (InField "result" (ArrayOf intJson))) (streamOfEncoded [at 1])
+        `shouldBe` Just "{\"result\":[10]}"
     it "are written from their values in one body where the form does not write JSON items" $ do
       whole FormHex (streamOfEncoded [Encoded "x" "\1\2", Encoded "y" "\255"]) `shouldBe` Just "0102ff"
       whole (FormJson block) (streamOfEncoded [Encoded "x" (Opens (Head "x" 1)), Encoded "y" (Inside 2)])
