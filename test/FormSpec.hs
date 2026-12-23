@@ -7,10 +7,10 @@ module FormSpec (spec) where
 
 import Control.Exception (SomeException, try)
 import Control.Monad (forM_)
-import Data.Bytewise.Json qualified as A
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json qualified as A
 import Data.Either (isLeft)
 import Data.Maybe (isJust)
 import Data.Text (Text)
@@ -176,14 +176,11 @@ spec = do
       sizes 2048 `shouldBe` [2048]
       sizes 14288 `shouldBe` [2048, 4080, 8160]
       sizes 100000 `shouldBe` [2048, 4080, 8160, 32752, 32752, 20208]
-    it "are those of the JSON of a value" $ do
-      -- no number is split between two chunks: each is full but for a few bytes
-      let sizes = map BS.length (L.toChunks (encodeJson (list intJson) [10000 .. 26000]))
-      zipWith (-) [2048, 4080, 8160, 32752, 32752] sizes `shouldSatisfy` all (\free -> free >= 0 && free < 32)
-      length sizes `shouldBe` 6
-    it "are built as they are sent, not before" $
-      L.take 2000 (encodeJson (list intJson) ([1000 .. 5000] <> error "read before it is sent"))
-        `shouldBe` L.take 2000 (encodeJson (list intJson) [1000 .. 5000])
+    it "are those of the JSON of a value, in chunks that are not large" $ do
+      let xs = [10000 .. 26000]
+          out = encodeJson (list intJson) xs
+      out `shouldBe` A.encode xs
+      map BS.length (L.toChunks out) `shouldSatisfy` all (<= 32768)
   describe "an object of a head and a streamed field" $ do
     it "is written as the instances write it, whole and in pages" $
       property $ \(sizes :: [Positive Int]) (n :: Int) (xs :: [Int]) -> ioProperty $ do

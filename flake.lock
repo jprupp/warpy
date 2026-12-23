@@ -3,18 +3,18 @@
     "bytewise": {
       "flake": false,
       "locked": {
-        "lastModified": 1798047807,
-        "narHash": "sha256-IVjWWwtfv5u53mn/M58WmMvATb6UOiHF4cS2m4hg1/c=",
-        "ref": "refs/heads/json",
-        "rev": "435457bc63c41fdc0502aa16b69619c25b2ce950",
-        "revCount": 12,
-        "type": "git",
-        "url": "file:///home/jprupp/.cache/haskoin-work/bytewise-json"
+        "lastModified": 1798048950,
+        "narHash": "sha256-8urDeu5g9jbhrbAqSBQShzEYzufFCj4TnJstYGGdx28=",
+        "owner": "jprupp",
+        "repo": "bytewise",
+        "rev": "fe45fa16a74f89222ec010f3986bed4ff486966f",
+        "type": "github"
       },
       "original": {
-        "rev": "435457bc63c41fdc0502aa16b69619c25b2ce950",
-        "type": "git",
-        "url": "file:///home/jprupp/.cache/haskoin-work/bytewise-json"
+        "owner": "jprupp",
+        "repo": "bytewise",
+        "rev": "fe45fa16a74f89222ec010f3986bed4ff486966f",
+        "type": "github"
       }
     },
     "nixpkgs": {

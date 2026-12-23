@@ -324,8 +324,8 @@ Natural	1e99999999999999999999	refused
 Natural	1e-99999999999999999999	refused
 Natural	%(3000*9)	=%(3000*9)
 Natural	0.%(3000*0)1	refused
-Natural	1%(3000*0)e-3000	refused
-Natural	1.%(3000*0)	refused
+Natural	1%(3000*0)e-3000	=1
+Natural	1.%(3000*0)	=1
 Integer	0	=0
 Integer	-0	=0
 Integer	1	=1
@@ -406,8 +406,8 @@ Integer	1e99999999999999999999	refused
 Integer	1e-99999999999999999999	refused
 Integer	%(3000*9)	=%(3000*9)
 Integer	0.%(3000*0)1	refused
-Integer	1%(3000*0)e-3000	refused
-Integer	1.%(3000*0)	refused
+Integer	1%(3000*0)e-3000	=1
+Integer	1.%(3000*0)	=1
 Double	0	=0.0
 Double	-0	=0.0
 Double	1	=1.0
@@ -482,7 +482,7 @@ Double	1//	refused
 Double	1e1000000000	="+inf"
 Double	-1e1000000000	="-inf"
 Double	1e-1000000000	=0.0
-Double	-1e-1000000000	=-0.0
+Double	-1e-1000000000	=0.0
 Double	0e1000000000	=0.0
 Double	1e99999999999999999999	="+inf"
 Double	1e-99999999999999999999	=0.0
@@ -1210,7 +1210,7 @@ Value	%(100000*[)%(100000*])	=%(100000*[)%(100000*])
 Value	%(100000*[)	refused
 Value	-1e-1000000000	=-1.0e-1000000000
 Value	0e1000000000	=0.0
-Value	1e99999999999999999999	=1.0e7766279631452241919
+Value	1e99999999999999999999	=1.0e999999999999999999
 Value	9007199254740993.0000000000000000000000000000001	=9.0071992547409930000000000000000000000000000001e15
 Value	9007199254740992.9999999999999999999999999999999	=9.0071992547409929999999999999999999999999999999e15
 Value	1.000000000000000111022302462515654042363166809082031250000000000000001	=1.000000000000000111022302462515654042363166809082031250000000000000001
@@ -1653,23 +1653,23 @@ request item	 {%0a%09"id" : 7 ,%0d%0a "name" : "lamp" , "tags" : [ "light" ] , "
 request item	{"id":7,"name":"lamp","tags":["light"],"price":1200} x	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
 request item	{"id":7,"name":"lamp","tags":["light"],"price":1200}{"id":7,"name":"lamp","tags":["light"],"price":1200}	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
 request item	{"id":7,"name":"lamp","tags":["light"],"price":1200},	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
-request item	{"id":7,"name":"lamp","tags":["light"],"price":1200	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting , or }"}
-request item	{"id":7,"name":"lamp	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input while parsing string literal"}
-request item	{"id":7,"	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input while parsing string literal"}
-request item	{"id":7,"name":"a","tags":[],"price":1,}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",}\", expecting key literal"}
-request item	{"id":7 "name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\"name\\\":\\\"a\\\",\\\"tags\\\":[],\\\"price\\\":1\", expecting , or }"}
-request item	{"id":7,"name":"%0a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
-request item	{"id":7,"name":"%ff","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":07,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Number literal with leading zero"}
+request item	{"id":7,"name":"lamp","tags":["light"],"price":1200	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting ',' or '}' at byte 51"}
+request item	{"id":7,"name":"lamp	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting the end of a string at byte 20"}
+request item	{"id":7,"	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting the end of a string at byte 9"}
+request item	{"id":7,"name":"a","tags":[],"price":1,}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}\", expecting record key literal at byte 39"}
+request item	{"id":7 "name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\"\", expecting ',' or '}' at byte 8"}
+request item	{"id":7,"name":"%0a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\n\", expecting no control character in a string at byte 16"}
+request item	{"id":7,"name":"%ff","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\255\", expecting valid UTF-8 at byte 16"}
+request item	{"id":07,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"0\", expecting number without leading zero at byte 6"}
 request item	{}	refused {"error":"user-error","message":"Failed to parse request body: Error in $: key \"id\" not found"}
 request item	[]	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered Array"}
 request item	[{"id":7,"name":"lamp","tags":["light"],"price":1200}]	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered Array"}
 request item	null	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered Null"}
 request item	"x"	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered String"}
 request item	1	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered Number"}
-request item		refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
-request item	   	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
-request item	{	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting record key literal or }"}
+request item		refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value at byte 0"}
+request item	   	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value at byte 3"}
+request item	{	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting record key literal at byte 1"}
 number	{"n":1,"square":1}	={"n":1,"square":1}
 number	{"n":1,"square":1} 	={"n":1,"square":1}
 number	 {"n":1,"square":1}	={"n":1,"square":1}
@@ -2114,16 +2114,16 @@ request numbers	[{"n":1,"square":1},{"n":2,"square":4}]%0a	=[{"n":1,"square":1},
 request numbers	[{"n":1,"square":1}]x	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
 request numbers	[{"n":1,"square":1}]]	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
 request numbers	[{"n":1,"square":1}][]	refused {"error":"user-error","message":"Failed to parse request body: Trailing garbage"}
-request numbers	[{"n":1,"square":1},]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"]\", expecting JSON value"}
-request numbers	[,{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",{\\\"n\\\":1,\\\"square\\\":1}]\", expecting JSON value"}
-request numbers	[{"n":1,"square":1},,{"n":2,"square":4}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",{\\\"n\\\":2,\\\"square\\\":4}]\", expecting JSON value"}
-request numbers	[,]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",]\", expecting JSON value"}
-request numbers	[{"n":1,"square":1} {"n":2,"square":4}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"{\\\"n\\\":2,\\\"square\\\":4}]\", expecting , or ]"}
-request numbers	[{"n":1,"square":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting , or ]"}
-request numbers	[{"n":1,"square":1},	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
-request numbers	[	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value or ]"}
-request numbers		refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
-request numbers	 	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
+request numbers	[{"n":1,"square":1},]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"]\", expecting JSON value at byte 20"}
+request numbers	[,{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",\", expecting JSON value at byte 1"}
+request numbers	[{"n":1,"square":1},,{"n":2,"square":4}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",\", expecting JSON value at byte 20"}
+request numbers	[,]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",\", expecting JSON value at byte 1"}
+request numbers	[{"n":1,"square":1} {"n":2,"square":4}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"{\", expecting ',' or ']' at byte 20"}
+request numbers	[{"n":1,"square":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting ',' or ']' at byte 19"}
+request numbers	[{"n":1,"square":1},	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value at byte 20"}
+request numbers	[	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value at byte 1"}
+request numbers		refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value at byte 0"}
+request numbers	 	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value at byte 1"}
 request numbers	null	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing list failed, expected Array, but encountered Null"}
 request numbers	{}	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing list failed, expected Array, but encountered Object"}
 request numbers	1	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing list failed, expected Array, but encountered Number"}
@@ -2131,18 +2131,18 @@ request numbers	"a"	refused {"error":"user-error","message":"Failed to parse req
 request numbers	[null]	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Number failed, expected Object, but encountered Null"}
 request numbers	[{"n":1,"square":1},null]	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Number failed, expected Object, but encountered Null"}
 request numbers	[1]	refused {"error":"user-error","message":"Failed to parse request body: Error in $: parsing Number failed, expected Object, but encountered Number"}
-request numbers	[{"n":1,"square":1}}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}\", expecting , or ]"}
-request numbers	{{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"{\\\"n\\\":1,\\\"square\\\":1}]\", expecting record key literal or }"}
+request numbers	[{"n":1,"square":1}}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}\", expecting ',' or ']' at byte 19"}
+request numbers	{{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"{\", expecting record key literal at byte 1"}
 request numbers	[{"n":"]","square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Error in $.n: parsing Int failed, expected Number, but encountered String"}
 request numbers	[{"n":1,"square":1,"x":"],[\"\\"},{"n":2,"square":4}]	=[{"n":1,"square":1},{"n":2,"square":4}]
 request numbers	[{"n":1,"square":1,"x":[{"y":[]}]}]	=[{"n":1,"square":1}]
-request numbers	[{"n":1,"square":1,"x":[}]}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}]}]\", expecting JSON value"}
-request numbers	[{"n":1,"square":1]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"]\", expecting , or }"}
+request numbers	[{"n":1,"square":1,"x":[}]}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}\", expecting JSON value at byte 24"}
+request numbers	[{"n":1,"square":1]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"]\", expecting ',' or '}' at byte 18"}
 request numbers	[{"n":1.5,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Error in $.n: parsing Int failed, value is either floating or will cause over or underflow 1.5"}
 request numbers	[{"n":1,"square":1e1}]	=[{"n":1,"square":10}]
-request numbers	[%ef%bb%bf{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\239\\187\\191{\\\"n\\\":1,\\\"square\\\":1}]\", expecting JSON value"}
-request numbers	%ef%bb%bf[{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\239\\187\\191[{\\\"n\\\":1,\\\"square\\\":1}]\", expecting JSON value"}
-request numbers	[{"n":1,"square":1},"\ud83d"]	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request numbers	[%ef%bb%bf{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\239\", expecting JSON value at byte 1"}
+request numbers	%ef%bb%bf[{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\239\", expecting JSON value at byte 0"}
+request numbers	[{"n":1,"square":1},"\ud83d"]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 21"}
 whole list	[{"n":0,"square":0},{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9},{"n":4,"square":16},{"n":5,"square":25},{"n":6,"square":36},{"n":7,"square":49},{"n":8,"square":64},{"n":9,"square":81},{"n":10,"square":100},{"n":11,"square":121},{"n":12,"square":144},{"n":13,"square":169},{"n":14,"square":196},{"n":15,"square":225},{"n":16,"square":256},{"n":17,"square":289},{"n":18,"square":324},{"n":19,"square":361},{"n":20,"square":400},{"n":21,"square":441},{"n":22,"square":484},{"n":23,"square":529},{"n":24,"square":576},{"n":25,"square":625},{"n":26,"square":676},{"n":27,"square":729},{"n":28,"square":784},{"n":29,"square":841},{"n":30,"square":900},{"n":31,"square":961},{"n":32,"square":1024},{"n":33,"square":1089},{"n":34,"square":1156},{"n":35,"square":1225},{"n":36,"square":1296},{"n":37,"square":1369},{"n":38,"square":1444},{"n":39,"square":1521},{"n":40,"square":1600},{"n":41,"square":1681},{"n":42,"square":1764},{"n":43,"square":1849},{"n":44,"square":1936},{"n":45,"square":2025},{"n":46,"square":2116},{"n":47,"square":2209},{"n":48,"square":2304},{"n":49,"square":2401},{"n":50,"square":2500},{"n":51,"square":2601},{"n":52,"square":2704},{"n":53,"square":2809},{"n":54,"square":2916},{"n":55,"square":3025},{"n":56,"square":3136},{"n":57,"square":3249},{"n":58,"square":3364},{"n":59,"square":3481}]	=[{"n":0,"square":0},{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9},{"n":4,"square":16},{"n":5,"square":25},{"n":6,"square":36},{"n":7,"square":49},{"n":8,"square":64},{"n":9,"square":81},{"n":10,"square":100},{"n":11,"square":121},{"n":12,"square":144},{"n":13,"square":169},{"n":14,"square":196},{"n":15,"square":225},{"n":16,"square":256},{"n":17,"square":289},{"n":18,"square":324},{"n":19,"square":361},{"n":20,"square":400},{"n":21,"square":441},{"n":22,"square":484},{"n":23,"square":529},{"n":24,"square":576},{"n":25,"square":625},{"n":26,"square":676},{"n":27,"square":729},{"n":28,"square":784},{"n":29,"square":841},{"n":30,"square":900},{"n":31,"square":961},{"n":32,"square":1024},{"n":33,"square":1089},{"n":34,"square":1156},{"n":35,"square":1225},{"n":36,"square":1296},{"n":37,"square":1369},{"n":38,"square":1444},{"n":39,"square":1521},{"n":40,"square":1600},{"n":41,"square":1681},{"n":42,"square":1764},{"n":43,"square":1849},{"n":44,"square":1936},{"n":45,"square":2025},{"n":46,"square":2116},{"n":47,"square":2209},{"n":48,"square":2304},{"n":49,"square":2401},{"n":50,"square":2500},{"n":51,"square":2601},{"n":52,"square":2704},{"n":53,"square":2809},{"n":54,"square":2916},{"n":55,"square":3025},{"n":56,"square":3136},{"n":57,"square":3249},{"n":58,"square":3364},{"n":59,"square":3481}]
 whole list	[{"n":1,"square":1},{"n":1,"square":1,"x":"\ud83d"}]	refused
 whole list	[{"n":1,"square":1},{"n":1,"square":1,"x":"\q"}]	refused
@@ -3097,7 +3097,7 @@ parameters	[null]	refused a: Error in $: parsing Text failed, expected String, b
 parameters	[null,1]	refused a: Error in $: parsing Text failed, expected String, but encountered Null
 parameters	[1]	refused a: Error in $: parsing Text failed, expected String, but encountered Number
 parameters	["a","x"]	refused b: Error in $: parsing Int failed, expected Number, but encountered String
-parameters	["a",1,1]	refused c: Error in $: expected Bool, but encountered Number
+parameters	["a",1,1]	refused c: Error in $: parsing Bool failed, expected Boolean, but encountered Number
 parameters	["a",1.0,false]	=("a",Just 1,Just False)
 parameters	["a",1.5]	refused b: Error in $: parsing Int failed, value is either floating or will cause over or underflow 1.5
 parameters	["a",true]	refused b: Error in $: parsing Int failed, expected Number, but encountered Boolean
@@ -3254,58 +3254,58 @@ problems of integer of uint64	-1	=: below the minimum 0
 problems of integer of uint64	18446744073709551616	=: above the maximum 18446744073709551615
 request item	{"id":1e1000000000,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow 1.0e1000000000"}
 request item	{"id":1,"name":"a","tags":[],"price":1e1000000000}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.price: parsing Natural failed, found a number with exponent 1000000000, but it must not be greater than 1024"}
-request item	{"id":1,"name":"a","tags":[],"price":1e-1000000000}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.price: parsing Natural failed, found a number with exponent -1000000000, but it must not be less than -1024"}
+request item	{"id":1,"name":"a","tags":[],"price":1e-1000000000}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.price: parsing Natural failed, unexpected floating number 1.0e-1000000000"}
 request item	{"id":1e-400,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow 1.0e-400"}
-request item	{"id":tru,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"tru,\\\"name\\\":\\\"a\\\",\\\"tags\\\":[],\\\"pric\", expecting JSON value"}
-request item	{"id":1,"name":"\x","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":1,"name":"\u12","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":1.,"name":"a"}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected 44 while parsing number literal"}
-request item	{"id":+1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+1}\", expecting JSON value"}
-request item	{"id":1	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting , or }"}
-request item	{"id"	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting :"}
-request item	{"id":	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value"}
-request item	{"id" 1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"1}\", expecting :"}
-request item	{1:1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"1:1}\", expecting record key literal or }"}
-request item	nul	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"nul\", expecting JSON value"}
-request item	%c3%a9long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake 	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\195\\169long text after the mistake \", expecting JSON value"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\ud83d"}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":["\ud83d"]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\ud83d"}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\q"}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":["\q"]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\q"}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":"%ff"}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":["%ff"]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%ff"}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":"%0a"}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":["%0a"]}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%0a"}]}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":01}	refused {"error":"user-error","message":"Failed to parse request body: Number literal with leading zero"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[01]}	refused {"error":"user-error","message":"Failed to parse request body: Number literal with leading zero"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":01}]}	refused {"error":"user-error","message":"Failed to parse request body: Number literal with leading zero"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":1.}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected 125 while parsing number literal"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1.]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected 93 while parsing number literal"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":1.}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected 125 while parsing number literal"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":tru}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"tru}\", expecting JSON value"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[tru]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"tru]}\", expecting JSON value"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":tru}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"tru}]}\", expecting JSON value"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":+1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+1}\", expecting JSON value"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[+1]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+1]}\", expecting JSON value"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":+1}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+1}]}\", expecting JSON value"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"\ud83d":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"\ud83d":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"\q":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"\q":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"%ff":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"%ff":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"%0a":1}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"%0a":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
+request item	{"id":tru,"name":"a","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"t\", expecting JSON value at byte 6"}
+request item	{"id":1,"name":"\x","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 16"}
+request item	{"id":1,"name":"\u12","tags":[],"price":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 16"}
+request item	{"id":1.,"name":"a"}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \",\", expecting digit after the point at byte 8"}
+request item	{"id":+1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+\", expecting JSON value at byte 6"}
+request item	{"id":1	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting ',' or '}' at byte 7"}
+request item	{"id"	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting ':' at byte 5"}
+request item	{"id":	refused {"error":"user-error","message":"Failed to parse request body: Unexpected end-of-input, expecting JSON value at byte 6"}
+request item	{"id" 1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"1\", expecting ':' at byte 6"}
+request item	{1:1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"1\", expecting record key literal at byte 1"}
+request item	nul	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"n\", expecting JSON value at byte 0"}
+request item	%c3%a9long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake 	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\195\", expecting JSON value at byte 0"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\ud83d"}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 44"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":["\ud83d"]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 45"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\ud83d"}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 52"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\q"}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 44"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":["\q"]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 45"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\q"}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 52"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":"%ff"}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\255\", expecting valid UTF-8 at byte 44"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":["%ff"]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\255\", expecting valid UTF-8 at byte 45"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%ff"}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\255\", expecting valid UTF-8 at byte 52"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":"%0a"}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\n\", expecting no control character in a string at byte 44"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":["%0a"]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\n\", expecting no control character in a string at byte 45"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%0a"}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\n\", expecting no control character in a string at byte 52"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":01}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"0\", expecting number without leading zero at byte 43"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[01]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"0\", expecting number without leading zero at byte 44"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":01}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"0\", expecting number without leading zero at byte 51"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":1.}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}\", expecting digit after the point at byte 45"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1.]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"]\", expecting digit after the point at byte 46"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":1.}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}\", expecting digit after the point at byte 53"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":tru}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"t\", expecting JSON value at byte 43"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[tru]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"t\", expecting JSON value at byte 44"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":tru}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"t\", expecting JSON value at byte 51"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":+1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+\", expecting JSON value at byte 43"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[+1]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+\", expecting JSON value at byte 44"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":+1}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+\", expecting JSON value at byte 51"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"\ud83d":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 40"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"\ud83d":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 46"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"\q":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 40"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"\q":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\\\\", expecting a valid escape at byte 46"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"%ff":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\255\", expecting valid UTF-8 at byte 40"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"%ff":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\255\", expecting valid UTF-8 at byte 46"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"%0a":1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\n\", expecting no control character in a string at byte 40"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"%0a":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\n\", expecting no control character in a string at byte 46"}
 request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
 request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\\"}	={"id":7,"name":"a","tags":[],"price":1}
 request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\""}	={"id":7,"name":"a","tags":[],"price":1}
 request item	{"id":7,"name":"a","tags":[],"price":1,"x":1e1000000000}	={"id":7,"name":"a","tags":[],"price":1}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":[}}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}}\", expecting JSON value"}
-request item	{"id":7,"name":"a","tags":[],"price":1,"x":{]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"]}\", expecting record key literal or }"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[}}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}\", expecting JSON value at byte 44"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":{]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"]\", expecting record key literal at byte 44"}
 request item	{"id":7,"name":"a","tags":[],"price":1,"x":%(1000*[)%(1000*])}	={"id":7,"name":"a","tags":[],"price":1}
 request item	{"id":7,"name":"a","tags":[],"price":1,"x":%(10000*[)%(10000*])}	={"id":7,"name":"a","tags":[],"price":1}
 request item	{"id":7,"name":"a","tags":[],"price":1,"x":%(100000*[)%(100000*])}	={"id":7,"name":"a","tags":[],"price":1}

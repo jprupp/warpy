@@ -6,8 +6,8 @@ packages:
 extra-deps:
   # TEMPORARY: bytewise, until it is on Hackage; flake.nix names the same
   # commit.
-  - git: file:///home/jprupp/.cache/haskoin-work/bytewise-json
-    commit: 435457bc63c41fdc0502aa16b69619c25b2ce950 # bytewise
+  - git: https://github.com/jprupp/bytewise
+    commit: fe45fa16a74f89222ec010f3986bed4ff486966f
 # For `stack --nix`: the one C library of the dependencies
 # is zlib, which the package zlib finds with pkg-config (its flag
 # pkg-config is on by default); websockets and http-client bring it.
