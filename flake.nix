@@ -16,7 +16,7 @@
     # TEMPORARY: bytewise, whose Data.Bytewise.Json is the JSON of warpy, until
     # it is on Hackage (see stack.yaml)
     bytewise = {
-      url = "git+file:///home/jprupp/.cache/haskoin-work/bytewise-json?rev=9fbadf6addd6282b54f220183923e9cd84a9ce2b";
+      url = "git+file:///home/jprupp/.cache/haskoin-work/bytewise-json?rev=435457bc63c41fdc0502aa16b69619c25b2ce950";
       flake = false;
     };
   };

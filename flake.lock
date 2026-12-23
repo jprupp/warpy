@@ -3,16 +3,16 @@
     "bytewise": {
       "flake": false,
       "locked": {
-        "lastModified": 1798047612,
-        "narHash": "sha256-YHO8rNZddbXOmaOHqIV1EqrSm+Xfo27ttFuvS0zMjis=",
+        "lastModified": 1798047807,
+        "narHash": "sha256-IVjWWwtfv5u53mn/M58WmMvATb6UOiHF4cS2m4hg1/c=",
         "ref": "refs/heads/json",
-        "rev": "9fbadf6addd6282b54f220183923e9cd84a9ce2b",
-        "revCount": 11,
+        "rev": "435457bc63c41fdc0502aa16b69619c25b2ce950",
+        "revCount": 12,
         "type": "git",
         "url": "file:///home/jprupp/.cache/haskoin-work/bytewise-json"
       },
       "original": {
-        "rev": "9fbadf6addd6282b54f220183923e9cd84a9ce2b",
+        "rev": "435457bc63c41fdc0502aa16b69619c25b2ce950",
         "type": "git",
         "url": "file:///home/jprupp/.cache/haskoin-work/bytewise-json"
       }
