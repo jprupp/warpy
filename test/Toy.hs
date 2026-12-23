@@ -76,6 +76,7 @@ where
 import Control.Exception (Exception, SomeException, fromException)
 import Data.Bytewise.Json (Encoding, Parser, Value, parseMaybe, (.:), (.:?))
 import Data.Bytewise.Json qualified as A
+import Data.Bytewise.Json.KeyMap qualified as KM
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Map.Strict (Map)
@@ -482,7 +483,7 @@ balancesJson net =
     count = integerBetween (Just 0) Nothing
     enc m =
       A.dict
-        (A.text . (address net).render)
+        (address net).render
         ( \b ->
             A.pairs
               ( A.pair "final_balance" (A.integer (toInteger b.finalBalance))
@@ -499,7 +500,7 @@ balancesJson net =
               b <- A.withObject "Balance" (\x -> Balance <$> x .: "final_balance" <*> x .: "n_tx") v
               return (a, b)
           )
-          (Map.toList o)
+          (KM.toList o)
 
 -- | @GET \/compat\/balance?active=a|b,c@, Blockchain.info's style: the
 -- addresses of the network that the server runs on, in one parameter.

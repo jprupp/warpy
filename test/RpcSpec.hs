@@ -4,7 +4,7 @@ import Control.Exception (bracket, try)
 import Control.Monad (void)
 import Data.Bytewise.Json (Value (..), (.=))
 import Data.Bytewise.Json qualified as A
-import Data.Map.Strict qualified as KM
+import Data.Bytewise.Json.KeyMap qualified as KM
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as L
 import Data.IORef (newIORef, readIORef, writeIORef)

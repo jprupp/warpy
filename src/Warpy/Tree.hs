@@ -26,7 +26,7 @@ where
 
 import Data.Bytewise.Json (Number, Value (..))
 import Data.Bytewise.Json qualified as A
-import Data.Map.Strict qualified as Map
+import Data.Bytewise.Json.KeyMap qualified as KeyMap
 import Data.ByteString.Lazy qualified as L
 import Data.Text (Text)
 
@@ -44,7 +44,7 @@ data Tree
 -- of its map: sorted.
 fromValue :: Value -> Tree
 fromValue = \case
-  Object o -> TObject [(k, fromValue v) | (k, v) <- Map.toList o]
+  Object o -> TObject [(k, fromValue v) | (k, v) <- KeyMap.toList o]
   Array a -> TArray (map fromValue a)
   String s -> TString s
   Number n -> TNumber n

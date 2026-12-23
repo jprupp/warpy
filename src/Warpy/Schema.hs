@@ -78,6 +78,7 @@ module Warpy.Schema
 where
 
 import Data.Bytewise.Json (Value (..), floatingOrInteger, fromFloatDigits)
+import Data.Bytewise.Json.KeyMap qualified as KeyMap
 import Data.Char (isDigit, isHexDigit, isUpper)
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
@@ -331,9 +332,9 @@ validate = go []
       (SNull, Null) -> []
       (SArray item, Array xs) -> concat [go (at <> [shown i]) item x | (i, x) <- zip [0 :: Int ..] xs]
       (SObject fs open, Object o) ->
-        let present = Map.toList o
+        let present = KeyMap.toList o
             known = map (.key) fs
-            fieldProblems f = case Map.lookup f.key o of
+            fieldProblems f = case KeyMap.lookup f.key o of
               Nothing -> [Problem at ("missing field " <> f.key) | f.isRequired]
               Just x -> go (at <> [f.key]) f.schema x
          in concatMap fieldProblems fs
@@ -342,7 +343,7 @@ validate = go []
                    (k, _) <- present,
                    k `notElem` known
                  ]
-      (SMap item, Object o) -> concat [go (at <> [k]) item x | (k, x) <- Map.toList o]
+      (SMap item, Object o) -> concat [go (at <> [k]) item x | (k, x) <- KeyMap.toList o]
       (SAnyOf ss, _)
         | any (null . (`validate` v)) ss -> []
         | otherwise -> [Problem at ("allowed by none of the " <> shown (length ss) <> " schemas")]

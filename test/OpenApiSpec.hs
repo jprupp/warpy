@@ -2,7 +2,7 @@ module OpenApiSpec (spec) where
 
 import Control.Monad ((<=<))
 import Data.Bytewise.Json qualified as A
-import Data.Map.Strict qualified as KM
+import Data.Bytewise.Json.KeyMap qualified as KM
 import Data.ByteString.Lazy qualified as L
 import Data.List (sort)
 import Data.Maybe (isJust)

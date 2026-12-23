@@ -11,7 +11,7 @@ module StreamSpec (spec) where
 
 import Control.Monad (when)
 import Data.Bytewise.Json qualified as A
-import Data.Map.Strict qualified as KM
+import Data.Bytewise.Json.KeyMap qualified as KM
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as C
