@@ -116,6 +116,14 @@ spec = describe "JSON-RPC" $ do
   describe "the law: what the client writes, a server reads back" $ do
     prop "add" $ \a b -> paramsRoundTrip add (a, b) == Right ()
     prop "echo" $ \t -> paramsRoundTrip echo (T.pack t) == Right ()
+    it "is broken by a value written as null in an optional parameter, and by a codec that does not read what it writes" $ do
+      let ofNull = method "null" "" (optionalParam "a" (nullableJson intJson) id) intJson
+          ofText = method "text" "" (param "a" (jsonOf "Int" integer (E.text . T.pack . show) A.parseJSON) id) intJson
+      paramsRoundTrip ofNull (Just (Just 1)) `shouldBe` Right ()
+      paramsRoundTrip ofNull Nothing `shouldBe` Right ()
+      paramsRoundTrip ofNull (Just Nothing) `shouldBe` Left "what the client writes reads back as Nothing"
+      either (T.isPrefixOf "what the client writes does not read back: a: ") (const False) (paramsRoundTrip ofText (1 :: Int))
+        `shouldBe` True
   it "calls a method, leaving a trailing optional parameter out" $ withNode userPass $ \c -> do
     rpc c add (2, Just 3) `shouldReturn` Right 5
     rpc c add (2, Nothing) `shouldReturn` Right 2

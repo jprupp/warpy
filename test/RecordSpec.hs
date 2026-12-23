@@ -16,7 +16,11 @@
 -- @refused@, or @=@ and the value, written again as JSON or shown. The
 -- wording of a refusal is there only where a client of a server sees it.
 -- In both files a byte that is not printable ASCII, and the percent sign,
--- are a percent sign and two hexadecimal digits.
+-- are a percent sign and two hexadecimal digits, and @%(1000*[)@ is a text
+-- a number of times: here a thousand brackets.
+--
+-- Each document is read whole and cut into chunks of one, three and seven
+-- bytes. Where that changes the result, the line has each one.
 --
 -- = Making the files again
 --
@@ -76,6 +80,10 @@ known = aeson
 treeOf :: Value -> Tree
 treeOf = fromValue
 
+-- | The JSON values of a list, if a text is one.
+decodedList :: L.ByteString -> Maybe [Value]
+decodedList = A.decode
+
 -- | A JSON value written in the test.
 value :: L.ByteString -> Value
 value t = maybe (error ("not JSON: " <> show t)) id (decoded t)
@@ -86,10 +94,14 @@ writtenFile, recordedReadings :: FilePath
 writtenFile = "test/data/json-written.txt"
 recordedReadings = "test/data/json-read.txt"
 
--- | Bytes as the files have them.
+-- | Bytes as the files have them. A byte more than 1024 times in a row is
+-- written once, with its number.
 escaped :: L.ByteString -> ByteString
-escaped = BS.concatMap one' . L.toStrict
+escaped = BS.concat . map run . BS.group . L.toStrict
   where
+    run g
+      | BS.length g > 1024 = "%(" <> C.pack (show (BS.length g)) <> "*" <> one' (BS.head g) <> ")"
+      | otherwise = BS.concatMap one' g
     one' w
       | w >= 0x20 && w < 0x7f && w /= 0x25 = BS.singleton w
       | otherwise = "%" <> (if w < 16 then "0" else "") <> C.pack (showHex w "")
@@ -99,6 +111,10 @@ unescaped :: ByteString -> L.ByteString
 unescaped t = case C.break (== '%') t of
   (a, rest)
     | BS.null rest -> L.fromStrict a
+    | Just more <- BS.stripPrefix "%(" rest,
+      Just (n, text') <- C.readInt more,
+      (again, beyond) <- C.break (== ')') text' ->
+        L.fromStrict (a <> BS.concat (replicate n (BS.drop 1 again))) <> unescaped (BS.drop 1 beyond)
     | otherwise -> case decodeHex (TE.decodeLatin1 (BS.take 2 (BS.drop 1 rest))) of
         Just b -> L.fromStrict (a <> b) <> unescaped (BS.drop 3 rest)
         Nothing -> error ("an escape that is none: " <> show (BS.take 3 rest))
@@ -234,6 +250,7 @@ writings =
           [ ("OpenAPI main", openApi toyInfo toyErrors (describedApi Main)),
             ("OpenAPI test", openApi toyInfo toyErrors (describedApi Test)),
             ("OpenAPI other", openApi otherInfo toyErrors otherApi),
+            ("OpenAPI examples", openApi (info "Examples" "1") toyErrors examplesApi),
             ("OpenAPI empty", openApi (info "" "") toyErrors [])
           ]
       ]
@@ -396,6 +413,33 @@ otherApi =
   where
     word64Json = known "Word64" (integerBetween (Just 0) (Just (2 ^ (64 :: Int) - 1))) :: Json Word64
 
+-- | An API whose examples the file shows as choices, named by what they
+-- are, and lines whose examples are those of their type.
+examplesApi :: [Described]
+examplesApi =
+  [ document . exampleRequests choices . exampleAnswers choices $
+      post "Choose" (segment "choose" *> body (jsonBody 1000 choiceJson) id) (json choiceJson),
+    document . exampleAnswers ["short", long <> "a", long <> "b", "short"] $
+      get "Text" (segment "text") (text textCodec),
+    document (get "Lines" (segment "lines") (jsonLines (jsonExamples (items <> [short]) itemJson)))
+  ]
+  where
+    long = T.replicate 38 "a" <> "\xe9\x1f600"
+    -- the same in the first 39 characters of their JSON, more than 40 long
+    items = [Item (ItemId 1) (T.replicate 30 "\xe9\x1f600" <> end) [] Nothing | end <- ["a", "b"]]
+    -- short enough for its name to show the order of its fields
+    short = Item (ItemId 3) "" [] (Just 1)
+    choices = map Left (items <> [short]) <> [Right 5]
+    choiceJson :: Json (Either Item Int)
+    choiceJson =
+      Json
+        { name = "Choice",
+          schema = anyOf [itemJson.schema, integer],
+          encode = either itemJson.encode intJson.encode,
+          decode = const (fail "written only"),
+          examples = []
+        }
+
 otherInfo :: Info
 otherInfo =
   (info hardText "2")
@@ -463,7 +507,7 @@ withReadings act = do
     c <- newClient toyErrors settings (local port) >>= either (fail . T.unpack) return
     act (Map.fromList (pureOnes <> served answer (RpcClient t JsonRpc10) c))
   where
-    pureOnes = [(n, return . f) | (n, f) <- codecs <> forms <> bodies <> checks]
+    pureOnes = [(n, return . f) | (n, f) <- codecs <> forms <> bodies <> parameters <> checks]
     codecs =
       [ ("item", through itemJson),
         ("number", through numberJson),
@@ -487,7 +531,7 @@ withReadings act = do
         ("Maybe Text", through (known "MaybeText" (nullable string) :: Json (Maybe Text))),
         ("Value", through valueJson)
       ]
-    through j b = either (const "refused") (\x -> "=" <> L.toStrict (encodeJson j x)) (decodeJson j b)
+    through j = inPieces (either (const "refused") (\x -> "=" <> L.toStrict (encodeJson j x)) . decodeJson j)
     -- each form, read whole and in chunks
     forms =
       concat
@@ -504,7 +548,7 @@ withReadings act = do
     error' why = error ("items that cannot be written: " <> T.unpack why)
     form :: Text -> Form a -> ([a] -> ByteString) -> [(Text, L.ByteString -> ByteString)]
     form n f items =
-      [ ("whole " <> n, either (const "refused") (("=" <>) . items) . wholeItems f),
+      [ ("whole " <> n, inPieces (either (const "refused") (("=" <>) . items) . wholeItems f)),
         ("chunks of " <> n, inChunks (readerOf Nothing f) items)
       ]
     -- a body of JSON, refused in the words that a client of a server sees
@@ -514,33 +558,57 @@ withReadings act = do
         ("request note", requested postNote (TE.encodeUtf8 . encodeHex))
       ]
     requested :: Endpoint i o -> (i -> ByteString) -> L.ByteString -> ByteString
-    requested e out b = case parseRequest e.request (Incoming [] [] [] (Just b)) of
+    requested e out = inPieces $ \b -> case parseRequest e.request (Incoming [] [] [] (Just b)) of
       Left p -> "refused " <> L.toStrict (errorText (toyErrors.param p))
       Right i -> "=" <> out i
+    -- the parameters of a call of JSON-RPC, as a server reads them
+    parameters = [("parameters", maybe "refused" (TE.encodeUtf8 . parametersOf three) . decodedList)]
+    parametersOf :: (Eq p, Show p) => Method p r -> [Value] -> Text
+    parametersOf m vs = case m.params.run vs of
+      Left why -> "refused " <> why
+      Right (p, rest) ->
+        "="
+          <> shown p
+          <> (if null rest then "" else ", left over " <> shown (length rest))
+          <> either (", written back " <>) (const "") (paramsRoundTrip m p)
     checks =
       [ ("problems of " <> n, maybe "refused" (problems s) . decoded)
       | (n, s) <- [("Item", itemJson.schema), ("DbStats", dbStatsJson.schema), ("Balances", (balancesJson Main).schema)] <> theSchemas
       ]
     problems s v = "=" <> TE.encodeUtf8 (T.intercalate "; " [T.intercalate "." p.path <> ": " <> p.message | p <- validate s v])
 
--- | What a reader makes of a document, whatever the chunks that it comes
--- in: the items, and the bytes after the value if there are any. Where the
--- size of the chunks changes the result, all of them.
-inChunks :: Reader a -> ([a] -> ByteString) -> L.ByteString -> ByteString
-inChunks reader items doc' = BS.intercalate " or, in other chunks, " (nub (map (go [] reader . chunksOf) [1, 3, 7, 1000000]))
+-- | What a reader makes of a document cut into chunks of one, three and
+-- seven bytes, and in one: where the size changes the result, all of them.
+inAnyChunks :: ([ByteString] -> ByteString) -> L.ByteString -> ByteString
+inAnyChunks f doc' = BS.intercalate " or, in other chunks, " (nub (map (f . chunksOf) [1, 3, 7, max 1 (BS.length strict)]))
   where
     chunksOf n = takeWhile (not . BS.null) (map (BS.take n . (`BS.drop` strict)) [0, n ..])
     strict = L.toStrict doc'
+
+-- | What a reader of a lazy text makes of a document, whatever its chunks.
+inPieces :: (L.ByteString -> ByteString) -> L.ByteString -> ByteString
+inPieces f = inAnyChunks (f . L.fromChunks)
+
+-- | What a reader of chunks makes of a document: the items, and the bytes
+-- after the value if there are any, or the items that it gave before it
+-- failed.
+inChunks :: Reader a -> ([a] -> ByteString) -> L.ByteString -> ByteString
+inChunks reader items = inAnyChunks (go [] reader)
+  where
     go got r = \case
-      [] -> either (const "refused") (\xs -> "=" <> items (concat (reverse (xs : got)))) r.ends
+      [] -> either (const (refused got)) (\xs -> "=" <> allOf (xs : got)) r.ends
       c : cs -> case r.feed c of
-        Left _ -> "refused"
+        Left _ -> refused got
         Right (xs, More r') -> go (xs : got) r' cs
         Right (xs, Done rest)
-          | BS.null beyond -> "=" <> items (concat (reverse (xs : got)))
-          | otherwise -> "=" <> items (concat (reverse (xs : got))) <> " then " <> beyond
+          | BS.null beyond -> "=" <> allOf (xs : got)
+          | otherwise -> "=" <> allOf (xs : got) <> " then " <> beyond
           where
             beyond = rest <> BS.concat cs
+    allOf = items . concat . reverse
+    refused got
+      | all null got = "refused"
+      | otherwise = "refused after " <> allOf got
 
 -- | The readers of answers, through a server that gives the document.
 served :: IORef (Int, L.ByteString) -> RpcClient -> Client ToyError -> [(Text, L.ByteString -> IO ByteString)]

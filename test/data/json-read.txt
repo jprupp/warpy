@@ -69,6 +69,17 @@ Int	  	refused
 Int	%ef%bb%bf1	refused
 Int	/**/1	refused
 Int	1//	refused
+Int	1e1000000000	refused
+Int	-1e1000000000	refused
+Int	1e-1000000000	refused
+Int	-1e-1000000000	refused
+Int	0e1000000000	=0
+Int	1e99999999999999999999	refused
+Int	1e-99999999999999999999	refused
+Int	%(3000*9)	refused
+Int	0.%(3000*0)1	refused
+Int	1%(3000*0)e-3000	=1
+Int	1.%(3000*0)	=1
 Word32	0	=0
 Word32	-0	=0
 Word32	1	=1
@@ -140,6 +151,17 @@ Word32	  	refused
 Word32	%ef%bb%bf1	refused
 Word32	/**/1	refused
 Word32	1//	refused
+Word32	1e1000000000	refused
+Word32	-1e1000000000	refused
+Word32	1e-1000000000	refused
+Word32	-1e-1000000000	refused
+Word32	0e1000000000	=0
+Word32	1e99999999999999999999	refused
+Word32	1e-99999999999999999999	refused
+Word32	%(3000*9)	refused
+Word32	0.%(3000*0)1	refused
+Word32	1%(3000*0)e-3000	=1
+Word32	1.%(3000*0)	=1
 Word64	0	=0
 Word64	-0	=0
 Word64	1	=1
@@ -211,6 +233,17 @@ Word64	  	refused
 Word64	%ef%bb%bf1	refused
 Word64	/**/1	refused
 Word64	1//	refused
+Word64	1e1000000000	refused
+Word64	-1e1000000000	refused
+Word64	1e-1000000000	refused
+Word64	-1e-1000000000	refused
+Word64	0e1000000000	=0
+Word64	1e99999999999999999999	refused
+Word64	1e-99999999999999999999	refused
+Word64	%(3000*9)	refused
+Word64	0.%(3000*0)1	refused
+Word64	1%(3000*0)e-3000	=1
+Word64	1.%(3000*0)	=1
 Natural	0	=0
 Natural	-0	=0
 Natural	1	=1
@@ -282,6 +315,17 @@ Natural	  	refused
 Natural	%ef%bb%bf1	refused
 Natural	/**/1	refused
 Natural	1//	refused
+Natural	1e1000000000	refused
+Natural	-1e1000000000	refused
+Natural	1e-1000000000	refused
+Natural	-1e-1000000000	refused
+Natural	0e1000000000	refused
+Natural	1e99999999999999999999	refused
+Natural	1e-99999999999999999999	refused
+Natural	%(3000*9)	=%(3000*9)
+Natural	0.%(3000*0)1	refused
+Natural	1%(3000*0)e-3000	refused
+Natural	1.%(3000*0)	refused
 Integer	0	=0
 Integer	-0	=0
 Integer	1	=1
@@ -353,6 +397,17 @@ Integer	  	refused
 Integer	%ef%bb%bf1	refused
 Integer	/**/1	refused
 Integer	1//	refused
+Integer	1e1000000000	refused
+Integer	-1e1000000000	refused
+Integer	1e-1000000000	refused
+Integer	-1e-1000000000	refused
+Integer	0e1000000000	refused
+Integer	1e99999999999999999999	refused
+Integer	1e-99999999999999999999	refused
+Integer	%(3000*9)	=%(3000*9)
+Integer	0.%(3000*0)1	refused
+Integer	1%(3000*0)e-3000	refused
+Integer	1.%(3000*0)	refused
 Double	0	=0.0
 Double	-0	=0.0
 Double	1	=1.0
@@ -424,6 +479,50 @@ Double	  	refused
 Double	%ef%bb%bf1	refused
 Double	/**/1	refused
 Double	1//	refused
+Double	1e1000000000	="+inf"
+Double	-1e1000000000	="-inf"
+Double	1e-1000000000	=0.0
+Double	-1e-1000000000	=-0.0
+Double	0e1000000000	=0.0
+Double	1e99999999999999999999	="+inf"
+Double	1e-99999999999999999999	=0.0
+Double	%(3000*9)	="+inf"
+Double	0.%(3000*0)1	=0.0
+Double	1%(3000*0)e-3000	=1.0
+Double	1.%(3000*0)	=1.0
+Double	"+inf"	="+inf"
+Double	"-inf"	="-inf"
+Double	"NaN"	refused
+Double	"nan"	refused
+Double	"inf"	refused
+Double	"Infinity"	refused
+Double	"-Infinity"	refused
+Double	"+Infinity"	refused
+Double	-Infinity	refused
+Double	9007199254740993.0000000000000000000000000000001	=9.007199254740994e15
+Double	9007199254740992.9999999999999999999999999999999	=9.007199254740992e15
+Double	9007199254740995	=9.007199254740996e15
+Double	9007199254740995.0000	=9.007199254740996e15
+Double	1.00000000000000011102230246251565404236316680908203125	=1.0
+Double	1.000000000000000111022302462515654042363166809082031250000000000000001	=1.0000000000000002
+Double	1.00000000000000011102230246251565404236316680908203124999999999999	=1.0
+Double	1.00000000000000033306690738754696212708950042724609375	=1.0000000000000004
+Double	2.4703282292062327e-324	=0.0
+Double	2.4703282292062328e-324	=5.0e-324
+Double	2.2250738585072011e-308	=2.225073858507201e-308
+Double	2.2250738585072014e-308	=2.2250738585072014e-308
+Double	1.7976931348623158e308	=1.7976931348623157e308
+Double	1.7976931348623157e+308	=1.7976931348623157e308
+Double	1.797693134862315807e308	=1.7976931348623157e308
+Double	1.797693134862315808e308	="+inf"
+Double	1e23	=9.999999999999999e22
+Double	8.5e22	=8.5e22
+Double	1.2345678901234567890123456789012345678901e-5	=1.2345678901234568e-5
+Double	0.1000000000000000055511151231257827021181583404541015625	=0.1
+Double	123456789012345678901234567890123456789012345678901234567890	=1.2345678901234567e59
+Double	179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880	=1.7976931348623157e293
+Double	%(100*1)	=1.111111111111111e99
+Double	0.%(100*1)	=0.1111111111111111
 Value	0	=0
 Value	-0	=0
 Value	1	=1
@@ -550,6 +649,244 @@ Text	True	refused
 Text	 "a"	="a"
 Text	"%e2%80%a8"	="%e2%80%a8"
 Text	"%ef%bb%bf"	="%ef%bb%bf"
+Text	"\naaaaa"	="\naaaaa"
+Text	"aa\naaa"	="aa\naaa"
+Text	"aaaaa\n"	="aaaaa\n"
+Text	"%e2%82%acaaaa"	="%e2%82%acaaaa"
+Text	"aa%e2%82%acaa"	="aa%e2%82%acaa"
+Text	"aaaa%e2%82%ac"	="aaaa%e2%82%ac"
+Text	"%0aaaaaaa"	refused
+Text	"aaa%0aaaa"	refused
+Text	"aaaaaa%0a"	refused
+Text	"%ffaaaaaa"	refused
+Text	"aaa%ffaaa"	refused
+Text	"aaaaaa%ff"	refused
+Text	"aaaaaaa"	="aaaaaaa"
+Text	"a\ud83d"	refused
+Text	"aaaaaa%c3"	refused
+Text	"aaaaaa\"	refused
+Text	"\naaaaaa"	="\naaaaaa"
+Text	"aaa\naaa"	="aaa\naaa"
+Text	"aaaaaa\n"	="aaaaaa\n"
+Text	"%e2%82%acaaaaa"	="%e2%82%acaaaaa"
+Text	"aa%e2%82%acaaa"	="aa%e2%82%acaaa"
+Text	"aaaaa%e2%82%ac"	="aaaaa%e2%82%ac"
+Text	"%0aaaaaaaa"	refused
+Text	"aaa%0aaaaa"	refused
+Text	"aaaaaaa%0a"	refused
+Text	"%ffaaaaaaa"	refused
+Text	"aaa%ffaaaa"	refused
+Text	"aaaaaaa%ff"	refused
+Text	"aaaaaaaa"	="aaaaaaaa"
+Text	"aa\ud83d"	refused
+Text	"aaaaaaa%c3"	refused
+Text	"aaaaaaa\"	refused
+Text	"\naaaaaaa"	="\naaaaaaa"
+Text	"aaa\naaaa"	="aaa\naaaa"
+Text	"aaaaaaa\n"	="aaaaaaa\n"
+Text	"%e2%82%acaaaaaa"	="%e2%82%acaaaaaa"
+Text	"aaa%e2%82%acaaa"	="aaa%e2%82%acaaa"
+Text	"aaaaaa%e2%82%ac"	="aaaaaa%e2%82%ac"
+Text	"%0aaaaaaaaa"	refused
+Text	"aaaa%0aaaaa"	refused
+Text	"aaaaaaaa%0a"	refused
+Text	"%ffaaaaaaaa"	refused
+Text	"aaaa%ffaaaa"	refused
+Text	"aaaaaaaa%ff"	refused
+Text	"aaaaaaaaa"	="aaaaaaaaa"
+Text	"aaa\ud83d"	refused
+Text	"aaaaaaaa%c3"	refused
+Text	"aaaaaaaa\"	refused
+Text	"\naaaaaaaaaaaaa"	="\naaaaaaaaaaaaa"
+Text	"aaaaaa\naaaaaaa"	="aaaaaa\naaaaaaa"
+Text	"aaaaaaaaaaaaa\n"	="aaaaaaaaaaaaa\n"
+Text	"\ud83d\ude00aaa"	="%f0%9f%98%80aaa"
+Text	"a\ud83d\ude00aa"	="a%f0%9f%98%80aa"
+Text	"aaa\ud83d\ude00"	="aaa%f0%9f%98%80"
+Text	"%e2%82%acaaaaaaaaaaaa"	="%e2%82%acaaaaaaaaaaaa"
+Text	"aaaaaa%e2%82%acaaaaaa"	="aaaaaa%e2%82%acaaaaaa"
+Text	"aaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaa%e2%82%ac"
+Text	"%0aaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaa%0aaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaa%0a"	refused
+Text	"%ffaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaa%ffaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaa%ff"	refused
+Text	"aaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaa"
+Text	"aaaaaaaaa\ud83d"	refused
+Text	"aaaaaaaaaaaaaa%c3"	refused
+Text	"aaaaaaaaaaaaaa\"	refused
+Text	"\naaaaaaaaaaaaaa"	="\naaaaaaaaaaaaaa"
+Text	"aaaaaaa\naaaaaaa"	="aaaaaaa\naaaaaaa"
+Text	"aaaaaaaaaaaaaa\n"	="aaaaaaaaaaaaaa\n"
+Text	"\ud83d\ude00aaaa"	="%f0%9f%98%80aaaa"
+Text	"aa\ud83d\ude00aa"	="aa%f0%9f%98%80aa"
+Text	"aaaa\ud83d\ude00"	="aaaa%f0%9f%98%80"
+Text	"%e2%82%acaaaaaaaaaaaaa"	="%e2%82%acaaaaaaaaaaaaa"
+Text	"aaaaaa%e2%82%acaaaaaaa"	="aaaaaa%e2%82%acaaaaaaa"
+Text	"aaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaa%e2%82%ac"
+Text	"%0aaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaa%0aaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaa%0a"	refused
+Text	"%ffaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaa%ffaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaa%ff"	refused
+Text	"aaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaa\ud83d"	refused
+Text	"aaaaaaaaaaaaaaa%c3"	refused
+Text	"aaaaaaaaaaaaaaa\"	refused
+Text	"\naaaaaaaaaaaaaaa"	="\naaaaaaaaaaaaaaa"
+Text	"aaaaaaa\naaaaaaaa"	="aaaaaaa\naaaaaaaa"
+Text	"aaaaaaaaaaaaaaa\n"	="aaaaaaaaaaaaaaa\n"
+Text	"\ud83d\ude00aaaaa"	="%f0%9f%98%80aaaaa"
+Text	"aa\ud83d\ude00aaa"	="aa%f0%9f%98%80aaa"
+Text	"aaaaa\ud83d\ude00"	="aaaaa%f0%9f%98%80"
+Text	"%e2%82%acaaaaaaaaaaaaaa"	="%e2%82%acaaaaaaaaaaaaaa"
+Text	"aaaaaaa%e2%82%acaaaaaaa"	="aaaaaaa%e2%82%acaaaaaaa"
+Text	"aaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaa%e2%82%ac"
+Text	"%0aaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaa%0aaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaa%0a"	refused
+Text	"%ffaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaa%ffaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaa%ff"	refused
+Text	"aaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaa\ud83d"	refused
+Text	"aaaaaaaaaaaaaaaa%c3"	refused
+Text	"aaaaaaaaaaaaaaaa\"	refused
+Text	"\naaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="\naaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaa\naaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaa\naaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+Text	"\ud83d\ude00aaaaaaaaaaaaaaaaaaa"	="%f0%9f%98%80aaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaa\ud83d\ude00aaaaaaaaaa"	="aaaaaaaaa%f0%9f%98%80aaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Text	"%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Text	"%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Text	"%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"	refused
+Text	"\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaa\naaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaa\naaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+Text	"\ud83d\ude00aaaaaaaaaaaaaaaaaaaa"	="%f0%9f%98%80aaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaa\ud83d\ude00aaaaaaaaaa"	="aaaaaaaaaa%f0%9f%98%80aaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Text	"%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Text	"%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Text	"%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"	refused
+Text	"\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+Text	"\ud83d\ude00aaaaaaaaaaaaaaaaaaaaa"	="%f0%9f%98%80aaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaa\ud83d\ude00aaaaaaaaaaa"	="aaaaaaaaaa%f0%9f%98%80aaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Text	"%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Text	"%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Text	"%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"	refused
+Text	"\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+Text	"\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="%f0%9f%98%80aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80aaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Text	"%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Text	"%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Text	"%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"	refused
+Text	"\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+Text	"\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="%f0%9f%98%80aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80aaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Text	"%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Text	"%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Text	"%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"	refused
+Text	"\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+Text	"\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="%f0%9f%98%80aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80aaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Text	"%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Text	"%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Text	"%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Text	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"	refused
+Text	"\n%(2998*a)"	="\n%(2998*a)"
+Text	"%(1499*a)\n%(1499*a)"	="%(1499*a)\n%(1499*a)"
+Text	"%(2998*a)\n"	="%(2998*a)\n"
+Text	"\ud83d\ude00%(2988*a)"	="%f0%9f%98%80%(2988*a)"
+Text	"%(1494*a)\ud83d\ude00%(1494*a)"	="%(1494*a)%f0%9f%98%80%(1494*a)"
+Text	"%(2988*a)\ud83d\ude00"	="%(2988*a)%f0%9f%98%80"
+Text	"%e2%82%ac%(2997*a)"	="%e2%82%ac%(2997*a)"
+Text	"%(1498*a)%e2%82%ac%(1499*a)"	="%(1498*a)%e2%82%ac%(1499*a)"
+Text	"%(2997*a)%e2%82%ac"	="%(2997*a)%e2%82%ac"
+Text	"%0a%(2999*a)"	refused
+Text	"%(1499*a)%0a%(1500*a)"	refused
+Text	"%(2999*a)%0a"	refused
+Text	"%ff%(2999*a)"	refused
+Text	"%(1499*a)%ff%(1500*a)"	refused
+Text	"%(2999*a)%ff"	refused
+Text	"%(3000*a)"	="%(3000*a)"
+Text	"%(2994*a)\ud83d"	refused
+Text	"%(2999*a)%c3"	refused
+Text	"%(2999*a)\"	refused
 Maybe Text	""	=""
 Maybe Text	"a"	="a"
 Maybe Text	"\"\\\/\b\f\n\r\t"	="\"\\/\u0008\u000c\n\r\t"
@@ -640,6 +977,244 @@ Value	{"a":[{"b":[[1]]}]}	={"a":[{"b":[[1]]}]}
 Value	[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]	=[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
 Value	[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]	refused
 Value	{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":1}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}	={"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":1}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}
+Value	{"aa%e2%82%acaa":1}	={"aa%e2%82%acaa":1}
+Value	{"aaaa%e2%82%ac":1}	={"aaaa%e2%82%ac":1}
+Value	"aaaa%e2%82%ac"	="aaaa%e2%82%ac"
+Value	{"aaa%0aaaa":1}	refused
+Value	{"aaaaaa%0a":1}	refused
+Value	"aaaaaa%0a"	refused
+Value	{"aaa%ffaaa":1}	refused
+Value	{"aaaaaa%ff":1}	refused
+Value	"aaaaaa%ff"	refused
+Value	{"\ud83da":1}	refused
+Value	{"a\ud83d":1}	refused
+Value	"a\ud83d"	refused
+Value	{"aaa%c3aaa":1}	refused
+Value	{"aaaaaa%c3":1}	refused
+Value	"aaaaaa%c3"	refused
+Value	{"aa%e2%82%acaaa":1}	={"aa%e2%82%acaaa":1}
+Value	{"aaaaa%e2%82%ac":1}	={"aaaaa%e2%82%ac":1}
+Value	"aaaaa%e2%82%ac"	="aaaaa%e2%82%ac"
+Value	{"aaa%0aaaaa":1}	refused
+Value	{"aaaaaaa%0a":1}	refused
+Value	"aaaaaaa%0a"	refused
+Value	{"aaa%ffaaaa":1}	refused
+Value	{"aaaaaaa%ff":1}	refused
+Value	"aaaaaaa%ff"	refused
+Value	{"a\ud83da":1}	refused
+Value	{"aa\ud83d":1}	refused
+Value	"aa\ud83d"	refused
+Value	{"aaa%c3aaaa":1}	refused
+Value	{"aaaaaaa%c3":1}	refused
+Value	"aaaaaaa%c3"	refused
+Value	{"aaa%e2%82%acaaa":1}	={"aaa%e2%82%acaaa":1}
+Value	{"aaaaaa%e2%82%ac":1}	={"aaaaaa%e2%82%ac":1}
+Value	"aaaaaa%e2%82%ac"	="aaaaaa%e2%82%ac"
+Value	{"aaaa%0aaaaa":1}	refused
+Value	{"aaaaaaaa%0a":1}	refused
+Value	"aaaaaaaa%0a"	refused
+Value	{"aaaa%ffaaaa":1}	refused
+Value	{"aaaaaaaa%ff":1}	refused
+Value	"aaaaaaaa%ff"	refused
+Value	{"a\ud83daa":1}	refused
+Value	{"aaa\ud83d":1}	refused
+Value	"aaa\ud83d"	refused
+Value	{"aaaa%c3aaaa":1}	refused
+Value	{"aaaaaaaa%c3":1}	refused
+Value	"aaaaaaaa%c3"	refused
+Value	{"a\ud83d\ude00aa":1}	={"a%f0%9f%98%80aa":1}
+Value	{"aaa\ud83d\ude00":1}	={"aaa%f0%9f%98%80":1}
+Value	"aaa\ud83d\ude00"	="aaa%f0%9f%98%80"
+Value	{"aaaaaa%e2%82%acaaaaaa":1}	={"aaaaaa%e2%82%acaaaaaa":1}
+Value	{"aaaaaaaaaaaa%e2%82%ac":1}	={"aaaaaaaaaaaa%e2%82%ac":1}
+Value	"aaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaa%e2%82%ac"
+Value	{"aaaaaaa%0aaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaa%0a":1}	refused
+Value	"aaaaaaaaaaaaaa%0a"	refused
+Value	{"aaaaaaa%ffaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaa%ff":1}	refused
+Value	"aaaaaaaaaaaaaa%ff"	refused
+Value	{"aaaa\ud83daaaaa":1}	refused
+Value	{"aaaaaaaaa\ud83d":1}	refused
+Value	"aaaaaaaaa\ud83d"	refused
+Value	{"aaaaaaa%c3aaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaa%c3":1}	refused
+Value	"aaaaaaaaaaaaaa%c3"	refused
+Value	{"aa\ud83d\ude00aa":1}	={"aa%f0%9f%98%80aa":1}
+Value	{"aaaa\ud83d\ude00":1}	={"aaaa%f0%9f%98%80":1}
+Value	"aaaa\ud83d\ude00"	="aaaa%f0%9f%98%80"
+Value	{"aaaaaa%e2%82%acaaaaaaa":1}	={"aaaaaa%e2%82%acaaaaaaa":1}
+Value	{"aaaaaaaaaaaaa%e2%82%ac":1}	={"aaaaaaaaaaaaa%e2%82%ac":1}
+Value	"aaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaa%e2%82%ac"
+Value	{"aaaaaaa%0aaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaa%0a":1}	refused
+Value	"aaaaaaaaaaaaaaa%0a"	refused
+Value	{"aaaaaaa%ffaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaa%ff":1}	refused
+Value	"aaaaaaaaaaaaaaa%ff"	refused
+Value	{"aaaaa\ud83daaaaa":1}	refused
+Value	{"aaaaaaaaaa\ud83d":1}	refused
+Value	"aaaaaaaaaa\ud83d"	refused
+Value	{"aaaaaaa%c3aaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaa%c3":1}	refused
+Value	"aaaaaaaaaaaaaaa%c3"	refused
+Value	{"aa\ud83d\ude00aaa":1}	={"aa%f0%9f%98%80aaa":1}
+Value	{"aaaaa\ud83d\ude00":1}	={"aaaaa%f0%9f%98%80":1}
+Value	"aaaaa\ud83d\ude00"	="aaaaa%f0%9f%98%80"
+Value	{"aaaaaaa%e2%82%acaaaaaaa":1}	={"aaaaaaa%e2%82%acaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaa%e2%82%ac":1}	={"aaaaaaaaaaaaaa%e2%82%ac":1}
+Value	"aaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaa%e2%82%ac"
+Value	{"aaaaaaaa%0aaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaa%0a":1}	refused
+Value	"aaaaaaaaaaaaaaaa%0a"	refused
+Value	{"aaaaaaaa%ffaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaa%ff":1}	refused
+Value	"aaaaaaaaaaaaaaaa%ff"	refused
+Value	{"aaaaa\ud83daaaaaa":1}	refused
+Value	{"aaaaaaaaaaa\ud83d":1}	refused
+Value	"aaaaaaaaaaa\ud83d"	refused
+Value	{"aaaaaaaa%c3aaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaa%c3":1}	refused
+Value	"aaaaaaaaaaaaaaaa%c3"	refused
+Value	{"aaaaaaaaa\ud83d\ude00aaaaaaaaaa":1}	={"aaaaaaaaa%f0%9f%98%80aaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaa\ud83d\ude00":1}	={"aaaaaaaaaaaaaaaaaaa%f0%9f%98%80":1}
+Value	"aaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Value	{"aaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaa":1}	={"aaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Value	{"aaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Value	{"aaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Value	{"aaaaaaaaaaaa\ud83daaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaa\ud83d":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Value	{"aaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Value	{"aaaaaaaaaa\ud83d\ude00aaaaaaaaaa":1}	={"aaaaaaaaaa%f0%9f%98%80aaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaaa\ud83d\ude00":1}	={"aaaaaaaaaaaaaaaaaaaa%f0%9f%98%80":1}
+Value	"aaaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Value	{"aaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaa":1}	={"aaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Value	{"aaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Value	{"aaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Value	{"aaaaaaaaaaaaa\ud83daaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Value	{"aaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Value	{"aaaaaaaaaa\ud83d\ude00aaaaaaaaaaa":1}	={"aaaaaaaaaa%f0%9f%98%80aaaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaaaa\ud83d\ude00":1}	={"aaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80":1}
+Value	"aaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Value	{"aaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaa":1}	={"aaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Value	{"aaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Value	{"aaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Value	{"aaaaaaaaaaaaa\ud83daaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Value	{"aaaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaa":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80aaaaaaaaaaaaaaaaaaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80":1}
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83daaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaa":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80aaaaaaaaaaaaaaaaaaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80":1}
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83daaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80aaaaaaaaaaaaaaaaaaaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80":1}
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80"
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}	={"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac":1}
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"	="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83daaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":1}	refused
+Value	{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3":1}	refused
+Value	"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"	refused
+Value	{"%(1494*a)\ud83d\ude00%(1494*a)":1}	={"%(1494*a)%f0%9f%98%80%(1494*a)":1}
+Value	{"%(2988*a)\ud83d\ude00":1}	={"%(2988*a)%f0%9f%98%80":1}
+Value	"%(2988*a)\ud83d\ude00"	="%(2988*a)%f0%9f%98%80"
+Value	{"%(1498*a)%e2%82%ac%(1499*a)":1}	={"%(1498*a)%e2%82%ac%(1499*a)":1}
+Value	{"%(2997*a)%e2%82%ac":1}	={"%(2997*a)%e2%82%ac":1}
+Value	"%(2997*a)%e2%82%ac"	="%(2997*a)%e2%82%ac"
+Value	{"%(1499*a)%0a%(1500*a)":1}	refused
+Value	{"%(2999*a)%0a":1}	refused
+Value	"%(2999*a)%0a"	refused
+Value	{"%(1499*a)%ff%(1500*a)":1}	refused
+Value	{"%(2999*a)%ff":1}	refused
+Value	"%(2999*a)%ff"	refused
+Value	{"%(1497*a)\ud83d%(1497*a)":1}	refused
+Value	{"%(2994*a)\ud83d":1}	refused
+Value	"%(2994*a)\ud83d"	refused
+Value	{"%(1499*a)%c3%(1500*a)":1}	refused
+Value	{"%(2999*a)%c3":1}	refused
+Value	"%(2999*a)%c3"	refused
+Value	%(1000*[)%(1000*])	=[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+Value	%(1000*[)	refused
+Value	%(10000*[)%(10000*])	=%(10000*[)%(10000*])
+Value	%(10000*[)	refused
+Value	%(100000*[)%(100000*])	=%(100000*[)%(100000*])
+Value	%(100000*[)	refused
+Value	-1e-1000000000	=-1.0e-1000000000
+Value	0e1000000000	=0.0
+Value	1e99999999999999999999	=1.0e7766279631452241919
+Value	9007199254740993.0000000000000000000000000000001	=9.0071992547409930000000000000000000000000000001e15
+Value	9007199254740992.9999999999999999999999999999999	=9.0071992547409929999999999999999999999999999999e15
+Value	1.000000000000000111022302462515654042363166809082031250000000000000001	=1.000000000000000111022302462515654042363166809082031250000000000000001
+Value	0.%(40*1)	=0.1111111111111111111111111111111111111111
 boolean	true	=true
 boolean	false	=false
 boolean	 true 	=true
@@ -702,6 +1277,349 @@ item	1	refused
 item		refused
 item	   	refused
 item	{	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"\ud83d"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["\ud83d"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\ud83d"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"\q"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["\q"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\q"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%ff"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["%ff"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%ff"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%0a"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["%0a"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%0a"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":01}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[01]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":01}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":1.}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1.]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":1.}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":tru}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[tru]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":tru}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":+1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[+1]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":+1}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"\ud83d":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"\ud83d":1}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"\q":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"\q":1}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"%ff":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"%ff":1}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"%0a":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"%0a":1}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"\\"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"\""}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":1e1000000000}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"\ude00"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["\ude00"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\ude00"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"\ud83dx"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["\ud83dx"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\ud83dx"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"\u12g4"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["\u12g4"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\u12g4"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"\u12"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["\u12"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\u12"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%c3"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["%c3"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%c3"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%c0%80"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["%c0%80"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%c0%80"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%ed%a0%bd"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["%ed%a0%bd"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%ed%a0%bd"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%00"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["%00"]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%00"}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":-}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[-]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":-}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":1e}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1e]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":1e}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":-01}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[-01]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":-01}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":.5}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[.5]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":.5}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":NaN}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[NaN]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":NaN}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":nulll}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[nulll]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":nulll}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":Null}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[Null]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":Null}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"\}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["\]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\}]}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":-0}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[-0]}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":-0}]}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%7f"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":["%7f"]}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%7f"}]}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":1E400}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1E400]}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":1E400}]}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"x":"\ud83d","id":7,"name":"a","tags":[],"price":1}	refused
+item	{"x":"\q","id":7,"name":"a","tags":[],"price":1}	refused
+item	{"x":"%ff","id":7,"name":"a","tags":[],"price":1}	refused
+item	{"x":"%0a","id":7,"name":"a","tags":[],"price":1}	refused
+item	{"x":01,"id":7,"name":"a","tags":[],"price":1}	refused
+item	{"x":1.,"id":7,"name":"a","tags":[],"price":1}	refused
+item	{"x":tru,"id":7,"name":"a","tags":[],"price":1}	refused
+item	{"x":+1,"id":7,"name":"a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"id":"x","name":1,"tags":null,"price":[]}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":"x","id":7,"name":"a","tags":[],"price":1}	refused
+item	{"price":null,"id":7,"name":"a","tags":[],"price":1}	={"id":7,"name":"a","tags":[],"price":null}
+item	{"id":7,"name":"a","tags":[],"price":1,"\u0074ags":[1]}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"tags":[1],"id":7,"name":"a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aa%e2%82%acaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaa%0aaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaa%ffaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"\ud83da"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"a\ud83d"}	refused
+item	{"id":7,"name":"a\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaa%c3aaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aa%e2%82%acaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaa%0aaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaa%ffaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"a\ud83da"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aa\ud83d"}	refused
+item	{"id":7,"name":"aa\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaa%c3aaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaa%e2%82%acaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaa%0aaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaa%ffaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"a\ud83daa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaa\ud83d"}	refused
+item	{"id":7,"name":"aaa\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaa%c3aaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"a\ud83d\ude00aa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaa\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaa\ud83d\ude00","tags":[],"price":1}	={"id":7,"name":"aaa%f0%9f%98%80","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaa%e2%82%acaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaa%0aaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaa%ffaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaa\ud83daaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaa\ud83d"}	refused
+item	{"id":7,"name":"aaaaaaaaa\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaa%c3aaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aa\ud83d\ude00aa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaa\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaa\ud83d\ude00","tags":[],"price":1}	={"id":7,"name":"aaaa%f0%9f%98%80","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaa%e2%82%acaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaa%0aaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaa%ffaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaa\ud83daaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaa\ud83d"}	refused
+item	{"id":7,"name":"aaaaaaaaaa\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaa%c3aaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aa\ud83d\ude00aaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaa\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaa\ud83d\ude00","tags":[],"price":1}	={"id":7,"name":"aaaaa%f0%9f%98%80","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaa%e2%82%acaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaa%0aaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaa%ffaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaa\ud83daaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaa\ud83d"}	refused
+item	{"id":7,"name":"aaaaaaaaaaa\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaa%c3aaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaa\ud83d\ude00aaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaa\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaa\ud83d\ude00","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaa%f0%9f%98%80","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaa\ud83daaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaa\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaa\ud83d\ude00aaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaa\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaa\ud83d\ude00","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaaa%f0%9f%98%80","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaa\ud83daaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaa\ud83d\ude00aaaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaa\ud83d\ude00","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaa\ud83daaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83daaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83daaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\ude00","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%f0%9f%98%80","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%acaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83daaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3"}	refused
+item	{"id":7,"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(1494*a)\ud83d\ude00%(1494*a)"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(2988*a)\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"%(2988*a)\ud83d\ude00","tags":[],"price":1}	={"id":7,"name":"%(2988*a)%f0%9f%98%80","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(1498*a)%e2%82%ac%(1499*a)"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(2997*a)%e2%82%ac"}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"%(2997*a)%e2%82%ac","tags":[],"price":1}	={"id":7,"name":"%(2997*a)%e2%82%ac","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(1499*a)%0a%(1500*a)"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(2999*a)%0a"}	refused
+item	{"id":7,"name":"%(2999*a)%0a","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(1499*a)%ff%(1500*a)"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(2999*a)%ff"}	refused
+item	{"id":7,"name":"%(2999*a)%ff","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(1497*a)\ud83d%(1497*a)"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(2994*a)\ud83d"}	refused
+item	{"id":7,"name":"%(2994*a)\ud83d","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(1499*a)%c3%(1500*a)"}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":"%(2999*a)%c3"}	refused
+item	{"id":7,"name":"%(2999*a)%c3","tags":[],"price":1}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(1000*[)%(1000*])}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(1000*{"a":)1%(1000*})}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(1000*[)01%(1000*])}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(1000*[)}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(10000*[)%(10000*])}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(10000*{"a":)1%(10000*})}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(10000*[)01%(10000*])}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(10000*[)}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(100000*[)%(100000*])}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(100000*{"a":)1%(100000*})}	={"id":7,"name":"a","tags":[],"price":1}
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(100000*[)01%(100000*])}	refused
+item	{"id":7,"name":"a","tags":[],"price":1,"x":%(100000*[)}	refused
 request item	{"id":7,"name":"lamp","tags":["light"],"price":1200}	={"id":7,"name":"lamp","tags":["light"],"price":1200}
 request item	{"price":null,"tags":[],"name":"x","id":0}	={"id":0,"name":"x","tags":[],"price":null}
 request item	{"id":7,"name":"lamp","tags":["light"]}	refused {"error":"user-error","message":"Failed to parse request body: Error in $: key \"price\" not found"}
@@ -775,6 +1693,55 @@ number	{"n":9223372036854775808,"square":1}	refused
 number	{"n":-9223372036854775808,"square":9223372036854775807}	={"n":-9223372036854775808,"square":9223372036854775807}
 number	{"n":1E400,"square":1}	refused
 number	{"n":"1","square":1}	refused
+number	{"n":1,"square":1,"x":"\ud83d"}	refused
+number	{"n":1,"square":1,"x":["\ud83d"]}	refused
+number	{"n":1,"square":1,"x":[1,{"a":"\ud83d"}]}	refused
+number	{"n":1,"square":1,"x":"\q"}	refused
+number	{"n":1,"square":1,"x":["\q"]}	refused
+number	{"n":1,"square":1,"x":[1,{"a":"\q"}]}	refused
+number	{"n":1,"square":1,"x":"%ff"}	refused
+number	{"n":1,"square":1,"x":["%ff"]}	refused
+number	{"n":1,"square":1,"x":[1,{"a":"%ff"}]}	refused
+number	{"n":1,"square":1,"x":"%0a"}	refused
+number	{"n":1,"square":1,"x":["%0a"]}	refused
+number	{"n":1,"square":1,"x":[1,{"a":"%0a"}]}	refused
+number	{"n":1,"square":1,"x":01}	refused
+number	{"n":1,"square":1,"x":[01]}	refused
+number	{"n":1,"square":1,"x":[1,{"a":01}]}	refused
+number	{"n":1,"square":1,"x":1.}	refused
+number	{"n":1,"square":1,"x":[1.]}	refused
+number	{"n":1,"square":1,"x":[1,{"a":1.}]}	refused
+number	{"n":1,"square":1,"x":tru}	refused
+number	{"n":1,"square":1,"x":[tru]}	refused
+number	{"n":1,"square":1,"x":[1,{"a":tru}]}	refused
+number	{"n":1,"square":1,"x":+1}	refused
+number	{"n":1,"square":1,"x":[+1]}	refused
+number	{"n":1,"square":1,"x":[1,{"a":+1}]}	refused
+number	{"n":1,"square":1,"\ud83d":1}	refused
+number	{"n":1,"square":1,"x":[{"\ud83d":1}]}	refused
+number	{"n":1,"square":1,"\q":1}	refused
+number	{"n":1,"square":1,"x":[{"\q":1}]}	refused
+number	{"n":1,"square":1,"%ff":1}	refused
+number	{"n":1,"square":1,"x":[{"%ff":1}]}	refused
+number	{"n":1,"square":1,"%0a":1}	refused
+number	{"n":1,"square":1,"x":[{"%0a":1}]}	refused
+number	{"n":1,"square":1,"x":"\ud83d\ude00"}	={"n":1,"square":1}
+number	{"n":1,"square":1,"x":"\\"}	={"n":1,"square":1}
+number	{"n":1,"square":1,"x":"\""}	={"n":1,"square":1}
+number	{"n":1,"square":1,"x":1e1000000000}	={"n":1,"square":1}
+number	{"n":1,"n":"x","square":1}	={"n":1,"square":1}
+number	{"n":"x","n":1,"square":1}	refused
+number	{"n":1,"\u006e":2,"square":1}	={"n":1,"square":1}
+number	{"\u006e":2,"n":1,"square":1}	={"n":2,"square":1}
+number	{"n":1,"n":null,"square":1}	={"n":1,"square":1}
+number	{"n":null,"n":1,"square":1}	refused
+number	{"n":1,"square":1,"n":1.5}	={"n":1,"square":1}
+number	{"n":1e1000000000,"square":1}	refused
+number	{"n":-1e1000000000,"square":1}	refused
+number	{"n":1e-1000000000,"square":1}	refused
+number	{"n":-1e-1000000000,"square":1}	refused
+number	{"n":0e1000000000,"square":1}	={"n":0,"square":1}
+number	{"n":1e99999999999999999999,"square":1}	refused
 nullable	{"n":1,"square":1}	={"n":1,"square":1}
 nullable	{"n":1,"square":1} 	={"n":1,"square":1}
 nullable	 {"n":1,"square":1}	={"n":1,"square":1}
@@ -811,6 +1778,50 @@ health	{"ok":true,"height":-1,"problems":[]}	refused
 health	{"ok":true,"height":1.5,"problems":[]}	refused
 health	{"ok":true,"height":1.0,"problems":[]}	={"ok":true,"height":1,"problems":[]}
 health	{"ok":true,"height":1,"problems":null}	refused
+health	{"ok":true,"height":1,"problems":[],"x":"\ud83d"}	refused
+health	{"ok":true,"height":1,"problems":[],"x":["\ud83d"]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[1,{"a":"\ud83d"}]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":"\q"}	refused
+health	{"ok":true,"height":1,"problems":[],"x":["\q"]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[1,{"a":"\q"}]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":"%ff"}	refused
+health	{"ok":true,"height":1,"problems":[],"x":["%ff"]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[1,{"a":"%ff"}]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":"%0a"}	refused
+health	{"ok":true,"height":1,"problems":[],"x":["%0a"]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[1,{"a":"%0a"}]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":01}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[01]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[1,{"a":01}]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":1.}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[1.]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[1,{"a":1.}]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":tru}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[tru]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[1,{"a":tru}]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":+1}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[+1]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[1,{"a":+1}]}	refused
+health	{"ok":true,"height":1,"problems":[],"\ud83d":1}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[{"\ud83d":1}]}	refused
+health	{"ok":true,"height":1,"problems":[],"\q":1}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[{"\q":1}]}	refused
+health	{"ok":true,"height":1,"problems":[],"%ff":1}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[{"%ff":1}]}	refused
+health	{"ok":true,"height":1,"problems":[],"%0a":1}	refused
+health	{"ok":true,"height":1,"problems":[],"x":[{"%0a":1}]}	refused
+health	{"ok":true,"height":1,"problems":[],"x":"\ud83d\ude00"}	={"ok":true,"height":1,"problems":[]}
+health	{"ok":true,"height":1,"problems":[],"x":"\\"}	={"ok":true,"height":1,"problems":[]}
+health	{"ok":true,"height":1,"problems":[],"x":"\""}	={"ok":true,"height":1,"problems":[]}
+health	{"ok":true,"height":1,"problems":[],"x":1e1000000000}	={"ok":true,"height":1,"problems":[]}
+health	{"ok":true,"height":1,"problems":[],"ok":1,"height":"x","problems":[1]}	={"ok":true,"height":1,"problems":[]}
+health	{"ok":1,"ok":true,"height":1,"problems":[]}	refused
+health	{"ok":true,"height":1e1000000000,"problems":[]}	refused
+health	{"ok":true,"height":-1e1000000000,"problems":[]}	refused
+health	{"ok":true,"height":1e-1000000000,"problems":[]}	refused
+health	{"ok":true,"height":-1e-1000000000,"problems":[]}	refused
+health	{"ok":true,"height":0e1000000000,"problems":[]}	refused
+health	{"ok":true,"height":1e99999999999999999999,"problems":[]}	refused
 balances main	{"mb":{"final_balance":1,"n_tx":2},"ma":{"final_balance":2100000000000000,"n_tx":2}}	={"ma":{"final_balance":2100000000000000,"n_tx":2},"mb":{"final_balance":1,"n_tx":2}}
 balances main	{"mb":{"final_balance":1,"n_tx":2},"ma":{"final_balance":2100000000000000,"n_tx":2}} 	={"ma":{"final_balance":2100000000000000,"n_tx":2},"mb":{"final_balance":1,"n_tx":2}}
 balances main	 {"mb":{"final_balance":1,"n_tx":2},"ma":{"final_balance":2100000000000000,"n_tx":2}}	={"ma":{"final_balance":2100000000000000,"n_tx":2},"mb":{"final_balance":1,"n_tx":2}}
@@ -833,6 +1844,11 @@ balances main	{"ma":null}	refused
 balances main	{"ma":{"n_tx":1}}	refused
 balances main	{"m1":{"final_balance":1,"n_tx":2}}	refused
 balances main	{"":{"final_balance":1,"n_tx":2}}	refused
+balances main	{"ma":{"final_balance":1,"n_tx":2},"ma":1}	={"ma":{"final_balance":1,"n_tx":2}}
+balances main	{"ma":1,"ma":{"final_balance":1,"n_tx":2}}	refused
+balances main	{"ma":{"final_balance":1,"n_tx":2},"\u006da":{"final_balance":2,"n_tx":3}}	={"ma":{"final_balance":1,"n_tx":2}}
+balances main	{"ma":{"final_balance":1,"final_balance":"x","n_tx":2}}	={"ma":{"final_balance":1,"n_tx":2}}
+balances main	{"ma":{"final_balance":"x","final_balance":1,"n_tx":2}}	refused
 balances test	{"tb":{"final_balance":1,"n_tx":2},"ta":{"final_balance":2100000000000000,"n_tx":2}}	={"ta":{"final_balance":2100000000000000,"n_tx":2},"tb":{"final_balance":1,"n_tx":2}}
 balances test	{"tb":{"final_balance":1,"n_tx":2},"ta":{"final_balance":2100000000000000,"n_tx":2}} 	={"ta":{"final_balance":2100000000000000,"n_tx":2},"tb":{"final_balance":1,"n_tx":2}}
 balances test	 {"tb":{"final_balance":1,"n_tx":2},"ta":{"final_balance":2100000000000000,"n_tx":2}}	={"ta":{"final_balance":2100000000000000,"n_tx":2},"tb":{"final_balance":1,"n_tx":2}}
@@ -855,6 +1871,11 @@ balances test	{"ta":null}	refused
 balances test	{"ta":{"n_tx":1}}	refused
 balances test	{"t1":{"final_balance":1,"n_tx":2}}	refused
 balances test	{"":{"final_balance":1,"n_tx":2}}	refused
+balances test	{"ta":{"final_balance":1,"n_tx":2},"ta":1}	={"ta":{"final_balance":1,"n_tx":2}}
+balances test	{"ta":1,"ta":{"final_balance":1,"n_tx":2}}	refused
+balances test	{"ta":{"final_balance":1,"n_tx":2},"\u0074a":{"final_balance":2,"n_tx":3}}	={"ta":{"final_balance":1,"n_tx":2}}
+balances test	{"ta":{"final_balance":1,"final_balance":"x","n_tx":2}}	={"ta":{"final_balance":1,"n_tx":2}}
+balances test	{"ta":{"final_balance":"x","final_balance":1,"n_tx":2}}	refused
 transaction	{"hash":"00ff","size":10}	={"hash":"00ff","size":10}
 transaction	{"hash":"00ff","size":10} 	={"hash":"00ff","size":10}
 transaction	 {"hash":"00ff","size":10}	={"hash":"00ff","size":10}
@@ -891,6 +1912,13 @@ database	{"time":1,"cache":{"capacity":"1"},"families":[]}	refused
 database	{"time":1,"cache":{},"families":[{"name":"a","files_by_level":[]}]}	refused
 database	{"time":1,"cache":{},"families":[{"name":"a","live_data":null,"files_by_level":[1.5]}]}	refused
 database	{"time":1,"cache":{"capacity":1,"capacity":null},"families":[]}	={"time":1,"cache":{"capacity":1,"usage":null},"families":[]}
+database	{"time":1,"time":"x","cache":{},"cache":1,"families":[],"families":1}	={"time":1,"cache":{"capacity":null,"usage":null},"families":[]}
+database	{"time":"x","time":1,"cache":{},"families":[]}	refused
+database	{"time":1,"cache":1,"cache":{},"families":[]}	refused
+database	{"time":1,"cache":{"usage":1,"usage":"x"},"families":[]}	={"time":1,"cache":{"capacity":null,"usage":1},"families":[]}
+database	{"time":1,"cache":{"usage":"x","usage":1},"families":[]}	refused
+database	{"time":1,"cache":{"usage":null,"usage":1},"families":[]}	={"time":1,"cache":{"capacity":null,"usage":null},"families":[]}
+database	{"time":1,"cache":{"usage":1,"u\u0073age":2},"families":[]}	={"time":1,"cache":{"capacity":null,"usage":1},"families":[]}
 subscription	{"subscribe":["a","b"]}	={"subscribe":["a","b"]}
 subscription	{"subscribe":["a","b"]} 	={"subscribe":["a","b"]}
 subscription	 {"subscribe":["a","b"]}	={"subscribe":["a","b"]}
@@ -908,6 +1936,9 @@ subscription	{"subscribe":null}	refused
 subscription	{"subscribe":"a"}	refused
 subscription	{"subscribe":["a"],"subscribe":["b"]}	={"subscribe":["a"]}
 subscription	{"unsubscribe":["a"]}	refused
+subscription	{"subscribe":["a"],"subscribe":1}	={"subscribe":["a"]}
+subscription	{"subscribe":1,"subscribe":["a"]}	refused
+subscription	{"subscribe":["a"],"\u0073ubscribe":["b"]}	={"subscribe":["a"]}
 event	{"topic":"a","seq":1}	={"topic":"a","seq":1}
 event	{"topic":"a","seq":1} 	={"topic":"a","seq":1}
 event	 {"topic":"a","seq":1}	={"topic":"a","seq":1}
@@ -961,6 +1992,42 @@ list	[{"n":1.5,"square":1}]	refused
 list	[{"n":1,"square":1e1}]	=[{"n":1,"square":10}]
 list	[%ef%bb%bf{"n":1,"square":1}]	refused
 list	%ef%bb%bf[{"n":1,"square":1}]	refused
+list	[{"n":1,"square":1,"x":"\ud83d"}]	refused
+list	[{"n":1,"square":1,"x":["\ud83d"]}]	refused
+list	[{"n":1,"square":1,"x":[1,{"a":"\ud83d"}]}]	refused
+list	[{"n":1,"square":1,"x":"\q"}]	refused
+list	[{"n":1,"square":1,"x":["\q"]}]	refused
+list	[{"n":1,"square":1,"x":[1,{"a":"\q"}]}]	refused
+list	[{"n":1,"square":1,"x":"%ff"}]	refused
+list	[{"n":1,"square":1,"x":["%ff"]}]	refused
+list	[{"n":1,"square":1,"x":[1,{"a":"%ff"}]}]	refused
+list	[{"n":1,"square":1,"x":"%0a"}]	refused
+list	[{"n":1,"square":1,"x":["%0a"]}]	refused
+list	[{"n":1,"square":1,"x":[1,{"a":"%0a"}]}]	refused
+list	[{"n":1,"square":1,"x":01}]	refused
+list	[{"n":1,"square":1,"x":[01]}]	refused
+list	[{"n":1,"square":1,"x":[1,{"a":01}]}]	refused
+list	[{"n":1,"square":1,"x":1.}]	refused
+list	[{"n":1,"square":1,"x":[1.]}]	refused
+list	[{"n":1,"square":1,"x":[1,{"a":1.}]}]	refused
+list	[{"n":1,"square":1,"x":tru}]	refused
+list	[{"n":1,"square":1,"x":[tru]}]	refused
+list	[{"n":1,"square":1,"x":[1,{"a":tru}]}]	refused
+list	[{"n":1,"square":1,"x":+1}]	refused
+list	[{"n":1,"square":1,"x":[+1]}]	refused
+list	[{"n":1,"square":1,"x":[1,{"a":+1}]}]	refused
+list	[{"n":1,"square":1,"\ud83d":1}]	refused
+list	[{"n":1,"square":1,"x":[{"\ud83d":1}]}]	refused
+list	[{"n":1,"square":1,"\q":1}]	refused
+list	[{"n":1,"square":1,"x":[{"\q":1}]}]	refused
+list	[{"n":1,"square":1,"%ff":1}]	refused
+list	[{"n":1,"square":1,"x":[{"%ff":1}]}]	refused
+list	[{"n":1,"square":1,"%0a":1}]	refused
+list	[{"n":1,"square":1,"x":[{"%0a":1}]}]	refused
+list	[{"n":1,"square":1,"x":"\ud83d\ude00"}]	=[{"n":1,"square":1}]
+list	[{"n":1,"square":1,"x":"\\"}]	=[{"n":1,"square":1}]
+list	[{"n":1,"square":1,"x":"\""}]	=[{"n":1,"square":1}]
+list	[{"n":1,"square":1,"x":1e1000000000}]	=[{"n":1,"square":1}]
 whole list	[]	=[]
 whole list	[ ]	=[]
 whole list	 [ ] 	=[]
@@ -1015,7 +2082,7 @@ chunks of list	[{"n":1,"square":1},,{"n":2,"square":4}]	=[{"n":1,"square":1},{"n
 chunks of list	[,]	=[]
 chunks of list	[{"n":1,"square":1} {"n":2,"square":4}]	refused
 chunks of list	[{"n":1,"square":1}	refused
-chunks of list	[{"n":1,"square":1},	refused
+chunks of list	[{"n":1,"square":1},	refused after [{"n":1,"square":1}]
 chunks of list	[	refused
 chunks of list		refused
 chunks of list	 	refused
@@ -1024,7 +2091,7 @@ chunks of list	{}	refused
 chunks of list	1	refused
 chunks of list	"a"	refused
 chunks of list	[null]	refused
-chunks of list	[{"n":1,"square":1},null]	refused
+chunks of list	[{"n":1,"square":1},null]	refused after [{"n":1,"square":1}]
 chunks of list	[1]	refused
 chunks of list	[{"n":1,"square":1}}	refused
 chunks of list	{{"n":1,"square":1}]	refused
@@ -1077,7 +2144,43 @@ request numbers	[%ef%bb%bf{"n":1,"square":1}]	refused {"error":"user-error","mes
 request numbers	%ef%bb%bf[{"n":1,"square":1}]	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\239\\187\\191[{\\\"n\\\":1,\\\"square\\\":1}]\", expecting JSON value"}
 request numbers	[{"n":1,"square":1},"\ud83d"]	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
 whole list	[{"n":0,"square":0},{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9},{"n":4,"square":16},{"n":5,"square":25},{"n":6,"square":36},{"n":7,"square":49},{"n":8,"square":64},{"n":9,"square":81},{"n":10,"square":100},{"n":11,"square":121},{"n":12,"square":144},{"n":13,"square":169},{"n":14,"square":196},{"n":15,"square":225},{"n":16,"square":256},{"n":17,"square":289},{"n":18,"square":324},{"n":19,"square":361},{"n":20,"square":400},{"n":21,"square":441},{"n":22,"square":484},{"n":23,"square":529},{"n":24,"square":576},{"n":25,"square":625},{"n":26,"square":676},{"n":27,"square":729},{"n":28,"square":784},{"n":29,"square":841},{"n":30,"square":900},{"n":31,"square":961},{"n":32,"square":1024},{"n":33,"square":1089},{"n":34,"square":1156},{"n":35,"square":1225},{"n":36,"square":1296},{"n":37,"square":1369},{"n":38,"square":1444},{"n":39,"square":1521},{"n":40,"square":1600},{"n":41,"square":1681},{"n":42,"square":1764},{"n":43,"square":1849},{"n":44,"square":1936},{"n":45,"square":2025},{"n":46,"square":2116},{"n":47,"square":2209},{"n":48,"square":2304},{"n":49,"square":2401},{"n":50,"square":2500},{"n":51,"square":2601},{"n":52,"square":2704},{"n":53,"square":2809},{"n":54,"square":2916},{"n":55,"square":3025},{"n":56,"square":3136},{"n":57,"square":3249},{"n":58,"square":3364},{"n":59,"square":3481}]	=[{"n":0,"square":0},{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9},{"n":4,"square":16},{"n":5,"square":25},{"n":6,"square":36},{"n":7,"square":49},{"n":8,"square":64},{"n":9,"square":81},{"n":10,"square":100},{"n":11,"square":121},{"n":12,"square":144},{"n":13,"square":169},{"n":14,"square":196},{"n":15,"square":225},{"n":16,"square":256},{"n":17,"square":289},{"n":18,"square":324},{"n":19,"square":361},{"n":20,"square":400},{"n":21,"square":441},{"n":22,"square":484},{"n":23,"square":529},{"n":24,"square":576},{"n":25,"square":625},{"n":26,"square":676},{"n":27,"square":729},{"n":28,"square":784},{"n":29,"square":841},{"n":30,"square":900},{"n":31,"square":961},{"n":32,"square":1024},{"n":33,"square":1089},{"n":34,"square":1156},{"n":35,"square":1225},{"n":36,"square":1296},{"n":37,"square":1369},{"n":38,"square":1444},{"n":39,"square":1521},{"n":40,"square":1600},{"n":41,"square":1681},{"n":42,"square":1764},{"n":43,"square":1849},{"n":44,"square":1936},{"n":45,"square":2025},{"n":46,"square":2116},{"n":47,"square":2209},{"n":48,"square":2304},{"n":49,"square":2401},{"n":50,"square":2500},{"n":51,"square":2601},{"n":52,"square":2704},{"n":53,"square":2809},{"n":54,"square":2916},{"n":55,"square":3025},{"n":56,"square":3136},{"n":57,"square":3249},{"n":58,"square":3364},{"n":59,"square":3481}]
+whole list	[{"n":1,"square":1},{"n":1,"square":1,"x":"\ud83d"}]	refused
+whole list	[{"n":1,"square":1},{"n":1,"square":1,"x":"\q"}]	refused
+whole list	[{"n":1,"square":1},{"n":1,"square":1,"x":"%ff"}]	refused
+whole list	[{"n":1,"square":1},{"n":1,"square":1,"x":"%0a"}]	refused
+whole list	[{"n":1,"square":1},{"n":1,"square":1,"x":01}]	refused
+whole list	[{"n":1,"square":1},{"n":1,"square":1,"x":1.}]	refused
+whole list	[{"n":1,"square":1},{"n":1,"square":1,"x":tru}]	refused
+whole list	[{"n":1,"square":1},{"n":1,"square":1,"x":+1}]	refused
+whole list	[{"n":1,"square":1},{"n":2,"square":4},{"n":1.5,"square":1}]	refused
+whole list	[{"n":1,"square":1},{"n":2,"square":4},{"n":1.5,"square":1},{"n":3,"square":9}]	refused
+whole list	[{"n":1,"square":1},{"n":2,"square":4},x]	refused
+whole list	[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}	refused
+whole list	[{"n":1,"square":1},{"n":2,"square":4},	refused
+whole list	[{"n":1,"square":1},{"n":2,"square":4},,]	refused
+whole list	[{"n":1,"square":1},{"n":2,"square":4},]	refused
+whole list	[{"n":1,"square":1,"x":%(1000*[)%(1000*])}]	=[{"n":1,"square":1}]
+whole list	[{"n":1,"square":1,"x":%(10000*[)%(10000*])}]	=[{"n":1,"square":1}]
+whole list	[{"n":1,"square":1,"x":%(100000*[)%(100000*])}]	=[{"n":1,"square":1}]
 chunks of list	[{"n":0,"square":0},{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9},{"n":4,"square":16},{"n":5,"square":25},{"n":6,"square":36},{"n":7,"square":49},{"n":8,"square":64},{"n":9,"square":81},{"n":10,"square":100},{"n":11,"square":121},{"n":12,"square":144},{"n":13,"square":169},{"n":14,"square":196},{"n":15,"square":225},{"n":16,"square":256},{"n":17,"square":289},{"n":18,"square":324},{"n":19,"square":361},{"n":20,"square":400},{"n":21,"square":441},{"n":22,"square":484},{"n":23,"square":529},{"n":24,"square":576},{"n":25,"square":625},{"n":26,"square":676},{"n":27,"square":729},{"n":28,"square":784},{"n":29,"square":841},{"n":30,"square":900},{"n":31,"square":961},{"n":32,"square":1024},{"n":33,"square":1089},{"n":34,"square":1156},{"n":35,"square":1225},{"n":36,"square":1296},{"n":37,"square":1369},{"n":38,"square":1444},{"n":39,"square":1521},{"n":40,"square":1600},{"n":41,"square":1681},{"n":42,"square":1764},{"n":43,"square":1849},{"n":44,"square":1936},{"n":45,"square":2025},{"n":46,"square":2116},{"n":47,"square":2209},{"n":48,"square":2304},{"n":49,"square":2401},{"n":50,"square":2500},{"n":51,"square":2601},{"n":52,"square":2704},{"n":53,"square":2809},{"n":54,"square":2916},{"n":55,"square":3025},{"n":56,"square":3136},{"n":57,"square":3249},{"n":58,"square":3364},{"n":59,"square":3481}]	=[{"n":0,"square":0},{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9},{"n":4,"square":16},{"n":5,"square":25},{"n":6,"square":36},{"n":7,"square":49},{"n":8,"square":64},{"n":9,"square":81},{"n":10,"square":100},{"n":11,"square":121},{"n":12,"square":144},{"n":13,"square":169},{"n":14,"square":196},{"n":15,"square":225},{"n":16,"square":256},{"n":17,"square":289},{"n":18,"square":324},{"n":19,"square":361},{"n":20,"square":400},{"n":21,"square":441},{"n":22,"square":484},{"n":23,"square":529},{"n":24,"square":576},{"n":25,"square":625},{"n":26,"square":676},{"n":27,"square":729},{"n":28,"square":784},{"n":29,"square":841},{"n":30,"square":900},{"n":31,"square":961},{"n":32,"square":1024},{"n":33,"square":1089},{"n":34,"square":1156},{"n":35,"square":1225},{"n":36,"square":1296},{"n":37,"square":1369},{"n":38,"square":1444},{"n":39,"square":1521},{"n":40,"square":1600},{"n":41,"square":1681},{"n":42,"square":1764},{"n":43,"square":1849},{"n":44,"square":1936},{"n":45,"square":2025},{"n":46,"square":2116},{"n":47,"square":2209},{"n":48,"square":2304},{"n":49,"square":2401},{"n":50,"square":2500},{"n":51,"square":2601},{"n":52,"square":2704},{"n":53,"square":2809},{"n":54,"square":2916},{"n":55,"square":3025},{"n":56,"square":3136},{"n":57,"square":3249},{"n":58,"square":3364},{"n":59,"square":3481}]
+chunks of list	[{"n":1,"square":1},{"n":1,"square":1,"x":"\ud83d"}]	refused after [{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1},{"n":1,"square":1,"x":"\q"}]	refused after [{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1},{"n":1,"square":1,"x":"%ff"}]	refused after [{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1},{"n":1,"square":1,"x":"%0a"}]	refused after [{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1},{"n":1,"square":1,"x":01}]	refused after [{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1},{"n":1,"square":1,"x":1.}]	refused after [{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1},{"n":1,"square":1,"x":tru}]	refused after [{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1},{"n":1,"square":1,"x":+1}]	refused after [{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1},{"n":2,"square":4},{"n":1.5,"square":1}]	refused after [{"n":1,"square":1},{"n":2,"square":4}]
+chunks of list	[{"n":1,"square":1},{"n":2,"square":4},{"n":1.5,"square":1},{"n":3,"square":9}]	refused after [{"n":1,"square":1},{"n":2,"square":4}]
+chunks of list	[{"n":1,"square":1},{"n":2,"square":4},x]	refused after [{"n":1,"square":1},{"n":2,"square":4}]
+chunks of list	[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}	refused after [{"n":1,"square":1},{"n":2,"square":4}]
+chunks of list	[{"n":1,"square":1},{"n":2,"square":4},	refused after [{"n":1,"square":1},{"n":2,"square":4}]
+chunks of list	[{"n":1,"square":1},{"n":2,"square":4},,]	=[{"n":1,"square":1},{"n":2,"square":4}]
+chunks of list	[{"n":1,"square":1},{"n":2,"square":4},]	=[{"n":1,"square":1},{"n":2,"square":4}]
+chunks of list	[{"n":1,"square":1,"x":%(1000*[)%(1000*])}]	=[{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1,"x":%(10000*[)%(10000*])}]	=[{"n":1,"square":1}]
+chunks of list	[{"n":1,"square":1,"x":%(100000*[)%(100000*])}]	=[{"n":1,"square":1}]
 whole field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]}	={"a":[{"n":1,"square":1},{"n":2,"square":4}]}
 whole field	 { "a" : [{"n":1,"square":1}] } 	={"a":[{"n":1,"square":1}]}
 whole field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]} %0a	={"a":[{"n":1,"square":1},{"n":2,"square":4}]}
@@ -1109,6 +2212,24 @@ whole field	{"a":null,"error":{"code":1}}	refused
 whole field	{"a":{}}	refused
 whole field	{"a",[{"n":1,"square":1}]}	refused
 whole field	{"ab":[{"n":1,"square":1}]}	refused
+whole field	{"a":[{"n":1,"square":1}],"x":"\ud83d"}	refused
+whole field	{"a":[{"n":1,"square":1}],"x":"\q"}	refused
+whole field	{"a":[{"n":1,"square":1}],"x":"%ff"}	refused
+whole field	{"a":[{"n":1,"square":1}],"x":"%0a"}	refused
+whole field	{"a":[{"n":1,"square":1}],"x":01}	refused
+whole field	{"a":[{"n":1,"square":1}],"x":1.}	refused
+whole field	{"a":[{"n":1,"square":1}],"x":tru}	refused
+whole field	{"a":[{"n":1,"square":1}],"x":+1}	refused
+whole field	{"a":[{"n":1,"square":1}],"a":1}	={"a":[{"n":1,"square":1}]}
+whole field	{"a":1,"a":[{"n":1,"square":1}]}	refused
+whole field	{"a":[{"n":1,"square":1},{"n":2,"square":4},1]}	refused
+whole field	{"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}],}	refused
+whole field	{"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}]]	refused
+whole field	{"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}]	refused
+whole field	{"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}],"b":1	refused
+whole field	{"a":[{"n":1,"square":1}],"x":%(1000*[)%(1000*])}	={"a":[{"n":1,"square":1}]}
+whole field	{"a":[{"n":1,"square":1}],"x":%(10000*[)%(10000*])}	={"a":[{"n":1,"square":1}]}
+whole field	{"a":[{"n":1,"square":1}],"x":%(100000*[)%(100000*])}	={"a":[{"n":1,"square":1}]}
 chunks of field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]}	={"a":[{"n":1,"square":1},{"n":2,"square":4}]}
 chunks of field	 { "a" : [{"n":1,"square":1}] } 	={"a":[{"n":1,"square":1}]} then  
 chunks of field	{"a":[{"n":1,"square":1},{"n":2,"square":4}]} %0a	={"a":[{"n":1,"square":1},{"n":2,"square":4}]} then  %0a
@@ -1125,14 +2246,14 @@ chunks of field	[]	refused
 chunks of field		refused
 chunks of field	{"a"	refused
 chunks of field	{"a":	refused
-chunks of field	{"a":[{"n":1,"square":1}]	refused
-chunks of field	{"a":[{"n":1,"square":1}],	refused
+chunks of field	{"a":[{"n":1,"square":1}]	refused after {"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],	refused after {"a":[{"n":1,"square":1}]}
 chunks of field	{"a":[{"n":1,"square":1}],}	={"a":[{"n":1,"square":1}]}
-chunks of field	{"a":[{"n":1,"square":1}]]	refused
+chunks of field	{"a":[{"n":1,"square":1}]]	refused after {"a":[{"n":1,"square":1}]}
 chunks of field	{"a":[{"n":1,"square":1}] x}	={"a":[{"n":1,"square":1}]}
 chunks of field	{"a":[{"n":1,"square":1}],"b"}	={"a":[{"n":1,"square":1}]}
 chunks of field	{"a":[{"n":1,"square":1}],"b":}	={"a":[{"n":1,"square":1}]}
-chunks of field	{"a":[{"n":1,"square":1}],"b":[1}	refused
+chunks of field	{"a":[{"n":1,"square":1}],"b":[1}	refused after {"a":[{"n":1,"square":1}]}
 chunks of field	{"a":[{"n":1,"square":1}],"b":{"c":"}"}}	={"a":[{"n":1,"square":1}]}
 chunks of field	{"a":[{"n":1,"square":1}],"b":{"c":1}}}	={"a":[{"n":1,"square":1}]} then }
 chunks of field	{"a":null}	refused
@@ -1140,6 +2261,24 @@ chunks of field	{"a":null,"error":{"code":1}}	refused
 chunks of field	{"a":{}}	refused
 chunks of field	{"a",[{"n":1,"square":1}]}	refused
 chunks of field	{"ab":[{"n":1,"square":1}]}	refused
+chunks of field	{"a":[{"n":1,"square":1}],"x":"\ud83d"}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"x":"\q"}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"x":"%ff"}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"x":"%0a"}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"x":01}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"x":1.}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"x":tru}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"x":+1}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"a":1}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":1,"a":[{"n":1,"square":1}]}	refused
+chunks of field	{"a":[{"n":1,"square":1},{"n":2,"square":4},1]}	refused after {"a":[{"n":1,"square":1},{"n":2,"square":4}]}
+chunks of field	{"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}],}	={"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}]}
+chunks of field	{"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}]]	refused after {"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}]}
+chunks of field	{"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}]	refused after {"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}]}
+chunks of field	{"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}],"b":1	refused after {"a":[{"n":1,"square":1},{"n":2,"square":4},{"n":3,"square":9}]}
+chunks of field	{"a":[{"n":1,"square":1}],"x":%(1000*[)%(1000*])}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"x":%(10000*[)%(10000*])}	={"a":[{"n":1,"square":1}]}
+chunks of field	{"a":[{"n":1,"square":1}],"x":%(100000*[)%(100000*])}	={"a":[{"n":1,"square":1}]}
 whole hexadecimal string	""	=""
 whole hexadecimal string	"00ff"	="00ff"
 whole hexadecimal string	"00FF"	="00ff"
@@ -1160,19 +2299,22 @@ whole hexadecimal string	null	refused
 whole hexadecimal string	["00ff"]	refused
 whole hexadecimal string	"%c3%a9"	refused
 whole hexadecimal string	"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"	="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+whole hexadecimal string	"00112233445566778899z0"	refused
+whole hexadecimal string	"001122334455667"	refused
+whole hexadecimal string	"0011223344 556677"	refused
 chunks of hexadecimal string	""	=""
 chunks of hexadecimal string	"00ff"	="00ff"
 chunks of hexadecimal string	"00FF"	="00ff"
 chunks of hexadecimal string	"00fF"	="00ff"
 chunks of hexadecimal string	 "00ff" 	="00ff" then  
 chunks of hexadecimal string	"0"	refused
-chunks of hexadecimal string	"00f"	refused
+chunks of hexadecimal string	"00f"	refused after "00" or, in other chunks, refused
 chunks of hexadecimal string	"0g"	refused
-chunks of hexadecimal string	"00 ff"	refused
+chunks of hexadecimal string	"00 ff"	refused after "00" or, in other chunks, refused
 chunks of hexadecimal string	"\u0030\u0030"	refused
 chunks of hexadecimal string	"00ff"x	="00ff" then x
 chunks of hexadecimal string	"00ff""	="00ff" then "
-chunks of hexadecimal string	"00ff	refused
+chunks of hexadecimal string	"00ff	refused after "00ff"
 chunks of hexadecimal string	"	refused
 chunks of hexadecimal string		refused
 chunks of hexadecimal string	00ff	refused
@@ -1180,6 +2322,10 @@ chunks of hexadecimal string	null	refused
 chunks of hexadecimal string	["00ff"]	refused
 chunks of hexadecimal string	"%c3%a9"	refused
 chunks of hexadecimal string	"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"	="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+chunks of hexadecimal string	"00112233445566778899z0"	refused after "00112233445566778899" or, in other chunks, refused
+chunks of hexadecimal string	"001122334455667"	refused after "00112233445566" or, in other chunks, refused after "001122334455" or, in other chunks, refused
+chunks of hexadecimal string	"0011223344 556677"	refused after "0011223344" or, in other chunks, refused after "001122" or, in other chunks, refused
+chunks of hexadecimal string	"0011223344556677	refused after "0011223344556677"
 whole hexadecimal		=
 whole hexadecimal	00ff	=00ff
 whole hexadecimal	00FF	=00ff
@@ -1191,17 +2337,23 @@ whole hexadecimal	0 0f%09f	=00ff
 whole hexadecimal	"00ff"	refused
 whole hexadecimal	%ff	refused
 whole hexadecimal	%c2%a000	refused
+whole hexadecimal	00112233445566778899z0	refused
+whole hexadecimal	001122334455667	refused
+whole hexadecimal	0011223344 556677	=0011223344556677
 chunks of hexadecimal		=
 chunks of hexadecimal	00ff	=00ff
 chunks of hexadecimal	00FF	=00ff
 chunks of hexadecimal	0	refused
-chunks of hexadecimal	00f	refused
+chunks of hexadecimal	00f	refused after 00
 chunks of hexadecimal	0g	refused
 chunks of hexadecimal	 00 ff%0a	=00ff
 chunks of hexadecimal	0 0f%09f	=00ff
 chunks of hexadecimal	"00ff"	refused
 chunks of hexadecimal	%ff	refused
 chunks of hexadecimal	%c2%a000	refused
+chunks of hexadecimal	00112233445566778899z0	refused after 00112233445566778899 or, in other chunks, refused
+chunks of hexadecimal	001122334455667	refused after 00112233445566
+chunks of hexadecimal	0011223344 556677	=0011223344556677
 whole octets		=
 whole octets	abc	=abc
 whole octets	%00%ff%25%0a	=%00%ff%25%0a
@@ -1225,6 +2377,21 @@ whole lines	{"n":1,%0a"square":1}%0a	refused
 whole lines	null%0a	refused
 whole lines	[]%0a	refused
 whole lines	{"n":1.5,"square":1}%0a	refused
+whole lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":"\ud83d"}%0a	refused
+whole lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":"\q"}%0a	refused
+whole lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":"%ff"}%0a	refused
+whole lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":"%0a"}%0a	refused
+whole lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":01}%0a	refused
+whole lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":1.}%0a	refused
+whole lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":tru}%0a	refused
+whole lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":+1}%0a	refused
+whole lines	{"n":1,"square":1}%0a{"n":2,"square":4}%0ax%0a{"n":3,"square":9}%0a	refused
+whole lines	{"n":1,"square":1}%0a{"n":2,"square":4}%0ax	refused
+whole lines	{"n":1,"square":1}%0a{"n":2,"square":4}%0a{"n":3	refused
+whole lines	{"n":1,"square":1}%0a{"n":2,"square":4}%0a{"n":3,"square":9}{"n":4,"square":16}%0a	refused
+whole lines	{"n":1,"square":1,"x":%(1000*[)%(1000*])}%0a	={"n":1,"square":1}%0a
+whole lines	{"n":1,"square":1,"x":%(10000*[)%(10000*])}%0a	={"n":1,"square":1}%0a
+whole lines	{"n":1,"square":1,"x":%(100000*[)%(100000*])}%0a	={"n":1,"square":1}%0a
 chunks of lines		=
 chunks of lines	{"n":1,"square":1}%0a	={"n":1,"square":1}%0a
 chunks of lines	{"n":1,"square":1}	={"n":1,"square":1}%0a
@@ -1236,12 +2403,27 @@ chunks of lines	 {"n":1,"square":1} %0a	={"n":1,"square":1}%0a
 chunks of lines	{"n":1,"square":1}{"n":2,"square":4}%0a	refused
 chunks of lines	{"n":1,"square":1}x%0a	refused
 chunks of lines	x%0a	refused
-chunks of lines	{"n":1,"square":1}%0ax%0a	refused
-chunks of lines	{"n":1,"square":1}%0a{"n":1,"square":1	refused
+chunks of lines	{"n":1,"square":1}%0ax%0a	refused after {"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":1,"square":1	refused after {"n":1,"square":1}%0a
 chunks of lines	{"n":1,%0a"square":1}%0a	refused
 chunks of lines	null%0a	refused
 chunks of lines	[]%0a	refused
 chunks of lines	{"n":1.5,"square":1}%0a	refused
+chunks of lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":"\ud83d"}%0a	refused after {"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":"\q"}%0a	refused after {"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":"%ff"}%0a	refused after {"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":"%0a"}%0a	refused after {"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":01}%0a	refused after {"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":1.}%0a	refused after {"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":tru}%0a	refused after {"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":1,"square":1,"x":+1}%0a	refused after {"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":2,"square":4}%0ax%0a{"n":3,"square":9}%0a	refused after {"n":1,"square":1}%0a{"n":2,"square":4}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":2,"square":4}%0ax	refused after {"n":1,"square":1}%0a{"n":2,"square":4}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":2,"square":4}%0a{"n":3	refused after {"n":1,"square":1}%0a{"n":2,"square":4}%0a
+chunks of lines	{"n":1,"square":1}%0a{"n":2,"square":4}%0a{"n":3,"square":9}{"n":4,"square":16}%0a	refused after {"n":1,"square":1}%0a{"n":2,"square":4}%0a
+chunks of lines	{"n":1,"square":1,"x":%(1000*[)%(1000*])}%0a	={"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1,"x":%(10000*[)%(10000*])}%0a	={"n":1,"square":1}%0a
+chunks of lines	{"n":1,"square":1,"x":%(100000*[)%(100000*])}%0a	={"n":1,"square":1}%0a
 whole head	{"topic":"t","seq":1,"items":[1,2]}	={"topic":"t","seq":1,"items":[1,2]}
 whole head	 { "topic" : "t" , "seq" : 1 , "items" : [ 1 , 2 ] } 	={"topic":"t","seq":1,"items":[1,2]}
 whole head	{"topic":"t","seq":1,"items":[]}	={"topic":"t","seq":1,"items":[]}
@@ -1270,6 +2452,37 @@ whole head	{}	refused
 whole head	[]	refused
 whole head		refused
 whole head	null	refused
+whole head	{"topic":"t","seq":1,"x":"\ud83d","items":[1]}	refused
+whole head	{"topic":"t","seq":1,"x":"\q","items":[1]}	refused
+whole head	{"topic":"t","seq":1,"x":"%ff","items":[1]}	refused
+whole head	{"topic":"t","seq":1,"x":"%0a","items":[1]}	refused
+whole head	{"topic":"t","seq":1,"x":01,"items":[1]}	refused
+whole head	{"topic":"t","seq":1,"x":1.,"items":[1]}	refused
+whole head	{"topic":"t","seq":1,"x":tru,"items":[1]}	refused
+whole head	{"topic":"t","seq":1,"x":+1,"items":[1]}	refused
+whole head	{"topic":"t","seq":1,"items":[1],"x":"\ud83d"}	refused
+whole head	{"topic":"t","seq":1,"items":[1],"x":"\q"}	refused
+whole head	{"topic":"t","seq":1,"items":[1],"x":"%ff"}	refused
+whole head	{"topic":"t","seq":1,"items":[1],"x":"%0a"}	refused
+whole head	{"topic":"t","seq":1,"items":[1],"x":01}	refused
+whole head	{"topic":"t","seq":1,"items":[1],"x":1.}	refused
+whole head	{"topic":"t","seq":1,"items":[1],"x":tru}	refused
+whole head	{"topic":"t","seq":1,"items":[1],"x":+1}	refused
+whole head	{"topic":"t","topic":1,"seq":1,"items":[1]}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"topic":1,"topic":"t","seq":1,"items":[1]}	refused
+whole head	{"topic":"t","\u0074opic":"u","seq":1,"items":[1]}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"topic":"t","seq":1,"items":[1],"items":"x"}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"topic":"t","seq":1,"items":"x","items":[1]}	refused
+whole head	{"topic":"t","seq":1,"items":[1],"seq":"x"}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"topic":"t","seq":1,"items":[1,2,"x"]}	refused
+whole head	{"topic":"t","seq":1,"items":[1,2,"x",3]}	refused
+whole head	{"topic":"t","seq":1,"items":[1,2,3]	refused
+whole head	{"topic":"t","seq":1,"items":[1,2,3]]	refused
+whole head	{"topic":"t","seq":1,"items":[1,2,3	refused
+whole head	{"topic":"t","seq":1,"items":[1,2,3],"b":[	refused
+whole head	{"topic":"t","seq":1,"items":[1],"x":%(1000*[)%(1000*])}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"topic":"t","seq":1,"items":[1],"x":%(10000*[)%(10000*])}	={"topic":"t","seq":1,"items":[1]}
+whole head	{"topic":"t","seq":1,"x":%(1000*[)%(1000*]),"items":[1]}	={"topic":"t","seq":1,"items":[1]}
 chunks of head	{"topic":"t","seq":1,"items":[1,2]}	={"topic":"t","seq":1,"items":[1,2]}
 chunks of head	 { "topic" : "t" , "seq" : 1 , "items" : [ 1 , 2 ] } 	={"topic":"t","seq":1,"items":[1,2]} then  
 chunks of head	{"topic":"t","seq":1,"items":[]}	={"topic":"t","seq":1,"items":[]}
@@ -1288,16 +2501,47 @@ chunks of head	{"topic":"t","seq":1,,"items":[1]}	={"topic":"t","seq":1,"items":
 chunks of head	{"topic":"t","seq":1 "items":[1]}	refused
 chunks of head	{,"topic":"t","seq":1,"items":[1]}	refused
 chunks of head	{"topic":"t","seq":1,"items":[1],}	={"topic":"t","seq":1,"items":[1]}
-chunks of head	{"topic":"t","seq":1,"items":[1.5]}	refused
-chunks of head	{"topic":"t","seq":1,"items":null}	refused
-chunks of head	{"topic":"t","seq":1,"items":[1]	refused
+chunks of head	{"topic":"t","seq":1,"items":[1.5]}	refused after {"topic":"t","seq":1,"items":[]} or, in other chunks, refused
+chunks of head	{"topic":"t","seq":1,"items":null}	refused after {"topic":"t","seq":1,"items":[]} or, in other chunks, refused
+chunks of head	{"topic":"t","seq":1,"items":[1]	refused after {"topic":"t","seq":1,"items":[1]}
 chunks of head	{"topic":"t","seq":1,"items":[1]}x	={"topic":"t","seq":1,"items":[1]} then x
-chunks of head	{"topic":"t","seq":1,"items":[1]]	refused
+chunks of head	{"topic":"t","seq":1,"items":[1]]	refused after {"topic":"t","seq":1,"items":[1]}
 chunks of head	{"topic":"t","seq":"1","items":[1]}	refused
 chunks of head	{}	refused
 chunks of head	[]	refused
 chunks of head		refused
 chunks of head	null	refused
+chunks of head	{"topic":"t","seq":1,"x":"\ud83d","items":[1]}	refused
+chunks of head	{"topic":"t","seq":1,"x":"\q","items":[1]}	refused
+chunks of head	{"topic":"t","seq":1,"x":"%ff","items":[1]}	refused
+chunks of head	{"topic":"t","seq":1,"x":"%0a","items":[1]}	refused
+chunks of head	{"topic":"t","seq":1,"x":01,"items":[1]}	refused
+chunks of head	{"topic":"t","seq":1,"x":1.,"items":[1]}	refused
+chunks of head	{"topic":"t","seq":1,"x":tru,"items":[1]}	refused
+chunks of head	{"topic":"t","seq":1,"x":+1,"items":[1]}	refused
+chunks of head	{"topic":"t","seq":1,"items":[1],"x":"\ud83d"}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":[1],"x":"\q"}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":[1],"x":"%ff"}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":[1],"x":"%0a"}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":[1],"x":01}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":[1],"x":1.}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":[1],"x":tru}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":[1],"x":+1}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","topic":1,"seq":1,"items":[1]}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":1,"topic":"t","seq":1,"items":[1]}	refused
+chunks of head	{"topic":"t","\u0074opic":"u","seq":1,"items":[1]}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":[1],"items":"x"}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":"x","items":[1]}	refused after {"topic":"t","seq":1,"items":[]} or, in other chunks, refused
+chunks of head	{"topic":"t","seq":1,"items":[1],"seq":"x"}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":[1,2,"x"]}	refused after {"topic":"t","seq":1,"items":[1,2]}
+chunks of head	{"topic":"t","seq":1,"items":[1,2,"x",3]}	refused after {"topic":"t","seq":1,"items":[1,2]}
+chunks of head	{"topic":"t","seq":1,"items":[1,2,3]	refused after {"topic":"t","seq":1,"items":[1,2,3]}
+chunks of head	{"topic":"t","seq":1,"items":[1,2,3]]	refused after {"topic":"t","seq":1,"items":[1,2,3]}
+chunks of head	{"topic":"t","seq":1,"items":[1,2,3	refused after {"topic":"t","seq":1,"items":[1,2]}
+chunks of head	{"topic":"t","seq":1,"items":[1,2,3],"b":[	refused after {"topic":"t","seq":1,"items":[1,2,3]}
+chunks of head	{"topic":"t","seq":1,"items":[1],"x":%(1000*[)%(1000*])}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"items":[1],"x":%(10000*[)%(10000*])}	={"topic":"t","seq":1,"items":[1]}
+chunks of head	{"topic":"t","seq":1,"x":%(1000*[)%(1000*]),"items":[1]}	={"topic":"t","seq":1,"items":[1]}
 whole parts	[]	=[]
 whole parts	[ ]	=[]
 whole parts	[{"topic":"t","seq":1,"items":[1,2]}]	=[{"topic":"t","seq":1,"items":[1,2]}]
@@ -1317,25 +2561,59 @@ whole parts	{"topic":"t","seq":1,"items":[1,2]}	refused
 whole parts	[{"topic":"t","seq":1,"items":[1,2]}]x	refused
 whole parts	[null]	refused
 whole parts	[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u"}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":"\ud83d"}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":"\q"}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":"%ff"}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":"%0a"}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":01}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":1.}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":tru}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":+1}]	refused
+whole parts	[{"topic":"t","topic":1,"seq":1,"items":[1]}]	=[{"topic":"t","seq":1,"items":[1]}]
+whole parts	[{"topic":1,"topic":"t","seq":1,"items":[1]}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2,"x"]}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2,3]},x]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2,3]},{}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2,3]} {"topic":"t","seq":1,"items":[1,2,3]}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2,3]}	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2,3]},{"topic":"u","seq":2,"items":[4,"x"]}]	refused
+whole parts	[{"topic":"t","seq":1,"items":[1,2,3]},{"topic":"u","items":[4]}]	refused
 chunks of parts	[]	=[]
 chunks of parts	[ ]	=[]
 chunks of parts	[{"topic":"t","seq":1,"items":[1,2]}]	=[{"topic":"t","seq":1,"items":[1,2]}]
 chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}]	=[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}]
 chunks of parts	 [ {"topic":"t","seq":1,"items":[1,2]} , {"topic":"u","seq":2,"items":[]} ] 	=[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}] then  
 chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}]%0a	=[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u","seq":2,"items":[]}] then %0a
-chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},]	refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},]	refused after [{"topic":"t","seq":1,"items":[1,2]}] or, in other chunks, refused
 chunks of parts	[,{"topic":"t","seq":1,"items":[1,2]}]	refused
-chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},,{"topic":"u","seq":2,"items":[]}]	refused
-chunks of parts	[{"topic":"t","seq":1,"items":[1,2]} {"topic":"u","seq":2,"items":[]}]	refused
-chunks of parts	[{"topic":"t","seq":1,"items":[1,2]}x	refused
-chunks of parts	[{"topic":"t","seq":1,"items":[1,2]}	refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},,{"topic":"u","seq":2,"items":[]}]	refused after [{"topic":"t","seq":1,"items":[1,2]}] or, in other chunks, refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]} {"topic":"u","seq":2,"items":[]}]	refused after [{"topic":"t","seq":1,"items":[1,2]}] or, in other chunks, refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]}x	refused after [{"topic":"t","seq":1,"items":[1,2]}] or, in other chunks, refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]}	refused after [{"topic":"t","seq":1,"items":[1,2]}]
 chunks of parts	[	refused
 chunks of parts		refused
 chunks of parts	{}	refused
 chunks of parts	{"topic":"t","seq":1,"items":[1,2]}	refused
 chunks of parts	[{"topic":"t","seq":1,"items":[1,2]}]x	=[{"topic":"t","seq":1,"items":[1,2]}] then x
 chunks of parts	[null]	refused
-chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u"}]	refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2]},{"topic":"u"}]	refused after [{"topic":"t","seq":1,"items":[1,2]}] or, in other chunks, refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":"\ud83d"}]	=[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2]}]
+chunks of parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":"\q"}]	=[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2]}]
+chunks of parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":"%ff"}]	=[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2]}]
+chunks of parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":"%0a"}]	=[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2]}]
+chunks of parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":01}]	=[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2]}]
+chunks of parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":1.}]	=[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2]}]
+chunks of parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":tru}]	=[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2]}]
+chunks of parts	[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2],"x":+1}]	=[{"topic":"t","seq":1,"items":[1]},{"topic":"u","seq":2,"items":[2]}]
+chunks of parts	[{"topic":"t","topic":1,"seq":1,"items":[1]}]	=[{"topic":"t","seq":1,"items":[1]}]
+chunks of parts	[{"topic":1,"topic":"t","seq":1,"items":[1]}]	refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2,"x"]}]	refused after [{"topic":"t","seq":1,"items":[1,2]}]
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2,3]},x]	refused after [{"topic":"t","seq":1,"items":[1,2,3]}] or, in other chunks, refused after [{"topic":"t","seq":1,"items":[1,2]}] or, in other chunks, refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2,3]},{}]	refused after [{"topic":"t","seq":1,"items":[1,2,3]}] or, in other chunks, refused after [{"topic":"t","seq":1,"items":[1,2]}] or, in other chunks, refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2,3]} {"topic":"t","seq":1,"items":[1,2,3]}]	refused after [{"topic":"t","seq":1,"items":[1,2,3]}] or, in other chunks, refused after [{"topic":"t","seq":1,"items":[1,2]}] or, in other chunks, refused
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2,3]}	refused after [{"topic":"t","seq":1,"items":[1,2,3]}]
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2,3]},{"topic":"u","seq":2,"items":[4,"x"]}]	refused after [{"topic":"t","seq":1,"items":[1,2,3]},{"topic":"u","seq":2,"items":[4]}]
+chunks of parts	[{"topic":"t","seq":1,"items":[1,2,3]},{"topic":"u","items":[4]}]	refused after [{"topic":"t","seq":1,"items":[1,2,3]}] or, in other chunks, refused
 request note	0102ff	=0102ff
 request note	0102FF	=0102ff
 request note	 01 02%0a	=0102
@@ -1367,6 +2645,18 @@ answer 404	<html>	unexpected <html>
 answer 404		unexpected 
 answer 404	{"error":"server-error"} x	unexpected {"error":"server-error"} x
 answer 404	{"error":"server-error"	unexpected {"error":"server-error"
+answer 404	{"error":"server-error","x":"\ud83d"}	unexpected {"error":"server-error","x":"\ud83d"}
+answer 404	{"error":"server-error","x":"\q"}	unexpected {"error":"server-error","x":"\q"}
+answer 404	{"error":"server-error","x":"%ff"}	unexpected {"error":"server-error","x":"%ff"}
+answer 404	{"error":"server-error","x":"%0a"}	unexpected {"error":"server-error","x":"%0a"}
+answer 404	{"error":"server-error","x":01}	unexpected {"error":"server-error","x":01}
+answer 404	{"error":"server-error","x":1.}	unexpected {"error":"server-error","x":1.}
+answer 404	{"error":"server-error","x":tru}	unexpected {"error":"server-error","x":tru}
+answer 404	{"error":"server-error","x":+1}	unexpected {"error":"server-error","x":+1}
+answer 404	{"error":"server-error","error":1}	refused by the API: {"error":"server-error","message":"Server error"}
+answer 404	{"error":1,"error":"server-error"}	unexpected {"error":1,"error":"server-error"}
+answer 404	{"error":"user-error","message":"m","message":1}	refused by the API: {"error":"user-error","message":"m"}
+answer 404	{"error":"user-error","message":1,"message":"m"}	unexpected {"error":"user-error","message":1,"message":"m"}
 answer 200	{"id":7,"name":"lamp","tags":["light"],"price":1200}	={"id":7,"name":"lamp","tags":["light"],"price":1200}
 answer 200	{"id":7,"name":"lamp","tags":["light"],"price":1200}x	undecodable
 answer 200	{"id":7,"name":"lamp","tags":["light"],"price":1200	undecodable
@@ -1374,6 +2664,42 @@ answer 200	{"id":7}	undecodable
 answer 200		undecodable
 answer 200	null	undecodable
 answer 200	{"error":"not-found-or-invalid-arg","message":"Item not found or argument invalid"}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":"\ud83d"}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":["\ud83d"]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\ud83d"}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":"\q"}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":["\q"]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\q"}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":"%ff"}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":["%ff"]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%ff"}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":"%0a"}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":["%0a"]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%0a"}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":01}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[01]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":01}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":1.}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[1.]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":1.}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":tru}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[tru]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":tru}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":+1}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[+1]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":+1}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"\ud83d":1}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[{"\ud83d":1}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"\q":1}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[{"\q":1}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"%ff":1}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[{"%ff":1}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"%0a":1}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":[{"%0a":1}]}	undecodable
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":"\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":"\\"}	={"id":7,"name":"a","tags":[],"price":1}
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":"\""}	={"id":7,"name":"a","tags":[],"price":1}
+answer 200	{"id":7,"name":"a","tags":[],"price":1,"x":1e1000000000}	={"id":7,"name":"a","tags":[],"price":1}
 JSON-RPC 200	{"result":{"n":1,"square":1},"error":null,"id":0}	={"n":1,"square":1}
 JSON-RPC 200	{"id":0,"error":null,"result":{"n":1,"square":1}}	={"n":1,"square":1}
 JSON-RPC 200	{"jsonrpc":"2.0","result":{"n":1,"square":1},"id":0}	={"n":1,"square":1}
@@ -1414,6 +2740,79 @@ JSON-RPC 200	{"result":1,"error":null,"id":0}	malformed
 JSON-RPC 200	{"result":{"n":1.5,"square":1},"error":null,"id":0}	malformed
 JSON-RPC 200	{"result":{"n":1,"square":1},"result":{"n":2,"square":4},"error":null}	={"n":1,"square":1}
 JSON-RPC 200	{"error":{"code":1,"message":"a"},"error":null,"result":{"n":1,"square":1}}	error 1 a
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":"\ud83d"}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":["\ud83d"]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[1,{"a":"\ud83d"}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":"\q"}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":["\q"]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[1,{"a":"\q"}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":"%ff"}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":["%ff"]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[1,{"a":"%ff"}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":"%0a"}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":["%0a"]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[1,{"a":"%0a"}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":01}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[01]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[1,{"a":01}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":1.}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[1.]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[1,{"a":1.}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":tru}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[tru]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[1,{"a":tru}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":+1}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[+1]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[1,{"a":+1}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"\ud83d":1}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[{"\ud83d":1}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"\q":1}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[{"\q":1}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"%ff":1}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[{"%ff":1}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"%0a":1}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[{"%0a":1}]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":"\ud83d\ude00"}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":"\\"}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":"\""}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":1e1000000000}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":[}}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":{]}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"result":"x"}	={"n":1,"square":1}
+JSON-RPC 200	{"result":"x","result":{"n":1,"square":1}}	malformed
+JSON-RPC 200	{"result":null,"result":{"n":1,"square":1}}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"result":null}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"\u0072esult":{"n":2,"square":4}}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":null,"error":1}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":1,"error":null}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"error":null,"error":{"code":1,"message":"m"}}	={"n":1,"square":1}
+JSON-RPC 200	{"error":{"code":1,"message":"m"},"error":1}	error 1 m
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"id":"0"}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":"0","id":0}	malformed
+JSON-RPC 200	{"error":{"code":1,"code":"x","message":"m","message":2}}	error 1 m
+JSON-RPC 200	{"error":{"code":"x","code":1,"message":"m"}}	malformed
+JSON-RPC 200	{"error":{"code":-28,"message":"m"},"id":"0"}	malformed
+JSON-RPC 200	{"id":"0","error":{"code":-28,"message":"m"}}	malformed
+JSON-RPC 200	{"error":{"code":1,"message":"m"},"result":"x"}	error 1 m
+JSON-RPC 200	{"result":"x","error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC 200	{"result":"","error":{"code":1,"message":"m"},"id":0}	error 1 m
+JSON-RPC 200	{"result":[],"error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC 200	{"result":{"n":"x"},"error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC 200	{"error":{"code":1,"message":"m"},"result":tru}	malformed
+JSON-RPC 200	{"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}	malformed
+JSON-RPC 200	{"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}}}	malformed
+JSON-RPC 200	{"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}} x	malformed
+JSON-RPC 200	{"error":{"code":1,"message":"m"},"result":"\ud83d"}	malformed
+JSON-RPC 200	{"result":"x","id":"0"}	malformed
+JSON-RPC 200	{"result":"x","error":1}	malformed
+JSON-RPC 200	{"error":1,"id":"0"}	malformed
+JSON-RPC 200	{"error":{"code":"1"},"result":"x"}	malformed
+JSON-RPC 200	{"error":{},"result":{"n":1,"square":1}}	malformed
+JSON-RPC 200	{"error":"","result":{"n":1,"square":1}}	malformed
+JSON-RPC 200	{"error":{"code":1,"message":"m"},"x":1.}	malformed
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":%(1000*[)%(1000*])}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":%(10000*[)%(10000*])}	={"n":1,"square":1}
+JSON-RPC 200	{"result":{"n":1,"square":1},"id":0,"x":%(100000*[)%(100000*])}	={"n":1,"square":1}
 JSON-RPC 500	{"result":{"n":1,"square":1},"error":null,"id":0}	={"n":1,"square":1}
 JSON-RPC 500	{"result":null,"error":{"code":-28,"message":"Loading block index..."},"id":0}	error -28 Loading block index...
 JSON-RPC 500	{"result":null,"error":{"message":"m \"\u00e9","code":-32601,"data":{"b":[1.50],"a":null}},"id":0}	error -32601 m "%c3%a9 with {"a":null,"b":[1.5]}
@@ -1424,6 +2823,25 @@ JSON-RPC 500	<html>%c3%a9</html>	refused by the server: <html>%c3%a9</html>
 JSON-RPC 500	%ff%00%25	refused by the server: %ff%00%25
 JSON-RPC 500	{"result":{"n":1,"square":1},"error":null,"id":0	refused by the server: {"result":{"n":1,"square":1},"error":null,"id":0
 JSON-RPC 500	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	refused by the server: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+JSON-RPC 500	{"error":{"code":-28,"message":"m"},"id":"0"}	malformed
+JSON-RPC 500	{"id":"0","error":{"code":-28,"message":"m"}}	malformed
+JSON-RPC 500	{"error":{"code":1,"message":"m"},"result":"x"}	error 1 m
+JSON-RPC 500	{"result":"x","error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC 500	{"result":"","error":{"code":1,"message":"m"},"id":0}	error 1 m
+JSON-RPC 500	{"result":[],"error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC 500	{"result":{"n":"x"},"error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC 500	{"error":{"code":1,"message":"m"},"result":tru}	refused by the server: {"error":{"code":1,"message":"m"},"result":tru}
+JSON-RPC 500	{"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}	refused by the server: {"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}
+JSON-RPC 500	{"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}}}	refused by the server: {"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}}}
+JSON-RPC 500	{"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}} x	refused by the server: {"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}} x
+JSON-RPC 500	{"error":{"code":1,"message":"m"},"result":"\ud83d"}	refused by the server: {"error":{"code":1,"message":"m"},"result":"\ud83d"}
+JSON-RPC 500	{"result":"x","id":"0"}	malformed
+JSON-RPC 500	{"result":"x","error":1}	malformed
+JSON-RPC 500	{"error":1,"id":"0"}	malformed
+JSON-RPC 500	{"error":{"code":"1"},"result":"x"}	malformed
+JSON-RPC 500	{"error":{},"result":{"n":1,"square":1}}	malformed
+JSON-RPC 500	{"error":"","result":{"n":1,"square":1}}	malformed
+JSON-RPC 500	{"error":{"code":1,"message":"m"},"x":1.}	refused by the server: {"error":{"code":1,"message":"m"},"x":1.}
 JSON-RPC value	{"result":null,"error":null,"id":0}	=null
 JSON-RPC value	{}	=null
 JSON-RPC value	{"result":{"b":1.50,"a":[1e3,1e400,0.00000001,2100000000000000.12345678]},"error":null,"id":0}	={"a":[1000,10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,1.0e-8,2.10000000000000012345678e15],"b":1.5}
@@ -1431,6 +2849,30 @@ JSON-RPC value	{"result":"\ud83d\ude00\ud83d","error":null,"id":0}	malformed
 JSON-RPC value	{"result":1.00000000,"error":null,"id":0}	=1.0
 JSON-RPC value	{"result":50.00000000,"error":null,"id":0}	=50.0
 JSON-RPC value	{"result":1e1000000000,"error":null,"id":0}	=1.0e1000000000
+JSON-RPC value	{"result":{"n":1,"square":1},"result":"x"}	={"n":1,"square":1}
+JSON-RPC value	{"result":"x","result":{"n":1,"square":1}}	="x"
+JSON-RPC value	{"result":null,"result":{"n":1,"square":1}}	=null
+JSON-RPC value	{"result":{"n":1,"square":1},"result":null}	={"n":1,"square":1}
+JSON-RPC value	{"result":{"n":1,"square":1},"\u0072esult":{"n":2,"square":4}}	={"n":1,"square":1}
+JSON-RPC value	{"error":{"code":-28,"message":"m"},"id":"0"}	malformed
+JSON-RPC value	{"id":"0","error":{"code":-28,"message":"m"}}	malformed
+JSON-RPC value	{"error":{"code":1,"message":"m"},"result":"x"}	error 1 m
+JSON-RPC value	{"result":"x","error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC value	{"result":"","error":{"code":1,"message":"m"},"id":0}	error 1 m
+JSON-RPC value	{"result":[],"error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC value	{"result":{"n":"x"},"error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC value	{"error":{"code":1,"message":"m"},"result":tru}	malformed
+JSON-RPC value	{"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}	malformed
+JSON-RPC value	{"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}}}	malformed
+JSON-RPC value	{"error":{"code":1,"message":"m"},"result":{"n":1,"square":1}} x	malformed
+JSON-RPC value	{"error":{"code":1,"message":"m"},"result":"\ud83d"}	malformed
+JSON-RPC value	{"result":"x","id":"0"}	malformed
+JSON-RPC value	{"result":"x","error":1}	malformed
+JSON-RPC value	{"error":1,"id":"0"}	malformed
+JSON-RPC value	{"error":{"code":"1"},"result":"x"}	malformed
+JSON-RPC value	{"error":{},"result":{"n":1,"square":1}}	malformed
+JSON-RPC value	{"error":"","result":{"n":1,"square":1}}	malformed
+JSON-RPC value	{"error":{"code":1,"message":"m"},"x":1.}	malformed
 JSON-RPC stream	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":null,"id":0}	=[{"n":1,"square":1},{"n":2,"square":4}]
 JSON-RPC stream	{"result":[],"error":null,"id":0}	=[]
 JSON-RPC stream	{"error":null,"id":0,"result":[{"n":1,"square":1},{"n":2,"square":4}]}	=[{"n":1,"square":1},{"n":2,"square":4}]
@@ -1452,6 +2894,56 @@ JSON-RPC stream	{}	malformed
 JSON-RPC stream	[]	malformed
 JSON-RPC stream		malformed
 JSON-RPC stream	not JSON	malformed
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"id":0,"x":"\ud83d"}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"id":0,"x":"\q"}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"id":0,"x":"%ff"}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"id":0,"x":"%0a"}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"id":0,"x":01}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"id":0,"x":1.}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"id":0,"x":tru}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"id":0,"x":+1}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"id":0,"x":"\ud83d","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"id":0,"x":"\q","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"id":0,"x":"%ff","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"id":0,"x":"%0a","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"id":0,"x":01,"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"id":0,"x":1.,"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"id":0,"x":tru,"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"id":0,"x":+1,"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"result":"x"}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":"x","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"result":null,"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"result":null}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"\u0072esult":[]}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"error":null,"error":1}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"error":1,"error":null}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"error":null,"error":{"code":1,"message":"m"}}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"error":{"code":1,"message":"m"},"error":1}	error 1 m
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"id":0,"id":"0"}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"id":"0","id":0}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"error":{"code":1,"code":"x","message":"m","message":2}}	error 1 m
+JSON-RPC stream	{"error":{"code":"x","code":1,"message":"m"}}	malformed
+JSON-RPC stream	{"error":{"code":-28,"message":"m"},"id":"0"}	malformed
+JSON-RPC stream	{"id":"0","error":{"code":-28,"message":"m"}}	malformed
+JSON-RPC stream	{"error":{"code":1,"message":"m"},"result":"x"}	error 1 m
+JSON-RPC stream	{"result":"x","error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC stream	{"result":"","error":{"code":1,"message":"m"},"id":0}	error 1 m
+JSON-RPC stream	{"result":[],"error":{"code":1,"message":"m"}}	=[]
+JSON-RPC stream	{"result":{"n":"x"},"error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC stream	{"error":{"code":1,"message":"m"},"result":tru}	malformed
+JSON-RPC stream	{"error":{"code":1,"message":"m"},"result":[{"n":1,"square":1}]	malformed
+JSON-RPC stream	{"error":{"code":1,"message":"m"},"result":[{"n":1,"square":1}]}}	malformed
+JSON-RPC stream	{"error":{"code":1,"message":"m"},"result":[{"n":1,"square":1}]} x	malformed
+JSON-RPC stream	{"error":{"code":1,"message":"m"},"result":"\ud83d"}	malformed
+JSON-RPC stream	{"result":"x","id":"0"}	malformed
+JSON-RPC stream	{"result":"x","error":1}	malformed
+JSON-RPC stream	{"error":1,"id":"0"}	malformed
+JSON-RPC stream	{"error":{"code":"1"},"result":"x"}	malformed
+JSON-RPC stream	{"error":{},"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"error":"","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream	{"error":{"code":1,"message":"m"},"x":1.}	malformed
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"error":1}	=[{"n":1,"square":1}]
+JSON-RPC stream	{"result":[{"n":1,"square":1}],"id":"0"}	=[{"n":1,"square":1}]
 JSON-RPC stream read whole	{"result":[{"n":1,"square":1},{"n":2,"square":4}],"error":null,"id":0}	=[{"n":1,"square":1},{"n":2,"square":4}]
 JSON-RPC stream read whole	{"result":[],"error":null,"id":0}	=[]
 JSON-RPC stream read whole	{"error":null,"id":0,"result":[{"n":1,"square":1},{"n":2,"square":4}]}	=[{"n":1,"square":1},{"n":2,"square":4}]
@@ -1473,6 +2965,56 @@ JSON-RPC stream read whole	{}	malformed
 JSON-RPC stream read whole	[]	malformed
 JSON-RPC stream read whole		malformed
 JSON-RPC stream read whole	not JSON	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"id":0,"x":"\ud83d"}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"id":0,"x":"\q"}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"id":0,"x":"%ff"}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"id":0,"x":"%0a"}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"id":0,"x":01}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"id":0,"x":1.}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"id":0,"x":tru}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"id":0,"x":+1}	malformed
+JSON-RPC stream read whole	{"id":0,"x":"\ud83d","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"id":0,"x":"\q","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"id":0,"x":"%ff","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"id":0,"x":"%0a","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"id":0,"x":01,"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"id":0,"x":1.,"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"id":0,"x":tru,"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"id":0,"x":+1,"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"result":"x"}	=[{"n":1,"square":1}]
+JSON-RPC stream read whole	{"result":"x","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"result":null,"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"result":null}	=[{"n":1,"square":1}]
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"\u0072esult":[]}	=[{"n":1,"square":1}]
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"error":null,"error":1}	=[{"n":1,"square":1}]
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"error":1,"error":null}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"error":null,"error":{"code":1,"message":"m"}}	=[{"n":1,"square":1}]
+JSON-RPC stream read whole	{"error":{"code":1,"message":"m"},"error":1}	error 1 m
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"id":0,"id":"0"}	=[{"n":1,"square":1}]
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"id":"0","id":0}	malformed
+JSON-RPC stream read whole	{"error":{"code":1,"code":"x","message":"m","message":2}}	error 1 m
+JSON-RPC stream read whole	{"error":{"code":"x","code":1,"message":"m"}}	malformed
+JSON-RPC stream read whole	{"error":{"code":-28,"message":"m"},"id":"0"}	malformed
+JSON-RPC stream read whole	{"id":"0","error":{"code":-28,"message":"m"}}	malformed
+JSON-RPC stream read whole	{"error":{"code":1,"message":"m"},"result":"x"}	error 1 m
+JSON-RPC stream read whole	{"result":"x","error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC stream read whole	{"result":"","error":{"code":1,"message":"m"},"id":0}	error 1 m
+JSON-RPC stream read whole	{"result":[],"error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC stream read whole	{"result":{"n":"x"},"error":{"code":1,"message":"m"}}	error 1 m
+JSON-RPC stream read whole	{"error":{"code":1,"message":"m"},"result":tru}	malformed
+JSON-RPC stream read whole	{"error":{"code":1,"message":"m"},"result":[{"n":1,"square":1}]	malformed
+JSON-RPC stream read whole	{"error":{"code":1,"message":"m"},"result":[{"n":1,"square":1}]}}	malformed
+JSON-RPC stream read whole	{"error":{"code":1,"message":"m"},"result":[{"n":1,"square":1}]} x	malformed
+JSON-RPC stream read whole	{"error":{"code":1,"message":"m"},"result":"\ud83d"}	malformed
+JSON-RPC stream read whole	{"result":"x","id":"0"}	malformed
+JSON-RPC stream read whole	{"result":"x","error":1}	malformed
+JSON-RPC stream read whole	{"error":1,"id":"0"}	malformed
+JSON-RPC stream read whole	{"error":{"code":"1"},"result":"x"}	malformed
+JSON-RPC stream read whole	{"error":{},"result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"error":"","result":[{"n":1,"square":1}]}	malformed
+JSON-RPC stream read whole	{"error":{"code":1,"message":"m"},"x":1.}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"error":1}	malformed
+JSON-RPC stream read whole	{"result":[{"n":1,"square":1}],"id":"0"}	malformed
 JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},{"result":{"n":2,"square":4},"error":null,"id":1}]	={"n":1,"square":1} and ={"n":2,"square":4}
 JSON-RPC batch	[{"result":{"n":2,"square":4},"error":null,"id":1},{"result":{"n":1,"square":1},"error":null,"id":0}]	={"n":1,"square":1} and ={"n":2,"square":4}
 JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},{"result":null,"error":{"code":-5,"message":"m"},"id":1}]	={"n":1,"square":1} and error -5 m
@@ -1493,6 +3035,85 @@ JSON-RPC batch		malformed
 JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},{"result":5,"error":null,"id":1}]	malformed
 JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},{"result":{"n":1,"square":1},"error":null,"id":1}]x	malformed
 JSON-RPC batch	[{"result":{"n":1,"square":1},"error":null,"id":0},null]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":"\ud83d"}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":["\ud83d"]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[1,{"a":"\ud83d"}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":"\q"}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":["\q"]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[1,{"a":"\q"}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":"%ff"}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":["%ff"]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[1,{"a":"%ff"}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":"%0a"}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":["%0a"]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[1,{"a":"%0a"}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":01}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[01]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[1,{"a":01}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":1.}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[1.]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[1,{"a":1.}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":tru}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[tru]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[1,{"a":tru}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":+1}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[+1]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[1,{"a":+1}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"\ud83d":1}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[{"\ud83d":1}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"\q":1}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[{"\q":1}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"%ff":1}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[{"%ff":1}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"%0a":1}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":[{"%0a":1}]}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":"\ud83d\ude00"}]	={"n":1,"square":1} and ={"n":2,"square":4}
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":"\\"}]	={"n":1,"square":1} and ={"n":2,"square":4}
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":"\""}]	={"n":1,"square":1} and ={"n":2,"square":4}
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1,"x":1e1000000000}]	={"n":1,"square":1} and ={"n":2,"square":4}
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":0,"id":"0"},{"result":{"n":2,"square":4},"id":1}]	={"n":1,"square":1} and ={"n":2,"square":4}
+JSON-RPC batch	[{"result":{"n":1,"square":1},"id":"0","id":0},{"result":{"n":2,"square":4},"id":1}]	malformed
+JSON-RPC batch	[{"result":{"n":1,"square":1},"result":"x","id":0},{"result":{"n":2,"square":4},"id":1}]	={"n":1,"square":1} and ={"n":2,"square":4}
+JSON-RPC batch	[{"result":"x","result":{"n":1,"square":1},"id":0},{"result":{"n":2,"square":4},"id":1}]	malformed
+JSON-RPC batch	[{"result":"x","error":{"code":1,"message":"m"},"id":0},{"result":{"n":2,"square":4},"id":1}]	error 1 m and ={"n":2,"square":4}
+JSON-RPC batch	[{"error":{"code":1,"message":"m"},"result":"x","id":0},{"result":{"n":2,"square":4},"id":1}]	error 1 m and ={"n":2,"square":4}
+JSON-RPC batch	[{"error":{"code":1,"message":"m"},"id":"0"},{"result":{"n":2,"square":4},"id":1}]	malformed
+JSON-RPC batch	[{"error":1,"id":0},{"result":{"n":2,"square":4},"id":1}]	malformed
+JSON-RPC batch	[{"result":"x","id":0},{"result":{"n":2,"square":4},"id":1}]	malformed
+JSON-RPC batch	[{"error":{"code":1,"message":"m"},"result":tru,"id":0},{"result":{"n":2,"square":4},"id":1}]	malformed
+JSON-RPC batch	[{"error":{"code":1,"message":"m"},"id":1},{"error":{"code":1,"message":"m"},"id":0}]	error 1 m and error 1 m
+JSON-RPC batch	{"error":{"code":1,"message":"m"},"id":"0"}	malformed
+JSON-RPC batch	{"error":{"code":1,"message":"m"},"result":"x"}	error 1 m
+JSON-RPC batch	{"error":{"code":1,"message":"m"}} x	malformed
+parameters	["a",1,true]	=("a",Just 1,Just True)
+parameters	["a",null,true]	=("a",Nothing,Just True)
+parameters	["a",1,null]	=("a",Just 1,Nothing)
+parameters	["a",null,null]	=("a",Nothing,Nothing)
+parameters	["a",1]	=("a",Just 1,Nothing)
+parameters	["a",null]	=("a",Nothing,Nothing)
+parameters	["a"]	=("a",Nothing,Nothing)
+parameters	[]	refused missing parameter a
+parameters	[null]	refused a: Error in $: parsing Text failed, expected String, but encountered Null
+parameters	[null,1]	refused a: Error in $: parsing Text failed, expected String, but encountered Null
+parameters	[1]	refused a: Error in $: parsing Text failed, expected String, but encountered Number
+parameters	["a","x"]	refused b: Error in $: parsing Int failed, expected Number, but encountered String
+parameters	["a",1,1]	refused c: Error in $: expected Bool, but encountered Number
+parameters	["a",1.0,false]	=("a",Just 1,Just False)
+parameters	["a",1.5]	refused b: Error in $: parsing Int failed, value is either floating or will cause over or underflow 1.5
+parameters	["a",true]	refused b: Error in $: parsing Int failed, expected Number, but encountered Boolean
+parameters	["a",1,true,null]	=("a",Just 1,Just True), left over 1
+parameters	["a",1,true,"b",2]	=("a",Just 1,Just True), left over 2
+parameters	["a",null,null,null]	=("a",Nothing,Nothing), left over 1
+parameters	["\u00e9\n"]	=("\233\n",Nothing,Nothing)
+parameters	{}	refused
+parameters	{"a":"a","b":1}	refused
+parameters	null	refused
+parameters	"a"	refused
+parameters		refused
+parameters	["a"	refused
+parameters	["a"] x	refused
+parameters	["a",]	refused
+parameters	 [ "a" , 1 ] 	=("a",Just 1,Nothing)
 problems of Item	{"id":7,"name":"lamp","tags":["light"],"price":1200}	=
 problems of Item	{"price":null,"tags":[],"name":"x","id":0}	=
 problems of Item	{"id":7,"name":"lamp","tags":["light"]}	=: missing field price
@@ -1647,3 +3268,44 @@ request item	{"id" 1}	refused {"error":"user-error","message":"Failed to parse r
 request item	{1:1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"1:1}\", expecting record key literal or }"}
 request item	nul	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"nul\", expecting JSON value"}
 request item	%c3%a9long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake long text after the mistake 	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"\\195\\169long text after the mistake \", expecting JSON value"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\ud83d"}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":["\ud83d"]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\ud83d"}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\q"}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":["\q"]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"\q"}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":"%ff"}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":["%ff"]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%ff"}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":"%0a"}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":["%0a"]}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":"%0a"}]}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":01}	refused {"error":"user-error","message":"Failed to parse request body: Number literal with leading zero"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[01]}	refused {"error":"user-error","message":"Failed to parse request body: Number literal with leading zero"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":01}]}	refused {"error":"user-error","message":"Failed to parse request body: Number literal with leading zero"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":1.}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected 125 while parsing number literal"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1.]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected 93 while parsing number literal"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":1.}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected 125 while parsing number literal"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":tru}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"tru}\", expecting JSON value"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[tru]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"tru]}\", expecting JSON value"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":tru}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"tru}]}\", expecting JSON value"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":+1}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+1}\", expecting JSON value"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[+1]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+1]}\", expecting JSON value"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[1,{"a":+1}]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"+1}]}\", expecting JSON value"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"\ud83d":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"\ud83d":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"\q":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"\q":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"%ff":1}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"%ff":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"%0a":1}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[{"%0a":1}]}	refused {"error":"user-error","message":"Failed to parse request body: Unespected control character while parsing string literal"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\ud83d\ude00"}	={"id":7,"name":"a","tags":[],"price":1}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\\"}	={"id":7,"name":"a","tags":[],"price":1}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":"\""}	={"id":7,"name":"a","tags":[],"price":1}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":1e1000000000}	={"id":7,"name":"a","tags":[],"price":1}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":[}}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"}}\", expecting JSON value"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":{]}	refused {"error":"user-error","message":"Failed to parse request body: Unexpected \"]}\", expecting record key literal or }"}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":%(1000*[)%(1000*])}	={"id":7,"name":"a","tags":[],"price":1}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":%(10000*[)%(10000*])}	={"id":7,"name":"a","tags":[],"price":1}
+request item	{"id":7,"name":"a","tags":[],"price":1,"x":%(100000*[)%(100000*])}	={"id":7,"name":"a","tags":[],"price":1}
