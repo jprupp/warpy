@@ -5,15 +5,15 @@
 
 packages:
 - completed:
-    commit: fe45fa16a74f89222ec010f3986bed4ff486966f
+    commit: cd07ecdc6c05714a00aa9627bf8fa719561c0c48
     git: https://github.com/jprupp/bytewise
     name: bytewise
     pantry-tree:
-      sha256: 73cb7bc173849413bb1210cb74380a3eb2569eed358d654e4e4d1db753eb7965
+      sha256: 14659624331c4133e3a1c437c64a998be96d27ced32b47446226e005d4892b61
       size: 1145
     version: 0.1.0
   original:
-    commit: fe45fa16a74f89222ec010f3986bed4ff486966f
+    commit: cd07ecdc6c05714a00aa9627bf8fa719561c0c48
     git: https://github.com/jprupp/bytewise
 snapshots:
 - completed:
