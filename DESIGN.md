@@ -733,7 +733,7 @@ which needs little beyond what http-client brings.
 version above what the Stack snapshot and the Nix pin build with): `warpy` stands on
 bytewise (for JSON), http-client, conduit, websockets and the TLS stack, opening its TLS
 connections itself (for keepalive and `wss`) rather than through
-http-client-tls. `warpy-server` adds warp, wai, wai-websockets, file-embed
+http-client-tls. `warpy-server` adds warp, wai, file-embed
 and zstd (which compiles the sources it carries). No lens; no
 warp-tls, as TLS on the server is the application's.
 
