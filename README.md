@@ -155,7 +155,7 @@ them with Stack instead.
 Nix sees only files that git knows: `git add -N` a new file before building. The flake names the project's binary
 cache, `https://packages.haskoin.com/nix`; Nix uses it for a user it trusts, or with `--accept-flake-config`.
 
-CI builds with Stack on every push. The tests need no server package: the client talks over real sockets to a
+The tests need no server package: the client talks over real sockets to a
 few lines of HTTP in `test/TestServer.hs`. They check the OpenAPI file
 against the official schemas only where Python 3 has the package
 `jsonschema`, and report that check as pending otherwise. A property runs
