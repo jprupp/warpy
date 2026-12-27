@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- `stack.yaml` and `flake.nix`: those of [jprupp/haskoin](https://github.com/jprupp/haskoin)
+  build the package.
 - YAML: `openApiYaml` and `toYaml`. An OpenAPI file is JSON only.
 - `Warpy.Tree.toValue`, the second way to write a tree as JSON, next to
   `toEncoding`. A tree that a caller needs as a `Value` is

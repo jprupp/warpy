@@ -137,39 +137,30 @@ Not built: authentication, OpenRPC, a JSON-RPC server.
 
 ## Building and testing
 
-Nix builds the package by default (`haskell-dev.toml`). Stack
-works too: CI builds with Stack on every push.
-
-**With Nix.**
+The `stack.yaml` and the Nix flake that build this package are in
+[jprupp/haskoin](https://github.com/jprupp/haskoin), which has every package of the
+project as a submodule, this one in `repos/warpy`. In a clone of it:
 
 ```sh
-nix build                      # builds the library and runs its tests
-nix develop                    # a shell with GHC, every dependency, cabal-install and hpack
-haskell-dev test               # build and test, offline
-nix develop -c cabal haddock   # the Haddock pages
+stack test warpy                                       # build and test with Stack
+nix build '.?submodules=1#warpy'                       # the library
+nix build '.?submodules=1#checks.x86_64-linux.warpy'   # the same, with its tests run in Nix's sandbox
+nix develop '.?submodules=1#warpy'                     # a shell with GHC and the dependencies
 ```
 
-To use warpy from another flake, add `inputs.warpy.url = "github:jprupp/warpy";`
-and take `warpy.packages.${system}.default`. `flake.nix` names the project's
-binary cache, `https://packages.haskoin.com/nix`; Nix uses it only for a user
-it trusts, or with `--accept-flake-config`. Nix sees only the files that git
-knows: `git add -N` a new file before a build.
+[haskell-dev](https://github.com/jprupp/tools) is the everyday tool: in the folder of this package, `haskell-dev build`,
+`haskell-dev test` and `haskell-dev docs` run Cabal in that shell, compiling only what changed; `--stack` runs one of
+them with Stack instead.
 
-**With Stack.** `stack build` and `stack test` use the snapshot of
-`stack.yaml`.
+Nix sees only files that git knows: `git add -N` a new file before building. The flake names the project's binary
+cache, `https://packages.haskoin.com/nix`; Nix uses it for a user it trusts, or with `--accept-flake-config`.
 
-**The checks of the project** are `haskell-dev test` (the tests) and
-`haskell-dev docs` (the comments), from
-[haskell-dev](https://github.com/jprupp/tools). They run in the flake's
-development shell; `--stack` on the command line uses Stack
-instead.
-
-The tests need no server package: the client talks over real sockets to a
+CI builds with Stack on every push. The tests need no server package: the client talks over real sockets to a
 few lines of HTTP in `test/TestServer.hs`. They check the OpenAPI file
 against the official schemas only where Python 3 has the package
 `jsonschema`, and report that check as pending otherwise. A property runs
 10 cases (`test/SpecHook.hs`); for a longer search, run
-`stack test --test-arguments=--qc-max-success=1000`.
+`stack test warpy --test-arguments=--qc-max-success=1000`.
 
 ## Licence
 
