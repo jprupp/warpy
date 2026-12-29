@@ -156,9 +156,9 @@ Nix sees only files that git knows: `git add -N` a new file before building. The
 cache, `https://packages.haskoin.com/nix`; Nix uses it for a user it trusts, or with `--accept-flake-config`.
 
 The tests need no server package: the client talks over real sockets to a
-few lines of HTTP in `test/TestServer.hs`. They check the OpenAPI file
-against the official schemas only where Python 3 has the package
-`jsonschema`, and report that check as pending otherwise. A property runs
+few lines of HTTP in `test/TestServer.hs`. Two tests run a program in Python,
+which [testbed](https://github.com/jprupp/testbed) finds or gets with Podman;
+without either, they are pending. A property runs
 10 cases (`test/SpecHook.hs`); for a longer search, run
 `stack test warpy --test-arguments=--qc-max-success=1000`.
 

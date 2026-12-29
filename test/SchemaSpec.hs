@@ -1,17 +1,16 @@
 module SchemaSpec (spec) where
 
 import Control.Exception (ErrorCall, evaluate)
+import Data.ByteString.Lazy qualified as L
 import Data.Bytewise.Json (Value (..), toEncoding, (.=))
 import Data.Bytewise.Json qualified as A
-import Data.ByteString.Lazy.Char8 qualified as LC
 import Data.Text (Text)
 import Data.Text qualified as T
-import System.Directory (findExecutable)
 import System.Exit (ExitCode (..))
-import System.Process (readProcessWithExitCode)
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
 import Test.QuickCheck
+import Testbed (nixpkgs, run, withWorkspace)
 import Warpy
 import Warpy.Pattern qualified as P
 import Warpy.Tree (Tree (..))
@@ -82,22 +81,20 @@ spec = do
     it "matches nothing with no choice" $ do
       P.matches (P.alternatives []) "" `shouldBe` False
       P.matches (P.charIn []) "a" `shouldBe` False
-    it "is matched as Python's re matches its regular expression" $ do
-      python <- findExecutable "python3"
-      case python of
-        Nothing -> pendingWith "python3 is not installed"
-        Just py -> do
-          -- 400 pairs in one call of Python, 35 ms: the nested shapes of a
-          -- pattern are too many to state, and Python's re is the reference
-          cases <- generate (vectorOf 400 ((,) <$> resize 3 (sized genPattern) <*> genText))
-          let input = A.encode [(P.patternText p, t) | (p, t) <- cases]
-          (code, out, err) <- readProcessWithExitCode py ["-I", "scripts/match-patterns.py"] (LC.unpack input)
-          (code, err) `shouldBe` (ExitSuccess, "")
-          case A.eitherDecode (LC.pack out) :: Either String [Bool] of
-            Left why -> expectationFailure (why <> err)
-            Right theirs ->
-              [(P.patternText p, t, ours) | ((p, t), want) <- zip cases theirs, let ours = P.matches p t, ours /= want]
-                `shouldBe` []
+    it "is matched as Python's re matches its regular expression" $
+      withWorkspace $ \w -> do
+        -- 400 pairs in one call of Python, 35 ms: the nested shapes of a
+        -- pattern are too many to state, and Python's re is the reference
+        cases <- generate (vectorOf 400 ((,) <$> resize 3 (sized genPattern) <*> genText))
+        script <- readFile "test/match-patterns.py"
+        let input = L.toStrict (A.encode [(P.patternText p, t) | (p, t) <- cases])
+        (code, out, err) <- run w (nixpkgs "python3" "python3") ["-I", "-c", script] input
+        (code, err) `shouldBe` (ExitSuccess, "")
+        case A.eitherDecode (L.fromStrict out) :: Either String [Bool] of
+          Left why -> expectationFailure why
+          Right theirs ->
+            [(P.patternText p, t, ours) | ((p, t), want) <- zip cases theirs, let ours = P.matches p t, ours /= want]
+              `shouldBe` []
   describe "a string schema with a pattern" $ do
     let s = matching derivation string
     it "validates what matches and refuses what does not" $ do

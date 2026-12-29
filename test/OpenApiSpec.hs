@@ -1,16 +1,15 @@
 module OpenApiSpec (spec) where
 
 import Control.Monad ((<=<))
+import Data.ByteString.Lazy qualified as L
 import Data.Bytewise.Json qualified as A
 import Data.Bytewise.Json.KeyMap qualified as KM
-import Data.ByteString.Lazy qualified as L
 import Data.List (sort)
 import Data.Maybe (isJust)
 import Data.Text qualified as T
-import System.Directory (findExecutable, getTemporaryDirectory, removeFile)
 import System.Exit (ExitCode (..))
-import System.Process (readProcessWithExitCode)
 import Test.Hspec
+import Testbed (Program, folder, inVariable, nixFile, run, withWorkspace)
 import Toy
 import Warpy
 import Warpy.Tree (Tree, toJsonBytes)
@@ -38,6 +37,15 @@ at :: [T.Text] -> A.Value -> Maybe A.Value
 at [] v = Just v
 at (k : ks) (A.Object o) = KM.lookup k o >>= at ks
 at _ _ = Nothing
+
+-- | The program that checks an OpenAPI file. The flake of jprupp\/haskoin sets
+-- the variable in its check and in its development shell. Without it, testbed
+-- builds the program from its recipe with Podman.
+openApiValidator :: Program
+openApiValidator =
+  inVariable
+    "HASKOIN_TEST_OPENAPI_VALIDATOR"
+    (nixFile "test/openapi-validator/package.nix" "openapi-validator")
 
 -- | Every error of the toy API.
 everyError :: [ToyError]
@@ -243,18 +251,9 @@ spec = describe "the OpenAPI file" $ do
   it "refuses two operations with one name" $ do
     let twice = [document height, document (operation "get_compat_q_getblockcount" health)]
     openApi toyInfo toyErrors twice `shouldSatisfy` either (const True) (const False)
-  it "validates against the official schemas of OpenAPI 3.1" $ do
-    python <- findExecutable "python3"
-    case python of
-      Nothing -> pendingWith "python3 is not installed"
-      Just py -> do
-        (code, _, _) <- readProcessWithExitCode py ["-I", "-c", "import jsonschema, referencing"] ""
-        if code /= ExitSuccess
-          then pendingWith "the Python package jsonschema is not installed"
-          else withTree $ \tree -> do
-            tmp <- getTemporaryDirectory
-            let file = tmp <> "/warpy-openapi-spec.json"
-            L.writeFile file (openApiJson tree)
-            (result, _, problems) <- readProcessWithExitCode py ["-I", "scripts/validate-openapi.py", file] ""
-            removeFile file
-            (result, problems) `shouldBe` (ExitSuccess, "")
+  it "validates against the official schemas of OpenAPI 3.1" $
+    withWorkspace $ \w -> withTree $ \tree -> do
+      let file = folder w <> "/openapi.json"
+      L.writeFile file (openApiJson tree)
+      (result, _, problems) <- run w openApiValidator [file] ""
+      (result, problems) `shouldBe` (ExitSuccess, "")

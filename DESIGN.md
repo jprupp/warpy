@@ -696,9 +696,9 @@ decoder sees status and body, not headers.
 
 **Checking the file.** The tests check that every `$ref` resolves, path
 parameters are declared once, operation ids are unique and every
-operation has a response. `scripts/validate-openapi.py` validates the file
-against the official schema of OpenAPI 3.1; the tests run it where Python
-3 has `jsonschema`, and report it pending otherwise.
+operation has a response. The program in `test/openapi-validator` validates
+the file against the official schema of OpenAPI 3.1. The tests get it, and
+the Python that it needs, with [testbed](https://github.com/jprupp/testbed).
 
 ## 6. Packaging
 

@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The example names of an OpenAPI file's list of examples are written from the
   tree's JSON with its keys in the order written, not sorted.
 - The toy JSON-RPC node of the tests answers with `Encoding`s.
+- The tests find the programs in Python that they run, or get them with Podman,
+  through [testbed](https://github.com/jprupp/testbed). `scripts/validate-openapi.py`
+  is now the program in `test/openapi-validator`.
 
 ## [0.1.0] - 2026-12-15
 

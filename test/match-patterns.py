@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Say whether texts match regular expressions, for the tests of Warpy.Pattern.
 
-    scripts/match-patterns.py < CASES.json
+    match-patterns.py < CASES.json
 
 Reads a JSON array of [pattern, text] pairs, as Warpy.Pattern.patternText
 writes the patterns: anchored with ^ and $. Writes a JSON array of booleans,
