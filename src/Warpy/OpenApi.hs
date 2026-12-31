@@ -71,12 +71,12 @@ module Warpy.OpenApi
   )
 where
 
-import Data.Bytewise.Json (Number, Value)
-import Data.Bytewise.Json qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json (Number, Value)
+import Data.Bytewise.Json qualified as A
 import Data.CaseInsensitive qualified as CI
 import Data.List (nub)
 import Data.Map.Strict qualified as Map

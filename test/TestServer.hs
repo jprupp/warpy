@@ -49,12 +49,12 @@ import Control.Concurrent.Async (async, cancel, withAsync)
 import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, readMVar, takeMVar)
 import Control.Exception (IOException, SomeException, bracket, finally, handle, try)
 import Control.Monad (forM_, forever, void, when)
-import Data.Bytewise.Json qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json qualified as A
 import Data.CaseInsensitive (CI)
 import Data.CaseInsensitive qualified as CI
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)

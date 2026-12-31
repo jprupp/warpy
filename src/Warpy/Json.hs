@@ -46,12 +46,12 @@ module Warpy.Json
   )
 where
 
-import Data.Bytewise.Json (Encoding, FromJSON, Parser, ToJSON, Value, parseEither)
-import Data.Bytewise.Json qualified as A
 import Data.ByteString.Builder (Builder)
 import Data.ByteString.Builder.Extra qualified as BE
 import Data.ByteString.Builder.Internal qualified as BI
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json (Encoding, FromJSON, Parser, ToJSON, Value, parseEither)
+import Data.Bytewise.Json qualified as A
 import Data.Text (Text)
 import Data.Text qualified as T
 import Warpy.Schema (Problem (..), Schema, array, boolean, named, nullable, validate)

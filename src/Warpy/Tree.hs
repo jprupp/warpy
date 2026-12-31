@@ -24,10 +24,10 @@ module Warpy.Tree
   )
 where
 
+import Data.ByteString.Lazy qualified as L
 import Data.Bytewise.Json (Number, Value (..))
 import Data.Bytewise.Json qualified as A
 import Data.Bytewise.Json.KeyMap qualified as KeyMap
-import Data.ByteString.Lazy qualified as L
 import Data.Text (Text)
 
 -- | A JSON value whose objects keep the order of their keys.

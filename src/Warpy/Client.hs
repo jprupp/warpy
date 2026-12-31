@@ -233,13 +233,13 @@ import Control.Exception
   )
 import Control.Monad (when)
 import Control.Monad.IO.Class (liftIO)
-import Data.Bytewise.Json qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Base64 qualified as B64
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json qualified as A
 import Data.Char (isDigit, toLower)
 import Data.Conduit (ConduitT, yield)
 import Data.Functor ((<&>))

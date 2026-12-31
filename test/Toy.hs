@@ -74,11 +74,11 @@ module Toy
 where
 
 import Control.Exception (Exception, SomeException, fromException)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.Bytewise.Json (Encoding, Parser, Value, parseMaybe, (.:), (.:?))
 import Data.Bytewise.Json qualified as A
 import Data.Bytewise.Json.KeyMap qualified as KM
-import Data.ByteString (ByteString)
-import Data.ByteString qualified as BS
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)

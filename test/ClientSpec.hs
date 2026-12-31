@@ -5,9 +5,9 @@ import Control.Concurrent.Async (Async, AsyncCancelled (..), async, asyncThreadI
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (IOException, bracket, catch, finally, fromException, try)
 import Control.Monad (forM_, replicateM, unless, void)
-import Data.Bytewise.Json qualified as A
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json qualified as A
 import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)

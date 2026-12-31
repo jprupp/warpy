@@ -79,9 +79,6 @@ module Warpy.Stream
   )
 where
 
-import Data.Bytewise.Json (Value (..))
-import Data.Bytewise.Json qualified as A
-import Data.Bytewise.Json.KeyMap qualified as KM
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Base16 qualified as B16
@@ -89,6 +86,9 @@ import Data.ByteString.Builder (Builder)
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as L
 import Data.ByteString.Unsafe qualified as BU
+import Data.Bytewise.Json (Value (..))
+import Data.Bytewise.Json qualified as A
+import Data.Bytewise.Json.KeyMap qualified as KM
 import Data.Foldable (foldlM, toList)
 import Data.Kind (Constraint, Type)
 import Data.Maybe (fromMaybe)

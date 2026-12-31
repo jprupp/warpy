@@ -91,13 +91,13 @@ where
 
 import Control.Concurrent.STM (atomically, check, newTVarIO, readTVar, writeTVar)
 import Control.Exception (evaluate, throwIO)
-import Data.Bytewise.Json (Value (..))
-import Data.Bytewise.Json qualified as A
 import Data.ByteString (ByteString)
 import Data.ByteString.Builder (Builder)
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json (Value (..))
+import Data.Bytewise.Json qualified as A
 import Data.Char (isSpace, toLower)
 import Data.Text (Text)
 import Data.Text qualified as T

@@ -132,28 +132,13 @@ The exact types and functions are in the Haddock of each module.
 ## Status
 
 Young: version 0.2.0 in development (0.1.0 is on Hackage). It was built for
-[haskoin-store](https://github.com/haskoin/haskoin-store), which runs on it.
+[haskoin-store](https://github.com/jprupp/haskoin-store), which runs on it.
 Not built: authentication, OpenRPC, a JSON-RPC server.
 
 ## Building and testing
 
-The `stack.yaml` and the Nix flake that build this package are in
-[jprupp/haskoin](https://github.com/jprupp/haskoin), which has every package of the
-project as a submodule, this one in `repos/warpy`. In a clone of it:
-
-```sh
-stack test warpy                                       # build and test with Stack
-nix build '.?submodules=1#warpy'                       # the library
-nix build '.?submodules=1#checks.x86_64-linux.warpy'   # the same, with its tests run in Nix's sandbox
-nix develop '.?submodules=1#warpy'                     # a shell with GHC and the dependencies
-```
-
-[haskell-dev](https://github.com/jprupp/tools) is the everyday tool: in the folder of this package, `haskell-dev build`,
-`haskell-dev test` and `haskell-dev docs` run Cabal in that shell, compiling only what changed; `--stack` runs one of
-them with Stack instead.
-
-Nix sees only files that git knows: `git add -N` a new file before building. The flake names the project's binary
-cache, `https://packages.haskoin.com/nix`; Nix uses it for a user it trusts, or with `--accept-flake-config`.
+Follow the [Haskoin development guide](https://github.com/jprupp/haskoin/blob/master/DEVELOPMENT.md).
+In `repos/warpy`, run `haskell-dev test`.
 
 The tests need no server package: the client talks over real sockets to a
 few lines of HTTP in `test/TestServer.hs`. Two tests run a program in Python,

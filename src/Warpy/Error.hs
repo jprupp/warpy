@@ -58,9 +58,9 @@ module Warpy.Error
 where
 
 import Control.Exception (SomeException)
-import Data.Bytewise.Json (Encoding, Value)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json (Encoding, Value)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Network.HTTP.Types (HeaderName, Method, ResponseHeaders, Status)

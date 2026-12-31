@@ -71,8 +71,8 @@ module Warpy.Endpoint
   )
 where
 
-import Data.Bytewise.Json qualified as A
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json qualified as A
 import Data.Text (Text)
 import Data.Text qualified as T
 import Network.HTTP.Types (Method, Status, methodDelete, methodGet, methodPost, methodPut)

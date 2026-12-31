@@ -92,9 +92,9 @@ module Warpy.Rpc
   )
 where
 
+import Data.ByteString.Lazy qualified as L
 import Data.Bytewise.Json (Value (..), parseEither, (.:), (.:?))
 import Data.Bytewise.Json qualified as A
-import Data.ByteString.Lazy qualified as L
 import Data.IORef (atomicModifyIORef', newIORef)
 import Data.List (sortOn)
 import Data.Maybe (fromMaybe, isNothing)

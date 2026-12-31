@@ -7,10 +7,10 @@
 -- which is the test that a server runs against its handlers.
 module TrialSpec (spec) where
 
-import Data.Bytewise.Json ((.:), (.:?))
-import Data.Bytewise.Json qualified as A
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json ((.:), (.:?))
+import Data.Bytewise.Json qualified as A
 import Data.CaseInsensitive qualified as CI
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
